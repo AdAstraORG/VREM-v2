@@ -1,0 +1,21 @@
+# Shell scripts must keep LF endings or they break on execution — Git for
+# Windows would otherwise rewrite the hooks and the commit gate to CRLF.
+* text=auto eol=lf
+*.sh text eol=lf
+.githooks/* text eol=lf
+tool/check/* text eol=lf
+
+# Windows-native scripts and assets keep their own endings.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets are never line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.wav binary
+*.mp3 binary
+*.jar binary

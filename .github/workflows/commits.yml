@@ -1,0 +1,82 @@
+name: Commit gate
+
+# The commit message is the changelog, so it is judged before anything else.
+# A message cannot be repaired after a push without a force-push; failing fast
+# is what keeps that repair small. See commit.md.
+#
+# Deliberately separate from the build workflow: this gate has no dependencies,
+# so it should be able to go red in seconds, not after a full build matrix.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: commits-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the gate walks the range this push or pull request adds,
+      # and a shallow clone has no base to compare against.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Commit message gate
+        # Through the environment, never interpolated into the script. GitHub
+        # substitutes `${{ }}` textually before bash sees the line, and on a
+        # fork's pull request the base ref is a branch name whoever opened it
+        # chose — so an inline expansion is a shell injection with extra steps.
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            # The branch's own tip, not the checked-out merge commit: a pull
+            # request builds a synthetic merge of the branch into the base, and
+            # every commit this gate judges has to be one somebody wrote.
+            git fetch --quiet origin "$BASE_REF"
+            range="$(git rev-parse "origin/$BASE_REF")..$HEAD_SHA"
+          else
+            # A push names what it replaced. On the first push to a new branch
+            # that is all zeroes, so fall back to the last commit alone.
+            case "$BEFORE" in
+            '' | 0000000000000000000000000000000000000000) range="HEAD~1..HEAD" ;;
+            *) range="$BEFORE..HEAD" ;;
+            esac
+          fi
+          echo "checking $range"
+          bash tool/check/commits.sh "$range"
+
+      # Rebased, not merged, and not behind.
+      #
+      # Neither reason is taste. A merge commit is invisible to the gate above
+      # — it walks with `--no-merges`, because a merge message is generated
+      # rather than written — so anything arriving through one is never judged.
+      # And a branch that is behind was tested against a main that no longer
+      # exists: the gates that passed describe a tree nobody will ever have.
+      - name: Branch is rebased on the base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --quiet origin "$BASE_REF"
+          base="$(git rev-parse "origin/$BASE_REF")"
+
+          if merges="$(git rev-list --merges "$base..$HEAD_SHA")" && [ -n "$merges" ]; then
+            echo "::error::this branch merges $BASE_REF instead of rebasing onto it"
+            git --no-pager log --format='  %h %s' --merges "$base..$HEAD_SHA"
+            printf '\n  git rebase origin/%s\n  git push --force-with-lease\n' "$BASE_REF"
+            exit 1
+          fi
