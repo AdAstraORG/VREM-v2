@@ -3,42 +3,45 @@
  *
  * WHY THIS FILE EXISTS
  * -------------------
- * Before this module the same attenuation model was written out three times:
- *
- *   1. `apps/desktop/src-tauri/src/math.rs`  — `eew_area_pga` / `eew_area_pgv`
- *   2. `domain/eewMath.ts`                    — a JS mirror of the above
- *   3. `domain/countdown.ts`                 — `pgaAt()`, which had drifted
- *
- * The drift was real, not cosmetic. `countdown.ts` never applied the PGV
- * branch that kicks in at shindo >= 4.5, so for any event strong enough to
- * matter the countdown overlay and the map overlay disagreed about how hard
- * the ground was shaking — the same earthquake, two answers, on one screen.
- * It also clamped the hypocentral distance to 3 km, which `math.rs` does not.
- *
- * The Rust path stays the implementation for the Tauri build; this module is
- * the reference the JavaScript mirrors, and `test-shaking.mjs` pins the two
- * JS callers to it so the three cannot drift apart again.
+ * In the legacy estate the same attenuation model was written out three
+ * times (Rust `math.rs`, `eewMath.ts`, and a private `pgaAt()` inside
+ * `countdown.ts`), and the copies drifted: the countdown variant skipped the
+ * PGV branch that kicks in at shindo >= 4.5, so for any event strong enough
+ * to matter the countdown overlay and the map overlay disagreed about how
+ * hard the ground was shaking — the same earthquake, two answers, on one
+ * screen. This module is the one implementation, pinned by the shared
+ * attenuation corpus + golden fixtures (tests read by BOTH the JS side and
+ * the Rust twin `seismology.rs`), so no caller can drift again.
  *
  * THE MODEL
  * ---------
- * Wu et al. (as implemented by JMA 1999, 司・翠川), PGA attenuation:
+ * Two published lineages, assembled the way the operational EEW systems
+ * assemble them. Every constant is verified claim-by-claim against the
+ * primary literature in `docs/physics-references.md`:
  *
- *     PGA(gal) = 1.657 · e^(1.533·M) · r^(-1.607)
+ *   PGA branch — the Taiwan EEW attenuation relation (Wu-group lineage,
+ *   verbatim in "Earthquake early warning technology progress in Taiwan"):
+ *
+ *     PGA(gal) = 1.657 · e^(1.533·M_L) · r^(-1.607)
  *     shindo   = 2 · log10(PGA) + 0.7
  *
- * with a PGV branch above shindo 4.5, because a single PGA relation
- * under-predicts strong shaking. `r` is the hypocentral distance.
+ *   PGV branch — JMA practice above shindo 4.5, because a single PGA relation
+ *   under-predicts strong shaking: PGV600 from the Si & Midorikawa (1999)
+ *   attenuation (the −1.29 operational form), a site correction (×1.31) to
+ *   surface motion, and the Midorikawa et al. (1999) intensity conversion
+ *   I = 2.68 + 1.72·log10(PGV). The equivalent-source distance subtracts the
+ *   half-fault-length (Utsu 1977: log L = 0.5M − 1.85), floored at 3 km.
  *
- * Note what this is NOT: it is not calibrated for Venezuela. There is no
- * regional Vs30 grid or strong-motion baseline to fit against, and the JMA
- * site-amplification term is fixed at 1.0 (see `regions/ve/site.json`), which
- * under-predicts shaking in the Caracas valley and the Maracaibo basin by a
- * factor the site file refuses to guess at. Treat the absolute number as an
- * order-of-magnitude estimate; the *relative* pattern across the map is what
- * this model is good at.
+ *   Note what this is NOT: it is not calibrated for Venezuela. There is no
+ *   regional Vs30 grid or strong-motion baseline to fit against, and the JMA
+ *   site-amplification term is fixed at 1.0 (see `regions/ve/site.json`),
+ *   which under-predicts shaking in the Caracas valley and the Maracaibo
+ *   basin by a factor the site file refuses to guess at. Treat the absolute
+ *   number as an order-of-magnitude estimate; the *relative* pattern across
+ *   the map is what this model is good at.
  *
- * And `shindo` is JMA's index, not Mercalli's. Use `domain/mmi.ts` to say
- * anything to a person.
+ * And `shindo` is JMA's index, not Mercalli's. Use `mmi.ts` (alongside this
+ * file in `VREM/physics/`) to say anything to a person.
  */
 import { intensityFloatToMmi, MMI_LEVEL } from "./mmi";
 
