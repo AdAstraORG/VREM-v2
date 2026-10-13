@@ -124,6 +124,11 @@ stream directly. See `docs/sensor-inventory.md`.
 - [ ] Self-hosted chat bot via `MPR` (one per community).
 - [ ] Phone push: `DPIP` + the ntfy / GlobalQuake bridge.
 - [ ] Felt reports ("did you feel it?") — the cheapest sensor is a person.
+- [ ] **Spoken countdown** — say out loud how many seconds remain until the
+      S-wave, continuously, from the first detection rather than from the last
+      ten. It needs no screen and no interaction, so it reaches someone who
+      cannot look at a phone. Grammar, audio pipeline, licence boundary and an
+      `es-VE` prototype: [`docs/audio-alerting.md`](./docs/audio-alerting.md).
 
 **Exit:** an alert reaches a phone over two independent paths, and a felt
 report flows back.
