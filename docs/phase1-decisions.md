@@ -84,6 +84,29 @@ transparency pillar).
 the predicted ground motion for a scenario event, and state the confidence."**
 A real felt event is a bonus, not the acceptance test.
 
+## D4 — Runtime split: settled by experiment, not reopened
+
+**Decision.** Four runtimes, four jobs — the split the legacy estate already
+converged on (`legacy-fit.md` §5.3), adopted as-is:
+
+| Job | Runtime | Constraint |
+|---|---|---|
+| App / UI / domain | **TypeScript + React** (one core, web + desktop) | the TREM-Lite shape, kept |
+| **VREM-NET** | **TypeScript on Bun** | matches TREM-Lite's toolchain; one language across the spine and the app |
+| Waveform physics | **Python + ObsPy — as a sidecar**, never in the hot path | obspy for the miniSEED/SeedLink work the JS side has no business reimplementing |
+| Node daemons | **Python, stdlib only** | *a personal server should not need pip to serve a page* — a student's machine runs it with zero installs |
+
+**Why.** The legacy estate ran both languages against the same problems and
+already paid for this answer. The line worth keeping is the last: node daemons
+must run on a volunteer's machine with no dependency install, so when Phase 2
+puts a daemon on someone's box, that constraint is paid for before it bites.
+*Sidecar, not service:* the Python physics never sits inside VREM-NET's request
+path — it posts results in, exactly the shape `onsite_eew.py` had.
+
+**Scope of this decision:** processes, not preferences. Anything that speaks
+SSE to clients is Bun/TS; anything that decodes miniSEED may be Python; the two
+meet over a local socket or a queue, never by sharing a runtime.
+
 ---
 
 # Part B — Open decisions (delegated)
