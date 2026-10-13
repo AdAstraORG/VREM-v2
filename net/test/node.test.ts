@@ -803,7 +803,7 @@ describe("POST /ingest/node over real HTTP", () => {
         const err = await new Response(proc!.stderr).text().catch(() => "");
         throw new Error(`VREM-NET exited during startup: ${err.slice(0, 400)}`);
       }
-      if (!(await portBusy())) {
+      if (await portBusy()) {
         await Bun.sleep(150); // listener up: let the routes finish mounting
         return;
       }
