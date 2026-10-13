@@ -1,0 +1,7 @@
+# Build artefacts. `bun run start` regenerates these from src/ and from
+# node_modules/maplibre-gl/dist on every launch, so nothing here is a source.
+public/app.js
+public/app.js.map
+public/vendor/
+node_modules/
+*.log
