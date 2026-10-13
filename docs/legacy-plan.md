@@ -17,7 +17,7 @@ closed, the Phase 1 order that actually executed is:
 
 | Order | Item | Status | Where |
 |---|---|---|---|
-| 1 | **Physics subset** — `mmi` / `shaking` / `countdown` + corpus + golden + Rust twin | **done — lives in `VREM/physics/`** (see LP2) | `VREM/physics/`, commit `038520a` |
+| 1 | **Physics subset** — `mmi` / `shaking` / `countdown` + corpus + golden + Rust twin | **done — lives in `VREM/physics/`** (see LP2) | `VREM/physics/`, commit `a6b2dbd` |
 | 2 | **VREM-NET spine** — poller → validate → normalise → dedup → SSE | this build order, B2/B3 | `net/` |
 | 3 | **Scenario ground motion** (D3 acceptance) | this build order, B4 | `fixtures/scenarios/` |
 | 4 | **Full `domain/` merge** — `alertEngine`, `drill`, `sismobot`, `stations`, `regions`, and the four upstream-overlapping files | **deferred to the app layer** (Phase 2/3 start) | — |

@@ -1,6 +1,7 @@
 # Authoritative feed reconnaissance
 
-**Status: awaiting FUNVISIS reply** — last updated 2026-10-13.
+**Status: awaiting FUNVISIS reply — one of three addresses bounced; the
+institutional inbox stands** — last updated 2026-10-13.
 
 This file is the record of how we get an authoritative Venezuelan feed, and what
 the public data actually looks like. It exists so nobody has to re-probe the
@@ -17,7 +18,23 @@ FDSN catalogue to rediscover the same gap.
 | **To** | FUNVISIS — `info`, `faudemard`, `mpaolini` |
 | **Subject** | *Consulta sobre disponibilidad de datos sísmicos en tiempo real de la Red Sismológica Satelital Nacional (VE / FUNVISIS)* |
 | **Framing** | Personal, non-commercial, educational. Offered to test any service recommended, document the procedure, and contribute back. |
+| **Delivery (13 Oct)** | `mpaolini@` **bounced** — `550 5.1.1 Recipient address rejected`, from their own Proxmox gateway (`pmg.funvisis.local`) relaying to an internal host. `info@` and `faudemard@` produced **no bounce**: their gateway accepted those recipients. |
 | **Reply** | **none yet** |
+
+### What the bounce tells us (and what it does not)
+
+- Their mail infrastructure is **alive and answering** — a mailbox was rejected
+  by name at RCPT time, which means our mail reached *their* gateway and was
+  judged there. This is not a blocked domain or a dead institution; it is one
+  stale mailbox.
+- `info@funvisis.gob.ve` is the address FUNVISIS **publishes** as its
+  institutional contact (their website lists it alongside `gh@` and
+  `museovisitas@`), which is presumably why it was accepted. The outreach
+  therefore stands, via the published inbox.
+- **Implication for the next attempt:** one polite follow-up to `info@` only,
+  after a reasonable interval (~5 business days), forwarding the original —
+  no re-send to `mpaolini@`. Phone/fax and `@SomosFunvisis` exist if a human
+  channel is ever needed. **D2 still governs: cooperate, never block.**
 
 The framing matters: it is explicitly *companion, not competitor*, and it asks
 for guidance rather than demanding access. That is the posture the whole project
