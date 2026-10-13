@@ -49,7 +49,9 @@ interface MunicipioPoint { state: string; municipio: string; lat: number; lon: n
 const MODEL_REF = "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)";
 
 function provenance(kind: "model", extra: Record<string, unknown> = {}) {
-  return { provenance: { kind, model_ref: MODEL_REF, age_ms: 0, ...extra } };
+  // D5: a model stamp states its calibration. The Wu relation is NOT
+  // calibrated for Venezuela (see the confidence block) — say so as data.
+  return { provenance: { kind, model_ref: MODEL_REF, calibrated: false, age_ms: 0, ...extra } };
 }
 
 async function main(): Promise<void> {
@@ -89,7 +91,7 @@ async function main(): Promise<void> {
       role: "anchor",
     };
     const record: AlertRecord = {
-      schema_version: 1,
+      schema_version: 2,
       record_id: crypto.randomUUID(),
       kind: "authoritative-event",
       status: "confirmed",
@@ -104,6 +106,10 @@ async function main(): Promise<void> {
         magnitude: {
           value: fixture.event.magnitude.value,
           type: fixture.event.magnitude.type,
+          provenance: {
+            kind: "source",
+            source_ref: fixture.provenance.source_ref,
+          },
           raw: [{ source_id: sourceRef.source_id, value: fixture.event.magnitude.value, type: fixture.event.magnitude.type }],
         },
         place: {

@@ -68,7 +68,9 @@ describe("normalise: a real USGS feature becomes the O1 record", () => {
     expect(r.event.place?.state_code).toBe("VE-R");
     expect(r.sources[0].role).toBe("anchor");
     expect(r.sources[0].source_event_id).toBe("us1000gez7");
-    expect(r.schema_version).toBe(1);
+    // v2 (D5): the published magnitude states where it came from.
+    expect(r.event.magnitude.provenance).toEqual({ kind: "source", source_ref: "usgs:us1000gez7" });
+    expect(r.schema_version).toBe(2);
     expect(r.derived).toEqual({});
   });
 

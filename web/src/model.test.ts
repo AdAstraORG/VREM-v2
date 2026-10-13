@@ -20,7 +20,7 @@ import type { AlertRecord, SourceHealthView } from "./types";
 
 function rec(over: Partial<AlertRecord> = {}): AlertRecord {
   return {
-    schema_version: 1,
+    schema_version: 2,
     record_id: over.record_id ?? "r1",
     kind: "authoritative-event",
     status: "provisional",

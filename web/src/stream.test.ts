@@ -33,7 +33,7 @@ const OPTS = { liveAfterMs: 45_000, offlineAfterMs: 180_000 };
 
 function record(id: string, mag = 5.0): unknown {
   return {
-    schema_version: 1,
+    schema_version: 2,
     record_id: id,
     kind: "authoritative-event",
     status: "provisional",

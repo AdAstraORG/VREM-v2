@@ -56,7 +56,7 @@ export function normaliseFeature(feature: EventFeature, ctx: NormaliseContext): 
   const depthConstrained = dialect === "usgs" && raw.depth === 10.0;
 
   const record: AlertRecord = {
-    schema_version: 1,
+    schema_version: 2,
     record_id: crypto.randomUUID(),
     kind: "authoritative-event",
     status: raw.status,
@@ -71,6 +71,10 @@ export function normaliseFeature(feature: EventFeature, ctx: NormaliseContext): 
       magnitude: {
         value: raw.mag,
         type: raw.magType,
+        provenance: {
+          kind: "source",
+          source_ref: `${ctx.source.source_id}:${raw.eventId}`,
+        },
         raw: [{ source_id: ctx.source.source_id, value: raw.mag, type: raw.magType }],
       },
       place: {

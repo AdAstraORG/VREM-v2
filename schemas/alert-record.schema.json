@@ -1,15 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vrem:schema:alert-record:1",
-  "title": "VREM internal alert record (v1)",
-  "description": "The one shape every VREM layer speaks. Upstream sources enter VREM-NET and clients receive alerts in this shape and no other. Design record: docs/data-model.md (decision O1 in docs/phase1-decisions.md).",
+  "$id": "urn:vrem:schema:alert-record:2",
+  "title": "VREM internal alert record (v2)",
+  "description": "The one shape every VREM layer speaks. Upstream sources enter VREM-NET and clients receive alerts in this shape and no other. v2 (decision D5): every magnitude carries a provenance stamp — an uncalibrated community magnitude states it, in the record, where no consumer can miss it. Design record: docs/data-model.md (O1, D5 in docs/phase1-decisions.md).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "record_id", "kind", "status", "event", "sources", "issued_at_utc"],
+  "required": [
+    "schema_version",
+    "record_id",
+    "kind",
+    "status",
+    "event",
+    "sources",
+    "issued_at_utc"
+  ],
   "properties": {
     "schema_version": {
-      "const": 1,
-      "description": "Bump, never bend: an incompatible change to this shape is a new version, not extra fields."
+      "const": 2,
+      "description": "Bump, never bend: an incompatible change to this shape is a new version, not extra fields. v1 readers reject v2 records by design — that is what makes the bump honest."
     },
     "record_id": {
       "type": "string",
@@ -17,17 +25,30 @@
       "description": "VREM's own id — uuidv7 preferred (time-sortable). Source event ids live in sources[], never here: correlation must merge records without losing provenance."
     },
     "kind": {
-      "enum": ["authoritative-event", "community-detection", "felt-report"],
+      "enum": [
+        "authoritative-event",
+        "community-detection",
+        "felt-report"
+      ],
       "description": "Phase 1 only produces authoritative-event. The other kinds exist now so Phase 2 (local detection) and Phase 3 (felt reports) do not have to reshape the record."
     },
     "status": {
-      "enum": ["provisional", "confirmed", "revised", "cancelled"],
+      "enum": [
+        "provisional",
+        "confirmed",
+        "revised",
+        "cancelled"
+      ],
       "description": "Authorities revise and cancel events. A cancelled record is kept and propagated — deletion is how a system quietly lies."
     },
     "event": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["origin_time_utc", "location", "magnitude"],
+      "required": [
+        "origin_time_utc",
+        "location",
+        "magnitude"
+      ],
       "properties": {
         "origin_time_utc": {
           "type": "string",
@@ -37,10 +58,22 @@
         "location": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["latitude", "longitude", "depth_km"],
+          "required": [
+            "latitude",
+            "longitude",
+            "depth_km"
+          ],
           "properties": {
-            "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
-            "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
             "depth_km": {
               "type": "number",
               "minimum": 0,
@@ -62,9 +95,17 @@
         "magnitude": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["value", "type"],
+          "required": [
+            "value",
+            "type",
+            "provenance"
+          ],
           "properties": {
-            "value": { "type": "number", "minimum": -2, "maximum": 12 },
+            "value": {
+              "type": "number",
+              "minimum": -2,
+              "maximum": 12
+            },
             "type": {
               "type": "string",
               "description": "The normalised type actually published (e.g. Mw), chosen by the preferred order in docs/scoping-normalisation.md."
@@ -75,13 +116,27 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["source_id", "value", "type"],
+                "required": [
+                  "source_id",
+                  "value",
+                  "type"
+                ],
                 "properties": {
-                  "source_id": { "type": "string" },
-                  "value": { "type": "number" },
-                  "type": { "type": "string" }
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
                 }
               }
+            },
+            "provenance": {
+              "$ref": "urn:vrem:schema:provenance:2",
+              "description": "Where this published magnitude came from. authoritative-event: kind=source. community-detection: kind=model with `calibrated` stated — a picker magnitude is a model output, never a catalogue value, and says so here rather than by mangling its type."
             }
           }
         },
@@ -90,16 +145,37 @@
           "additionalProperties": false,
           "description": "Assigned by the scoping rules (docs/scoping-normalisation.md) from data/places/.",
           "properties": {
-            "raw": { "type": "string", "description": "The anchor source's own place string, verbatim." },
+            "raw": {
+              "type": "string",
+              "description": "The anchor source's own place string, verbatim."
+            },
             "scope_class": {
-              "enum": ["venezuela-mainland", "venezuela-offshore", "neighbour", "outside"]
+              "enum": [
+                "venezuela-mainland",
+                "venezuela-offshore",
+                "neighbour",
+                "outside"
+              ]
             },
             "state_code": {
-              "type": ["string", "null"],
+              "type": [
+                "string",
+                "null"
+              ],
               "description": "ISO 3166-2:VE (e.g. VE-R for Sucre); null when offshore or outside."
             },
-            "state_name_es": { "type": ["string", "null"] },
-            "nearest_state_km": { "type": ["number", "null"] }
+            "state_name_es": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "nearest_state_km": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
           }
         }
       }
@@ -110,20 +186,39 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["source_id", "source_event_id", "retrieved_at_utc", "freshness"],
+        "required": [
+          "source_id",
+          "source_event_id",
+          "retrieved_at_utc",
+          "freshness"
+        ],
         "properties": {
           "source_id": {
             "type": "string",
             "description": "A source_id from the registry (config/sources.json)."
           },
-          "source_event_id": { "type": "string" },
-          "retrieved_at_utc": { "type": "string", "format": "date-time" },
+          "source_event_id": {
+            "type": "string"
+          },
+          "retrieved_at_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
           "freshness": {
-            "enum": ["live", "stale", "offline"],
+            "enum": [
+              "live",
+              "stale",
+              "offline"
+            ],
             "description": "The source's health state when this datum was taken (docs/health-model.md). The 'connecting' state never appears here: a datum cannot exist before the first poll."
           },
           "role": {
-            "enum": ["anchor", "confirm", "verify", "placeholder"],
+            "enum": [
+              "anchor",
+              "confirm",
+              "verify",
+              "placeholder"
+            ],
             "description": "Copied from the registry so a record stays auditable even if the registry changes later."
           }
         }
@@ -134,9 +229,17 @@
       "additionalProperties": false,
       "description": "How several sources became one record. Absent for single-source records.",
       "properties": {
-        "method": { "type": "string", "description": "e.g. 'origin-time window + epicentre radius'" },
-        "time_spread_s": { "type": "number", "minimum": 0 },
-        "notes": { "type": "string" }
+        "method": {
+          "type": "string",
+          "description": "e.g. 'origin-time window + epicentre radius'"
+        },
+        "time_spread_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     },
     "derived": {
@@ -144,6 +247,9 @@
       "additionalProperties": true,
       "description": "VREM-NET's own computations — predicted ground motion (decision D3), P/S arrival times, distances, blind-zone statements. The ONLY free-form section of the record: a prediction can never masquerade as source data."
     },
-    "issued_at_utc": { "type": "string", "format": "date-time" }
+    "issued_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    }
   }
 }

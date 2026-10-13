@@ -92,7 +92,7 @@ export type RecordStatus = "provisional" | "confirmed" | "revised" | "cancelled"
 export type RecordKind = "authoritative-event" | "community-detection" | "felt-report";
 
 export interface AlertRecord {
-  schema_version: 1;
+  schema_version: 2;
   record_id: string;
   kind: RecordKind;
   status: RecordStatus;
@@ -108,6 +108,10 @@ export interface AlertRecord {
     magnitude: {
       value: number;
       type: string;
+      /** v2 (D5): every magnitude states where it came from. Authoritative:
+       * kind "source". A picker magnitude: kind "model" with `calibrated`
+       * stated — never left to be inferred from the type string. */
+      provenance: Provenance;
       raw?: { source_id: string; value: number; type: string }[];
     };
     place?: {
@@ -144,6 +148,10 @@ export interface Provenance {
   kind: "measured" | "source" | "model";
   source_ref?: string;
   model_ref?: string;
+  /** v2 (D5): REQUIRED to state on model stamps — the honest default (false)
+   * must be written down to be visible. True is a calibration claim only the
+   * registry can make for a node, never the node itself. */
+  calibrated?: boolean;
   age_ms?: number;
 }
 

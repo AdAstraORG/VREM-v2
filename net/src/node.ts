@@ -571,7 +571,7 @@ export function detectionToRecord(
   const calibrated = rt.descriptor?.calibrated === true && d.magnitude?.uncalibrated === false;
 
   const record: AlertRecord = {
-    schema_version: 1,
+    schema_version: 2,
     record_id: crypto.randomUUID(),
     kind: "community-detection",
     status: "provisional",
@@ -587,9 +587,17 @@ export function detectionToRecord(
       },
       magnitude: {
         value: magnitudeValue,
-        // Visible at a glance and greppable: no consumer can mistake this for a
-        // catalogue value without reading past the type string.
-        type: calibrated ? "m_node_calibrated" : "m_uncalibrated",
+        // The METHOD, honestly named: a single-station tau-c pick. That this
+        // estimate is uncalibrated is not the type's job any more (D5) — the
+        // provenance stamp states it, and the registry is the only voice that
+        // may flip it.
+        type: "tau-c",
+        provenance: {
+          kind: "model",
+          model_ref: d.magnitude?.provenance?.model_ref ?? `${d.method}@1`,
+          calibrated,
+          age_ms: Math.max(0, now - originMs),
+        },
       },
     },
     sources: [
@@ -620,7 +628,9 @@ export function detectionToRecord(
       },
       node_magnitude: {
         value: magnitudeValue,
-        uncalibrated: !calibrated,
+        // The node's own frame stamp, kept verbatim. Whether the published
+        // magnitude is calibrated is NOT restated here: one flag, one place —
+        // event.magnitude.provenance.calibrated (D5).
         provenance:
           d.magnitude?.provenance ?? {
             kind: "model",

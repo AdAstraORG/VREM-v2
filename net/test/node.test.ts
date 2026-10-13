@@ -580,19 +580,25 @@ describe("the NET relays; it never fabricates", () => {
     expect(rec.sources[0].role).toBe("verify");
   });
 
-  it("keeps a node magnitude uncalibrated and stamps it model, like onsite_eew does", () => {
+  it("keeps a node magnitude a stated-uncalibrated model stamp, like onsite_eew does (D5)", () => {
     const { RecordStore } = require("../src/store.ts");
     const store = new RecordStore(cfg.region);
     const nodes = new NodeIngest([registryEntry()], { geo, onRecords: (r) => r.forEach((x) => store.ingest(x.record)) });
     nodes.ingest(100, liveFrame(NOW, { detections: [detection()] }), "secret-token", NOW);
     const rec = store.all()[0];
-    // Visible at a glance, and greppable: no consumer can mistake this for a
-    // catalogue value without reading past the type string.
-    expect(rec.event.magnitude.type).toBe("m_uncalibrated");
+    // The type is the METHOD. That the estimate is uncalibrated is the
+    // stamp's job: stated, not inferred, and impossible to miss.
+    expect(rec.event.magnitude.type).toBe("tau-c");
+    expect(rec.event.magnitude.provenance).toMatchObject({
+      kind: "model",
+      model_ref: "wu-kanamori-single-station@1",
+      calibrated: false,
+    });
+    // The node's own frame stamp survives verbatim in derived — but the
+    // duplicate flag is gone: one flag, one place (D5).
     const nm = rec.derived["node_magnitude"] as Record<string, unknown>;
-    expect(nm["uncalibrated"]).toBe(true);
+    expect(nm["uncalibrated"]).toBeUndefined();
     expect((nm["provenance"] as Record<string, unknown>)["kind"]).toBe("model");
-    expect((nm["provenance"] as Record<string, unknown>)["model_ref"]).toBe("wu-kanamori-single-station@1");
   });
 
   it("refuses a node that self-declares a calibrated magnitude", () => {
@@ -613,7 +619,10 @@ describe("the NET relays; it never fabricates", () => {
     const d = detection();
     d.magnitude!.uncalibrated = false;
     nodes.ingest(100, liveFrame(NOW, { detections: [d] }), "secret-token", NOW);
-    expect(store.all()[0].event.magnitude.type).toBe("m_node_calibrated");
+    // A calibrated node reads as a STATED calibration claim on the stamp —
+    // still the tau-c method. No invented type strings.
+    expect(store.all()[0].event.magnitude.type).toBe("tau-c");
+    expect(store.all()[0].event.magnitude.provenance.calibrated).toBe(true);
   });
 
   it("requires uncalibrated to be stated, not omitted", () => {

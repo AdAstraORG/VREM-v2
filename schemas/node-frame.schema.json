@@ -183,7 +183,7 @@
           "description": "Full-rate samples behind this summary. 20 at 20 Hz decimated to 1 Hz; the number that makes 'we decimated' auditable rather than asserted."
         },
         "provenance": {
-          "$ref": "urn:vrem:schema:provenance:1",
+          "$ref": "urn:vrem:schema:provenance:2",
           "description": "Required, and required to be kind=measured with source_ref = node_id. An instrument reported this. There is no path through this schema that yields an unstamped number (data-model.md)."
         }
       }
@@ -220,14 +220,14 @@
               "description": "Defaults to true in practice. It becomes false only through a human registry edit recording an offline calibration - never because the NET decided a number looked convincing."
             },
             "provenance": {
-              "$ref": "urn:vrem:schema:provenance:1",
+              "$ref": "urn:vrem:schema:provenance:2",
               "description": "kind=model with model_ref naming the method and version, e.g. 'wu-kanamori-single-station@1'. A number with no model name is not auditable."
             }
           }
         },
         "p_snr": { "type": "number", "minimum": 0, "description": "STA/LTA ratio at the P pick. measured: the instrument produced it." },
         "tau_c_s": { "type": "number", "minimum": 0, "description": "Corner frequency of the displacement spectrum, seconds. measured." },
-        "provenance": { "$ref": "urn:vrem:schema:provenance:1", "description": "The detection as a whole: kind=measured with source_ref = node_id, because an instrument is asserting it." }
+        "provenance": { "$ref": "urn:vrem:schema:provenance:2", "description": "The detection as a whole: kind=measured with source_ref = node_id, because an instrument is asserting it." }
       }
     },
     "nodeDescriptor": {

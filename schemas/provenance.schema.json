@@ -1,28 +1,46 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vrem:schema:provenance:1",
-  "title": "VREM provenance stamp (v1)",
-  "description": "Inherited from the legacy estate's hardest-won rule (docs/legacy-fit.md, docs/legacy-inventory.md 2.3): every value VREM itself computes carries what kind of value it is. Aggregates are built from measured stations only; a modelled value never dresses up as a measured one.",
+  "$id": "urn:vrem:schema:provenance:2",
+  "title": "VREM provenance stamp (v2)",
+  "description": "Inherited from the legacy estate's hardest-won rule (docs/legacy-fit.md, docs/legacy-inventory.md 2.3): every value VREM itself computes carries what kind of value it is. Aggregates are built from measured stations only; a modelled value never dresses up as a measured one. v2 adds `calibrated` (decision D5): a model's output must STATE whether it is calibrated — silence must never read as trust.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind"],
   "properties": {
     "kind": {
       "enum": ["measured", "source", "model"],
-      "description": "measured = an instrument reported it. source = an authority published it. model = VREM computed it (attenuation, arrivals, centroids)."
+      "description": "measured = an instrument reported it. source = an authority published it. model = VREM computed it (attenuation, arrivals, picker magnitudes)."
     },
     "source_ref": {
       "type": "string",
-      "description": "For kind=source: the source_id and event id it came from. For kind=measured: the sensor node id."
+      "description": "For kind=source: the source_id and event id it came from (e.g. 'usgs:us1000gez7'). For kind=measured: the sensor node id."
     },
     "model_ref": {
       "type": "string",
       "description": "For kind=model: which model and version, e.g. 'wu-attenuation@1' — a number with no model name is not auditable."
+    },
+    "calibrated": {
+      "type": "boolean",
+      "description": "For kind=model: whether this model's output has been fitted against real instruments. REQUIRED on model stamps and must be stated, not omitted — the honest default (false) has to be written down to be visible. A 'true' is a calibration claim: it needs a human-scale justification behind it (a fitted local network, a regional regression). Source and measured values may omit it; calibration is not their question."
     },
     "age_ms": {
       "type": "integer",
       "minimum": 0,
       "description": "How old the underlying datum was when this value was computed. Latency is part of the value, not a side channel."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "model" } } },
+      "then": { "required": ["model_ref", "calibrated"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "source" } } },
+      "then": { "required": ["source_ref"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "measured" } } },
+      "then": { "required": ["source_ref"] }
+    }
+  ]
 }

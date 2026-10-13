@@ -2,8 +2,8 @@
   "scenario_id": "1997-cariaco-m7.0",
   "why": "Shallow (19.9 km) and destructive - Cariaco 1997, on the El Pilar fault. The counterweight to the 2018 scenario: same coast, shallow vs intermediate, and the reason depth handling must be honest in the model.",
   "record": {
-    "schema_version": 1,
-    "record_id": "165f5574-943c-47c0-afef-a3e0d6cd5fa8",
+    "schema_version": 2,
+    "record_id": "d372dfb3-55a8-48c2-a5a7-d1371cc7f0f2",
     "kind": "authoritative-event",
     "status": "confirmed",
     "event": {
@@ -17,6 +17,10 @@
       "magnitude": {
         "value": 7,
         "type": "mwc",
+        "provenance": {
+          "kind": "source",
+          "source_ref": "usgs:usp00084m2"
+        },
         "raw": [
           {
             "source_id": "usgs",
@@ -37,7 +41,7 @@
       {
         "source_id": "usgs",
         "source_event_id": "usp00084m2",
-        "retrieved_at_utc": "2026-10-13T17:25:40.217Z",
+        "retrieved_at_utc": "2026-10-13T20:20:03.837Z",
         "freshness": "live",
         "role": "anchor"
       }
@@ -58,6 +62,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -74,6 +79,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -90,6 +96,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -106,6 +113,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -122,6 +130,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -138,6 +147,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -154,6 +164,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -170,6 +181,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -186,6 +198,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           },
@@ -202,6 +215,7 @@
             "provenance": {
               "kind": "model",
               "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "calibrated": false,
               "age_ms": 0
             }
           }
@@ -220,6 +234,6 @@
         "limit": "P/S arrivals use iasp91 (time.json, shared byte-identical with TREM-Lite) — a 1-D average model; local crustal structure shifts arrivals by seconds."
       }
     },
-    "issued_at_utc": "2026-10-13T17:25:40.217Z"
+    "issued_at_utc": "2026-10-13T20:20:03.838Z"
   }
 }
