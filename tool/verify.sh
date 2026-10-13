@@ -10,9 +10,11 @@
 #
 # Suites (counts are the floor from 2026-10-13, not a ceiling — more tests
 # landing is good; a count DROPPING is a finding):
-#   net     bun   >= 26   (spine: normalise, dedup, health, policy)
-#   physics bun   >= 44   (mmi/shaking/countdown vs the corpus + golden)
-#   physics rust  >= 13   (seismology.rs twin, standalone rustc --test)
+#   net      bun   >= 90   (spine + node ingest)
+#   physics  bun   >= 44   (mmi/shaking/countdown vs the corpus + golden)
+#   physics  rust  >= 13   (seismology.rs twin, standalone rustc --test)
+#   node     py    >= 205  (ShakeFilter 33 + on-site EEW 38 + slagg 134)
+#   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -54,11 +56,29 @@ rust_suite() { # dir label floor
   fi
 }
 
+py_suite() { # label floor runner...
+  local out pass
+  section "$1 (python)"
+  out=$(python "${@:3}" 2>&1)
+  status=$?
+  echo "$out" | tail -3
+  pass=$(echo "$out" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | \
+         awk '{s+=$1} END {print s+0}')
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass passed, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} passed < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
+
 section() { printf '\n=== %s ===\n' "$1"; }
 
-bun_suite  "net"     "net suite"         26
+bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
+py_suite   "node suite" 205 node/run_all.py
+bun_suite  "web"      "web suite"         97
 
 section "verdict"
 printf '%s' "$summary"

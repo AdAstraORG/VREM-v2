@@ -1,0 +1,19 @@
+{
+  "_comment": "Community sensor node registry — DATA, not code, exactly as config/sources.json is under O2. This file is the orchestrator's, because no agent owned config/ in the Phase 2 wave. A2 reported it as the one blocker: with the file absent, every node frame lands in unregistered quarantine and nothing can be promoted to observed. Absent is also safe (the loader degrades to zero nodes, never a boot failure — health-model.md: degraded, not dead). This file exists so an operator knows WHERE to register, and so the shape is documented where it is enforced.",
+  "_how_to_register": [
+    "1. Generate a token on the node's host: python3 -c \"import secrets,hashlib; t=secrets.token_urlsafe(32); print(t); print(hashlib.sha256(t.encode()).hexdigest())\"",
+    "2. Put the token on the node as its bearer token. The NET never stores the token, only the sha256.",
+    "3. Add an entry below with node_id, token_sha256, trust, role, and the node's real coordinates.",
+    "4. The file is hot-reloaded by mtime. No restart.",
+    "Notes: the coordinates are self-declared and only as good as the token — there is no frame-level signing, deliberately, because relays are ruled out (see docs/node-transport.md decision 1). role comes from HERE, never from the payload: a forged frame cannot write role: confirm into the registry. Leave calibrated absent unless a local network has actually been fitted for that node; it is what permits m_uncalibrated to be read as calibrated, so setting it is a calibration claim, not a config choice."
+  ],
+  "_trust_levels": {
+    "observed": "Registered, data admitted to the record store, cannot trigger alerts on its own.",
+    "trusted": "Registered and may contribute confirmations. Still mayTrigger is denied for community-detection records.",
+    "revoked": "Explicitly untrusted. Frames are refused. Keep the entry rather than deleting it — the health log reads better with a revocation than with a disappearance.",
+    "unregistered": "NOT VALID HERE. This is the quarantine state for a node absent from this file: retained with full provenance, never in the store. Use one of the three above."
+  },
+  "_roles": "One of anchor | confirm | verify | placeholder. Same vocabulary as source-descriptor.schema.json — do not invent a fifth.",
+  "registry_version": 1,
+  "nodes": []
+}

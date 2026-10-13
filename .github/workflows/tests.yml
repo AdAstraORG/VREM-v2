@@ -1,0 +1,69 @@
+name: Test suites
+
+# Separate from commits.yml on purpose. That gate exists to fail in seconds
+# before anything is pushed, with no dependencies — so the actual suites cannot
+# live there without slowing it down or making it depend on the toolchain.
+#
+# This workflow is the answer to a gap A3 reported on 2026-10-13: 205 node
+# assertions and 97 web assertions existed and ran only when a human remembered
+# to type the command. `tool/verify.sh` is the single entry point for both this
+# workflow and a human, so the two can never disagree about what "green" means.
+#
+# Everything here is stdlib-only or bundled: bun for the TS suites, python3 for
+# the node suites, rustc for the seismology twin. No npm install for the node or
+# net suites — the node constraint is that a node daemon must run on a student's
+# machine with no dependency install, and CI that needed `pip install` would be
+# testing a different thing than we ship.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  suites:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.0"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install web client deps
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      - name: Verify all suites
+        # net >= 90, physics >= 44, physics rust >= 13, node >= 205, web >= 97.
+        # The floors are a ratchet, not a target: more tests landing is good,
+        # and a count DROPPING is the finding worth stopping a merge for.
+        run: bash tool/verify.sh
+
+      - name: Scenario predictions are byte-stable
+        # Regenerating the D3 ground-motion predictions must not change a single
+        # number. `record_id` is derived from the timestamp, so this compares the
+        # record bodies, not the run stamps.
+        working-directory: net
+        run: |
+          bun run scripts/scenarios.ts
+          cd ..
+          if git diff --quiet --ignore-matching-lines='"(issued_at_utc|retrieved_at_utc|record_id)"' fixtures/; then
+            echo "predictions reproduced with no numeric change"
+          else
+            echo "::error::scenario predictions changed numerically — the physics moved"
+            git --no-pager diff -- fixtures/ | head -60
+            exit 1
+          fi
