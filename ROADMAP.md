@@ -54,7 +54,7 @@ Each is decided and recorded in `docs/phase1-decisions.md`.
 
 - [x] **O1 Data model** — the internal alert record, plus the source descriptor
       with a per-source freshness threshold.
-- [ ] **O2 Health & resilience** — staleness tracking, degraded mode, and a
+- [x] **O2 Health & resilience** — staleness tracking, degraded mode, and a
       source registry where adding a source is data, not code.
 - [ ] **O3 Scoping & normalisation** — Venezuela bbox, magnitude/depth/time
       rules, and Venezuelan place names for alert text.

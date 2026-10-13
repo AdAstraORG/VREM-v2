@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:source-registry:1",
+  "title": "VREM source registry (v1)",
+  "description": "config/sources.json validates against this. Adding a source is editing that file, not code (decision O2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "sources"],
+  "properties": {
+    "registry_version": { "const": 1 },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "urn:vrem:schema:source-descriptor:1" }
+    }
+  }
+}

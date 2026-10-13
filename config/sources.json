@@ -1,0 +1,139 @@
+{
+  "registry_version": 1,
+  "sources": [
+    {
+      "source_id": "usgs",
+      "name": "USGS Earthquake Hazards Program",
+      "authority": "U.S. Geological Survey — the anchor while the domestic network is dark (D2)",
+      "kind": "event-catalogue",
+      "formats": ["geojson"],
+      "endpoints": [
+        {
+          "purpose": "events",
+          "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson",
+          "tier": "primary"
+        },
+        {
+          "purpose": "events",
+          "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson",
+          "tier": "fallback"
+        }
+      ],
+      "coverage": {
+        "bbox": [-180, -90, 180, 90],
+        "note": "global; the scoping filter (O3, data/region/venezuela.json) cuts it to the region of interest"
+      },
+      "expected_latency_s": 180,
+      "freshness": { "stale_after_s": 600, "offline_after_s": 3600 },
+      "role": "anchor",
+      "poll": { "interval_s": 60, "timeout_s": 30, "backoff_max_s": 900 },
+      "enabled": true
+    },
+    {
+      "source_id": "emsc",
+      "name": "EMSC — European-Mediterranean Seismological Centre",
+      "authority": "EMSC — independent confirmation of the same event",
+      "kind": "event-catalogue",
+      "formats": ["geojson", "quakeml"],
+      "endpoints": [
+        {
+          "purpose": "events",
+          "url": "https://www.seismicportal.eu/fdsnws/event/1/query?format=geojson",
+          "tier": "primary"
+        }
+      ],
+      "coverage": {
+        "bbox": [-180, -90, 180, 90],
+        "note": "global; seismicportal also runs a realtime websocket we may adopt later"
+      },
+      "expected_latency_s": 300,
+      "freshness": { "stale_after_s": 900, "offline_after_s": 3600 },
+      "role": "confirm",
+      "poll": { "interval_s": 120, "timeout_s": 30, "backoff_max_s": 900 },
+      "enabled": true
+    },
+    {
+      "source_id": "iu-sdv",
+      "name": "IU.SDV — Santo Domingo, Mérida (GSN)",
+      "authority": "EarthScope/IRIS Global Seismographic Network",
+      "kind": "waveform",
+      "formats": ["seedlink", "fdsnws-dataselect"],
+      "endpoints": [
+        {
+          "purpose": "waveform",
+          "url": "seedlink://service.iris.edu:18000?network=IU&station=SDV",
+          "tier": "primary"
+        },
+        {
+          "purpose": "waveform",
+          "url": "https://service.iris.edu/fdsnws/dataselect/1/query",
+          "tier": "fallback"
+        }
+      ],
+      "coverage": {
+        "bbox": [-73.4, 0.6, -59.8, 12.2],
+        "note": "one station is not a network — regional context and verification only"
+      },
+      "expected_latency_s": 5,
+      "freshness": { "stale_after_s": 300, "offline_after_s": 1800 },
+      "role": "verify",
+      "poll": {
+        "interval_s": 10,
+        "timeout_s": 15,
+        "backoff_max_s": 300,
+        "note": "quiet since ~mid-2026 (sensor-inventory.md): the health model will hold it offline, and that is the model working"
+      },
+      "enabled": true
+    },
+    {
+      "source_id": "am-r1818",
+      "name": "AM.R1818 — Raspberry Shake 4D, greater Caracas",
+      "authority": "third-party host, read via the public Raspberry Shake FDSN service",
+      "kind": "waveform",
+      "formats": ["fdsnws-dataselect"],
+      "endpoints": [
+        {
+          "purpose": "waveform",
+          "url": "https://data.raspberryshake.org/fdsnws/dataselect/1/query",
+          "tier": "primary"
+        }
+      ],
+      "coverage": {
+        "bbox": [-73.4, 0.6, -59.8, 12.2],
+        "note": "~8.3 km from central Caracas — the closest instrument to the capital; tail latency under probe (tool/probe-r1818-latency.py)"
+      },
+      "expected_latency_s": 3600,
+      "freshness": { "stale_after_s": 7200, "offline_after_s": 21600 },
+      "role": "verify",
+      "poll": {
+        "interval_s": 600,
+        "timeout_s": 30,
+        "backoff_max_s": 1800,
+        "note": "measured archive latency ~55-60 min (sensor-inventory.md): verification and calibration only, never alerting — unless the tail probe rewrites that"
+      },
+      "enabled": true
+    },
+    {
+      "source_id": "funvisis",
+      "name": "FUNVISIS — Red Sismológica Satelital Nacional (VE)",
+      "authority": "Fundación Venezolana de Investigaciones Sismológicas — the intended domestic authority",
+      "kind": "event-catalogue",
+      "formats": ["quakeml"],
+      "endpoints": [],
+      "coverage": {
+        "bbox": [-73.4, 0.6, -59.8, 12.2],
+        "note": "network registered in FDSN but not publishing since ~July 2024 (feed-recon.md)"
+      },
+      "expected_latency_s": 60,
+      "freshness": { "stale_after_s": 300, "offline_after_s": 1800 },
+      "role": "placeholder",
+      "poll": {
+        "interval_s": 60,
+        "timeout_s": 30,
+        "backoff_max_s": 900,
+        "note": "no public machine-readable endpoint verified; format assumed quakeml; slots in behind this descriptor the day they answer (D2)"
+      },
+      "enabled": false
+    }
+  ]
+}

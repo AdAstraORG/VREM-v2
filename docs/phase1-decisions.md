@@ -141,7 +141,29 @@ design here. The DPIP `RealtimeChannel` staleness model
 (`connecting`/`live`/`stale`/`offline`) is the proven reference — adapt it
 server-side, inside VREM-NET.
 
-**Decision:** _(fill in)_
+**Decision.** [`health-model.md`](./health-model.md) merges two proven
+references: the DPIP staleness state machine adapted server-side
+(`connecting`/`live`/`stale`/`offline`, thresholds per source from the O1
+descriptor), and the legacy `server.cjs` health patterns via
+`legacy-fit.md` §1 — latency decomposition, cross-author dedup (thresholds as
+data in `data/region/venezuela.json`), and a restart freshness guard.
+
+Degraded-mode rules, in brief:
+
+- A stale source is **never presented as current**; SSE frames carry the
+  per-source state next to the data.
+- Only `anchor`/`confirm` sources at `live` may ground an alert; `verify`
+  sources (R1818's ~1 h) never trigger, whatever their state.
+- No anchor or confirm live → the NET announces degraded mode
+  (*fuentes oficiales con retraso*) and **suspends rather than invents**.
+- Backoff with a cap; ETag revalidation where offered — 304s, not payloads.
+- Every transition is logged with timestamps — Phase 4's audit trail.
+
+The source registry is [`config/sources.json`](./config/sources.json),
+validated by `schemas/source-registry.schema.json`: five sources ship today —
+usgs (anchor), emsc (confirm), iu-sdv and am-r1818 (verify), funvisis
+(placeholder, `enabled: false`, endpoints empty per D2). Adding a source is
+editing data, not code.
 
 ## O3 — Scoping & normalisation  *(was Phase 1 block 5)*
 
