@@ -80,6 +80,44 @@ felt reports mean an alert has several independent ways to reach a person.
 
 ---
 
+## The backbone — VREM-NET
+
+The four layers above describe *what* each part does. **VREM-NET** is *how they
+are served*: one server through which all data flows, so that a client never
+touches an upstream directly.
+
+```
+ upstreams                VREM-NET                        clients
+ ─────────                ────────                        ───────
+ FUNVISIS  ─┐
+ USGS      ─┤      ┌───────────────────────────┐
+ EMSC      ─┼─────▶│  fan-in    one poller     │
+ IU.SDV    ─┤      │            per upstream   │
+ AM.R1818  ─┘      │  cache     ETag / 304     │──▶ SSE  ──▶ web · desktop
+                   │  analyse   normalise,     │──▶ SSE  ──▶ chat bots
+ community mesh ──▶│            correlate      │──▶ push ──▶ phones
+ (later)           │  fan-out   SSE, push      │
+                   └───────────────────────────┘
+```
+
+**The requirement, in one line:** N clients must never become N upstream
+requests. One poller per upstream, regardless of how many clients exist. This is
+both an engineering constraint and the *companion* posture — we add reach, we do
+not add load to the authority's infrastructure.
+
+Adopted from the Taiwan stack (ExpTech's TREM), which runs it at national scale.
+The elements worth naming: region tiering with failover, ETag revalidation, SSE
+rather than polling, a staleness model that never presents aged safety data as
+current, SNTP-calibrated time, delta/sentinel encoding, and a separate static
+host for tiles and historical snapshots. Full mapping and the decision record:
+[`docs/phase1-decisions.md`](./docs/phase1-decisions.md) (D1).
+
+**Consequence:** VREM-NET is a single point of failure. That is exactly why the
+P2P relay in Layer 4 is not decoration — it is what keeps an alert moving when
+the NET is down.
+
+---
+
 ## The spine — transparency machinery
 
 This is not a layer; it cuts across all four. It is the reason the flywheel

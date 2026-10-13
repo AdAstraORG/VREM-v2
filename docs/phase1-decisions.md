@@ -1,0 +1,145 @@
+# Phase 1 — decisions & handoff
+
+**Status:** Phase 1 in progress. **This file is the single place Phase 1
+decisions live.**
+
+**How this file works.** Decisions in *Part A* are **taken and closed** — do not
+reopen them without the human. Decisions in *Part B* are **delegated**: the
+assigned agent decides, **edits this file in place** to record the decision and
+its rationale, and commits through the gate. One decision per commit.
+
+---
+
+# Part A — Decisions taken
+
+## D1 — Persistence: adopt the Taiwan stack, and build VREM-NET
+
+**Decision.** VREM uses the **same data architecture that runs in Taiwan**
+(ExpTech's TREM), and we build **VREM-NET** — a server through which **all data
+flows**, which caches, analyses and distributes it — specifically so that
+**clients never mass-request the government's server.**
+
+**Why.** The Taiwan stack is proven at national scale and already solves the
+exact problem we have: many clients, few fragile upstreams. Copying it means we
+inherit a decade of hard-won decisions rather than rediscovering them. The NET
+is what makes the whole thing survivable: with ~5–6 stations and a ~1 h-latency
+upstream, N clients polling the source directly would both **hammer the
+authority's infrastructure** and still get stale data. One aggregator fans in,
+caches, analyses and fans out. Not flooding FUNVISIS is also simply the
+*companion* posture — we add reach, we do not add load.
+
+**What "the Taiwan architecture" concretely means** — the real vocabulary, not a
+paraphrase:
+
+| Element | What it is | Documented in |
+|---|---|---|
+| **Region tiering** | `ApiTier` with LB (multi-active) and Core (multi-active) tiers, plus pinned tiers for exclusive endpoints. Clients fail over on transient/5xx **only** — a 4xx throws immediately. | `repos/DPIP/api.md`, `repos/DPIP/ARCHITECTURE.md` § Networking |
+| **ETag revalidation** | Clients hold validators and revalidate; the server 304s. Non-canonical queries are 302'd to canonical form *to make caching work*. | `repos/DPIP/api.md` |
+| **SSE for live feeds** | `?sse=1` → `text/event-stream`; `&compress=1` → base64-gzip `event: g`. **Not polling.** | `repos/DPIP/api.md` |
+| **Polling spine + staleness** | `RealtimeChannel<T>` over `RealtimeSource<T>`; states `connecting` / `live` / `stale` / `offline`. A stale safety feed is never presented as current. | `repos/DPIP/ARCHITECTURE.md` § Realtime feeds |
+| **Calibrated time** | SNTP primary, HTTPS fallback, validated against the response's own `Date` header. | `repos/DPIP/ARCHITECTURE.md` § Calibrated time |
+| **Snapshot + history** | `/list` of available times, a latest snapshot, and `/{sec}` historical snapshots on **static** hosts → replay. | `repos/DPIP/api.md` |
+| **Static host split** | Tiles and historical snapshots served from `static.*`, separate from API hosts. | `repos/DPIP/api.md` |
+| **P2P relay** | Clients relay to each other, so delivery survives any single server. | `repos/TREM-Core-p2p/` |
+| **Push** | FCM / APNs data messages, per channel. | `repos/DPIP/ARCHITECTURE.md` § Push notifications |
+| **Delta / sentinel encoding** | Time lists as `[base, Δ…]`; `-99` = null; base64-gzip payloads. Bandwidth is a design constraint, not an afterthought. | `repos/DPIP/api.md` |
+
+**VREM-NET's job, stated as a requirement.** Every upstream (FUNVISIS, USGS,
+EMSC, IU.SDV, R1818, and later the community mesh) is fetched **by VREM-NET,
+once**, on its own schedule. Clients talk only to VREM-NET. The NET:
+
+- **fans in** — one poller per upstream, no matter how many clients exist;
+- **caches** — ETag/validators, so an unchanged upstream costs a 304, not a payload;
+- **analyses** — normalises, correlates, and derives what it can (see D3);
+- **fans out** — over SSE to clients, with the staleness model intact.
+
+**Consequence to design around:** VREM-NET is a single point of failure. That is
+precisely why the **P2P relay layer is not optional decoration** — it is what
+keeps an alert moving when the NET is down.
+
+## D2 — FUNVISIS: proceed in parallel, never block
+
+**Decision.** We are awaiting FUNVISIS's reply. **We do not wait for it.**
+Everything in Phase 1 that does not require their feed proceeds now.
+
+**Why.** Their public feed has been dark since ~July 2024; an institution that
+let that lapse may not answer an educational email quickly. Cooperate if they
+engage — the letter already frames us as companion, not competitor — but never
+put the critical path behind their reply. Their feed slots in behind the same
+interface whenever it arrives.
+
+## D3 — Verification: derive it mathematically, for now
+
+**Decision.** Phase 1 verification uses **mathematical predictions we derive
+ourselves**, not replayed felt events.
+
+**Why.** The region currently produces only ~**1–2 MMI** events, which are not
+reliably felt and therefore cannot serve as ground truth. So we validate against
+physics instead: predicted P/S arrival times, the PGA attenuation relation, and
+the geometry of the network. This is not a stopgap to be embarrassed about — it
+is the honest state of the region, and it gets **documented as such** (the
+transparency pillar).
+
+**Implication.** The "replay a past event" item becomes **"compute and publish
+the predicted ground motion for a scenario event, and state the confidence."**
+A real felt event is a bonus, not the acceptance test.
+
+---
+
+# Part B — Open decisions (delegated)
+
+> **To the agent picking these up.** Decide each one, then **edit this file in
+> place** — replace the `**Decision:** _(fill in)_` placeholder with the decision
+> and a short rationale — and commit through the gate (`docs:` type, so no
+> changelog entries are required). One decision per commit. If a decision needs
+> its own document, create it under `docs/` and link it here.
+
+## O1 — Data model  *(was Phase 1 block 2)*
+
+**The question.** Define (a) the **internal alert record** — the single shape
+every layer speaks — and (b) the **source descriptor**: kind (event catalogue vs
+waveform), coverage bbox, expected latency, and the **freshness threshold** past
+which a source is treated as stale.
+
+**Context you need.** One of our ~5–6 stations drops for >2 days; AM.R1818
+carries ~1 h latency. So "fresh" means something different per source and must be
+a **property of the source**, not a global constant. See
+[`sensor-inventory.md`](./sensor-inventory.md).
+
+**Decision:** _(fill in)_
+
+## O2 — Health & resilience  *(was Phase 1 block 4)*
+
+**The question.** Specify per-source staleness tracking, the degraded-mode
+behaviour when a source goes stale, and the source-registry config so that adding
+a source is data, not code.
+
+**Context you need.** A feed layer that assumes a source is present is broken by
+design here. The DPIP `RealtimeChannel` staleness model
+(`connecting`/`live`/`stale`/`offline`) is the proven reference — adapt it
+server-side, inside VREM-NET.
+
+**Decision:** _(fill in)_
+
+## O3 — Scoping & normalisation  *(was Phase 1 block 5)*
+
+**The question.** Specify the Venezuela bounding box and region filter, the
+normalisation rules for magnitude type / depth / origin time across sources, and
+how Venezuelan place names (states and municipalities) map for alert text.
+
+**Context you need.** `repos/TW-EEW/locations.json` is the upstream analogue for
+place naming. Sources will disagree on magnitude type (mb vs Mw vs ML) — the rule
+must say what we *publish* and what we merely *keep*.
+
+**Decision:** _(fill in)_
+
+---
+
+# Part C — Facts these decisions rest on
+
+- [`feed-recon.md`](./feed-recon.md) — the FUNVISIS outreach and the FDSN station
+  reality.
+- [`sensor-inventory.md`](./sensor-inventory.md) — verified live vs dormant
+  stations, with measured latency.
+- [`../ROADMAP.md`](../ROADMAP.md) — the Phase 1 work list. Blocks 1, 3 and 6 are
+  resolved or in flight here; 2, 4 and 5 are the open decisions above.

@@ -28,6 +28,10 @@ it.
 
 ## Phase 1 — Authoritative feed
 
+> **Decisions for this phase live in
+> [`docs/phase1-decisions.md`](./docs/phase1-decisions.md)** — that file is the
+> source of truth. This is the work list.
+
 **What we know (2026-10-13):** the VE network is registered as active in the
 FDSN catalogue (~40 stations, no end date) but is **not publishing waveforms** —
 of 27 VE stations queried, none currently transmit, and VE.FUNV last had data in
@@ -35,49 +39,36 @@ July 2024. The one live station near Caracas (AM.R1818) carries **~1 h latency**
 so it verifies but cannot warn. FUNVISIS has been emailed; no reply, and we are
 not waiting. Full records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
 
-### Decisions still open
+### Decided
 
-- [ ] Confirm **USGS + EMSC** as the Phase 1 anchor (FDSN event service and
-      GeoJSON).
-- [ ] Choose the adapter runtime — **TypeScript on Bun** (matches TREM-Lite,
-      one toolchain) vs **Python + obspy** (stronger for waveform work). Decide
-      before writing code, not during.
-- [ ] Decide where ingested events are **persisted** — Phase 4's replay catalog
-      depends on this existing from the start.
+- [x] **Architecture (D1).** Adopt the Taiwan (TREM) data architecture and build
+      **VREM-NET** — one server all data flows through, which caches, analyses
+      and distributes, so clients never mass-request the government's server.
+- [x] **FUNVISIS (D2).** Proceed in parallel; never block on the reply.
+- [x] **Verification (D3).** Mathematical predictions we derive ourselves, since
+      the region's ~1–2 MMI events cannot serve as ground truth.
 
-### Data model
+### Open — delegated
 
-- [ ] Define the **internal alert record** — the one shape every layer speaks.
-- [ ] Define the **source descriptor**: kind (event catalogue vs waveform),
-      coverage bbox, expected latency, and a **freshness threshold** past which
-      a source is treated as stale.
+Each is decided and recorded in `docs/phase1-decisions.md`.
 
-### Sources to wire
+- [ ] **O1 Data model** — the internal alert record, plus the source descriptor
+      with a per-source freshness threshold.
+- [ ] **O2 Health & resilience** — staleness tracking, degraded mode, and a
+      source registry where adding a source is data, not code.
+- [ ] **O3 Scoping & normalisation** — Venezuela bbox, magnitude/depth/time
+      rules, and Venezuelan place names for alert text.
 
-- [ ] USGS GeoJSON event feed (poll).
-- [ ] EMSC event feed (poll) — independent confirmation of the same event.
-- [ ] IU.SDV waveform (FDSN dataselect) — the one regional continuous source.
-- [ ] AM.R1818 waveform — **verification / calibration only** (~1 h latency).
-- [ ] FUNVISIS — a placeholder behind the same interface, ready if they answer.
+### Ours to build
 
-### Health & resilience
-
-- [ ] **Per-source staleness tracking and degraded-mode behaviour.** One of our
-      ~5–6 stations routinely drops for >2 days; a feed layer that assumes a
-      source is present is broken by design.
-- [ ] A source registry config, so adding a source is data, not code.
-
-### Scoping & normalisation
-
-- [ ] Venezuela bounding box and region filter.
-- [ ] Normalise magnitude type, depth, and origin time across sources.
-- [ ] Venezuelan place names (states / municipalities) for alert text.
-
-### Verification
-
-- [ ] Replay a known past Venezuelan event end-to-end and assert the normalised
-      record.
-- [ ] Document the blind zone these sources imply — honestly, with the method.
+- [ ] Choose the adapter runtime — **TypeScript on Bun** (matches TREM-Lite, one
+      toolchain) vs **Python + obspy** (stronger for waveform work).
+- [ ] Stand up **VREM-NET**: one upstream poller (USGS) and one SSE fan-out, end
+      to end.
+- [ ] Wire the sources — USGS + EMSC (anchor), IU.SDV, AM.R1818 (verification
+      only), FUNVISIS (placeholder behind the same interface).
+- [ ] Compute and publish the **predicted ground motion for a scenario event**,
+      with the confidence stated (replaces "replay a felt event" — see D3).
 
 **Exit:** one real event ingested and normalised into the internal record.
 
