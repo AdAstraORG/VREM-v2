@@ -9,6 +9,9 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
+import { mayTrigger } from "../src/index.ts";
+import { WaveformProber } from "../src/prober.ts";
+
 import { Geography } from "../src/geo.ts";
 import { SourceHealth } from "../src/health.ts";
 import { magnitudeRank, normaliseFeature, type NormaliseContext } from "../src/normalise.ts";
@@ -221,3 +224,103 @@ describe("plumbing", () => {
     expect(out).toContain("e=2026-10-13T17:00:00");
   });
 });
+
+describe("trigger policy (B3): roles decide, liveness decides", () => {
+  it("an anchor at live triggers", async () => {
+    const f = await loadReplayFixture();
+    const r = normaliseFeature(f, ctx()).record!;
+    expect(mayTrigger(r, () => true)).toBe(true);
+  });
+
+  it("an anchor that is not live does not", async () => {
+    const f = await loadReplayFixture();
+    const r = normaliseFeature(f, ctx()).record!;
+    expect(mayTrigger(r, () => false)).toBe(false);
+    expect(mayTrigger(r, (id) => id === "emsc")).toBe(false); // usgs is the only source here
+  });
+
+  it("a verify-role record never triggers, even fully live", async () => {
+    const f = await loadReplayFixture();
+    const r = normaliseFeature(f, ctx(usgsSource, "live")).record!;
+    r.sources[0].role = "verify";
+    expect(mayTrigger(r, () => true)).toBe(false);
+  });
+
+  it("a placeholder never triggers", async () => {
+    const f = await loadReplayFixture();
+    const r = normaliseFeature(f, ctx(usgsSource, "live")).record!;
+    r.sources[0].role = "placeholder";
+    expect(mayTrigger(r, () => true)).toBe(false);
+  });
+});
+
+describe("waveform prober (B3): bracketing questions, honest states", () => {
+  function stubFetch(responses: { status: number; bytes: number }[]) {
+    let i = 0;
+    const calls: string[] = [];
+    const impl = (url: string) => {
+      calls.push(url);
+      const r = responses[Math.min(i++, responses.length - 1)];
+      return new Response(r.bytes ? new ArrayBuffer(r.bytes) : null, { status: r.status });
+    };
+    return { impl, calls };
+  }
+
+  const r1818 = cfg.registry.sources.find((s) => s.source_id === "am-r1818")!;
+
+  it("tail data means live", async () => {
+    const h = new SourceHealth("am-r1818", r1818.freshness.stale_after_s, r1818.freshness.offline_after_s);
+    const { impl } = stubFetch([{ status: 200, bytes: 5000 }]);
+    const p = new WaveformProber(r1818, h, impl);
+    await p.cycle(1_000_000);
+    expect(h.current).toBe("live");
+  });
+
+  it("data only at the lag window reads live-with-age, and the age tells the truth", async () => {
+    // The O2 state answers "is the source delivering within its descriptor's
+    // expectations?" — R1818's thresholds tolerate its ~1 h latency, so data
+    // an hour old is `live` BY ITS OWN DESCRIPTOR. Whether that may ever
+    // ground an alert is the ROLE's job (verify: never). State and role are
+    // different questions on purpose; conflating them hides one of the two.
+    const h = new SourceHealth("am-r1818", r1818.freshness.stale_after_s, r1818.freshness.offline_after_s);
+    const { impl } = stubFetch([
+      { status: 404, bytes: 0 }, // tail: nothing real-time
+      { status: 200, bytes: 72000 }, // lag (~1 h): data flows, slowly
+    ]);
+    const p = new WaveformProber(r1818, h, impl);
+    await p.cycle(1_000_000);
+    expect(h.current).toBe("live");
+    const view = h.view(1_000_000, r1818.name, r1818.role, r1818.enabled);
+    expect(view.newest_datum_age_s).toBeGreaterThanOrEqual(4200); // ~70 min: not real-time, and visible
+    expect(view.role).toBe("verify");
+  });
+
+  it("nothing anywhere reads offline — IU.SDV's quiet, stated plainly", async () => {
+    const iu = cfg.registry.sources.find((s) => s.source_id === "iu-sdv")!;
+    const h = new SourceHealth("iu-sdv", iu.freshness.stale_after_s, iu.freshness.offline_after_s);
+    const { impl } = stubFetch([
+      { status: 404, bytes: 0 },
+      { status: 404, bytes: 0 },
+    ]);
+    const p = new WaveformProber(iu, h, impl);
+    await p.cycle(1_000_000);
+    expect(h.current).toBe("offline");
+  });
+
+  it("probe URLs carry station params from the registry, not from code", async () => {
+    const { calls } = stubFetch([{ status: 404, bytes: 0 }, { status: 404, bytes: 0 }]);
+    const h = new SourceHealth("am-r1818", r1818.freshness.stale_after_s, r1818.freshness.offline_after_s);
+    const p = new WaveformProber(r1818, h, impl(calls));
+    await p.cycle(1_000_000);
+    expect(calls[0]).toContain("station=R1818");
+    expect(calls[0]).toContain("location=00");
+    expect(calls[0]).toContain("start=");
+  });
+});
+
+function impl(calls: string[]) {
+  return (url: string) => {
+    calls.push(url);
+    return new Response(null, { status: 404 });
+  };
+}

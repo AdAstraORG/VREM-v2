@@ -48,9 +48,10 @@ export class Poller {
     if (this.timer) clearTimeout(this.timer);
   }
 
-  private schedule(now: number, delayMs: number): void {
+  private schedule(_now: number, delayMs: number): void {
     if (this.stopped) return;
-    this.timer = setTimeout(() => void this.cycle(), delayMs);
+    // A fresh clock at fire time: log timestamps must reflect when work ran.
+    this.timer = setTimeout(() => void this.cycle(Date.now()), delayMs);
   }
 
   private intervalMs(): number {
@@ -105,8 +106,14 @@ export class Poller {
     this.etag = res.headers.get("etag");
     this.lastModified = res.headers.get("last-modified");
 
-    const body = (await res.json()) as { features?: EventFeature[] };
-    const features = body.features ?? [];
+    // 204 or an empty body: the source answered and there is nothing new in
+    // the window. That is a healthy poll, not a failure (EMSC's rolling
+    // window answers 204 whenever the region is quiet).
+    let features: EventFeature[] = [];
+    if (res.status !== 204) {
+      const body = (await res.json().catch(() => ({}))) as { features?: EventFeature[] } | null;
+      features = body?.features ?? [];
+    }
     const ctx = this.makeContext();
     const holdStart = Date.now();
     const out: { record: import("./types.ts").AlertRecord; ageSuppressed: boolean; action: string }[] = [];

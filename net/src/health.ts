@@ -37,7 +37,11 @@ export class SourceHealth {
     this.consecutiveFailures = 0;
     this.lastSuccessAt = now;
     if (latency) this.latency = latency;
-    if (newestDatumAt > this.newestDatumAt) this.newestDatumAt = newestDatumAt;
+    // 0 means "the poll answered but carried no datum" — never overwrite.
+    // An explicitly implied time (the prober's bracketing) registers even when
+    // it is older than anything seen before: that is the point.
+    if (newestDatumAt !== 0 && (this.newestDatumAt === 0 || newestDatumAt > this.newestDatumAt))
+      this.newestDatumAt = newestDatumAt;
     const next = this.classify(now);
     this.transition(next, now);
   }

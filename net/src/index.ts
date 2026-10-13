@@ -15,6 +15,7 @@ import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
 import { Poller } from "./poller.ts";
+import { WaveformProber } from "./prober.ts";
 import { enabledSources, iso, loadConfig, reloadIfChanged, type LoadedConfig } from "./registry.ts";
 import { RecordStore } from "./store.ts";
 import type { AlertRecord, EventFeature, SourceHealthView, StreamEvent } from "./types.ts";
@@ -28,6 +29,7 @@ const store = new RecordStore(cfg.region);
 const healths = new Map<string, SourceHealth>();
 
 const subscribers = new Set<(evt: StreamEvent) => void>();
+const alertSubscribers = new Set<(evt: StreamEvent) => void>();
 
 function broadcast(evt: StreamEvent): void {
   for (const send of subscribers) {
@@ -55,10 +57,13 @@ function makeContext(source: (typeof cfg.registry.sources)[number]) {
 function startPollers(): void {
   for (const source of enabledSources(cfg)) {
     if (source.kind !== "event-catalogue") {
-      // Waveform ingest arrives with Phase 2 (SeedLink/slagg sidecar per D4).
-      // The source still appears in /health, honestly "connecting".
-      console.log(`${iso(new Date())} [${source.source_id}] waveform ingest not built yet (Phase 2); health tracked, no data path`);
-      healths.set(source.source_id, new SourceHealth(source.source_id, source.freshness.stale_after_s, source.freshness.offline_after_s));
+      // Waveform INGEST arrives with Phase 2 (SeedLink/slagg sidecar per D4).
+      // Health, however, is measurable today: the prober asks the source's
+      // dataselect endpoint bracketing questions per docs/health-model.md.
+      const h = new SourceHealth(source.source_id, source.freshness.stale_after_s, source.freshness.offline_after_s);
+      healths.set(source.source_id, h);
+      new WaveformProber(source, h).start();
+      console.log(`${iso(new Date())} [${source.source_id}] waveform prober started (ingest itself is Phase 2)`);
       continue;
     }
     const h = new SourceHealth(source.source_id, source.freshness.stale_after_s, source.freshness.offline_after_s);
@@ -72,8 +77,16 @@ function startPollers(): void {
         onRecords: (rows) => {
           for (const row of rows) {
             broadcast({ type: "record", data: row.record, meta: { action: row.action } });
-            if (!row.ageSuppressed && mayTrigger(row.record)) {
-              broadcast({ type: "alert", data: row.record });
+            if (!row.ageSuppressed && mayTrigger(row.record, (id) => healths.get(id)?.current === "live")) {
+              const evt: StreamEvent = { type: "alert", data: row.record };
+              broadcast(evt);
+              for (const send of alertSubscribers) {
+                try {
+                  send(evt);
+                } catch {
+                  alertSubscribers.delete(send);
+                }
+              }
             }
           }
         },
@@ -90,13 +103,11 @@ function startPollers(): void {
 
 /** Trigger policy (build order B3): only anchor/confirm sources at `live` may
  * ground an alert — verify sources (R1818's ~1 h) never trigger, whatever
- * their state. Roles come from the registry; this function is the only gate. */
-export function mayTrigger(record: AlertRecord): boolean {
-  return record.sources.some((s) => {
-    if (s.role !== "anchor" && s.role !== "confirm") return false;
-    const h = healths.get(s.source_id);
-    return h?.current === "live";
-  });
+ * their state, and a placeholder never does. Roles come from the registry;
+ * this function is the only gate. Pure so the policy is testable without a
+ * running NET. */
+export function mayTrigger(record: AlertRecord, isLive: (sourceId: string) => boolean): boolean {
+  return record.sources.some((s) => (s.role === "anchor" || s.role === "confirm") && isLive(s.source_id));
 }
 
 function healthViews(now: number): SourceHealthView[] {
@@ -141,6 +152,26 @@ const server = Bun.serve({
         },
       });
     }
+    if (url.pathname === "/alerts") {
+      let mySend: ((evt: StreamEvent) => void) | null = null;
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({
+        start(c) {
+          mySend = (evt: StreamEvent) => c.enqueue(enc.encode(`event: ${evt.type}
+data: ${JSON.stringify(evt)}
+
+`));
+          alertSubscribers.add(mySend);
+          mySend({ type: "health", data: healthViews(now) });
+        },
+        cancel() {
+          if (mySend) alertSubscribers.delete(mySend);
+        },
+      });
+      return new Response(stream, {
+        headers: { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" },
+      });
+    }
     if (url.pathname === "/health") {
       return Response.json({ booted_at: iso(bootedAt), sources: healthViews(now) });
     }
@@ -152,7 +183,7 @@ const server = Bun.serve({
         name: "VREM-NET",
         registry_version: cfg.registry.registry_version,
         region: cfg.region.name,
-        endpoints: ["/stream (SSE: record|alert|health)", "/records", "/health"],
+        endpoints: ["/stream (SSE: record|alert|health)", "/alerts (SSE: alert only)", "/records", "/health"],
         rule: "N clients must never become N upstream requests (D1)",
       });
     }
@@ -185,8 +216,7 @@ if (replayIdx !== -1) {
     if (!record) continue;
     const outcome = store.ingest(record);
     broadcast({ type: "record", data: outcome.record, meta: { replay: true } });
-    const mayRole = outcome.record.sources.some((s) => s.role === "anchor" || s.role === "confirm");
-    if (mayRole) broadcast({ type: "alert", data: outcome.record });
+    if (mayTrigger(outcome.record, () => true)) broadcast({ type: "alert", data: outcome.record });
     n += 1;
   }
   console.log(`replayed ${n} records from ${file}`);
