@@ -31,27 +31,68 @@ it.
 **What we know (2026-10-13):** the VE network is registered as active in the
 FDSN catalogue (~40 stations, no end date) but is **not publishing waveforms** —
 of 27 VE stations queried, none currently transmit, and VE.FUNV last had data in
-July 2024. The nearest station to Caracas with recent data is ~600 km away.
-FUNVISIS has been emailed; no reply yet. Full record: `docs/feed-recon.md`.
+July 2024. The one live station near Caracas (AM.R1818) carries **~1 h latency**,
+so it verifies but cannot warn. FUNVISIS has been emailed; no reply, and we are
+not waiting. Full records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
 
-- [ ] **Anchor on global networks for now** — USGS / EMSC (FDSN + GeoJSON).
-      Reachable today, so Phase 1 ships without waiting on anyone.
-- [ ] Add **IU.SDV** (Santo Domingo, Mérida) for regional waveform while it is
-      up — the one genuinely regional continuous source we have.
-- [ ] **Build multi-source with per-source health / staleness tracking from the
-      start.** One of our ~5–6 stations routinely drops for >2 days; a feed
-      layer that assumes a source is present is broken by design.
-- [ ] Write the feed adapter against the `TW-EEW` interface shape.
-- [ ] Define the internal alert record (the one shape every layer speaks).
-- [ ] Keep the FUNVISIS path open — if they open a SeedLink or academic feed, it
-      slots in as another source behind the same interface.
+### Decisions still open
+
+- [ ] Confirm **USGS + EMSC** as the Phase 1 anchor (FDSN event service and
+      GeoJSON).
+- [ ] Choose the adapter runtime — **TypeScript on Bun** (matches TREM-Lite,
+      one toolchain) vs **Python + obspy** (stronger for waveform work). Decide
+      before writing code, not during.
+- [ ] Decide where ingested events are **persisted** — Phase 4's replay catalog
+      depends on this existing from the start.
+
+### Data model
+
+- [ ] Define the **internal alert record** — the one shape every layer speaks.
+- [ ] Define the **source descriptor**: kind (event catalogue vs waveform),
+      coverage bbox, expected latency, and a **freshness threshold** past which
+      a source is treated as stale.
+
+### Sources to wire
+
+- [ ] USGS GeoJSON event feed (poll).
+- [ ] EMSC event feed (poll) — independent confirmation of the same event.
+- [ ] IU.SDV waveform (FDSN dataselect) — the one regional continuous source.
+- [ ] AM.R1818 waveform — **verification / calibration only** (~1 h latency).
+- [ ] FUNVISIS — a placeholder behind the same interface, ready if they answer.
+
+### Health & resilience
+
+- [ ] **Per-source staleness tracking and degraded-mode behaviour.** One of our
+      ~5–6 stations routinely drops for >2 days; a feed layer that assumes a
+      source is present is broken by design.
+- [ ] A source registry config, so adding a source is data, not code.
+
+### Scoping & normalisation
+
+- [ ] Venezuela bounding box and region filter.
+- [ ] Normalise magnitude type, depth, and origin time across sources.
+- [ ] Venezuelan place names (states / municipalities) for alert text.
+
+### Verification
+
+- [ ] Replay a known past Venezuelan event end-to-end and assert the normalised
+      record.
+- [ ] Document the blind zone these sources imply — honestly, with the method.
 
 **Exit:** one real event ingested and normalised into the internal record.
 
 ## Phase 2 — Detection
 
+**Why this is the critical path:** every public archive we probed is dark or ~an
+hour behind, so real-time detection can only come from sensors we control or can
+stream directly. See `docs/sensor-inventory.md`.
+
+- [ ] Promote the **phone accelerometer** to a first-class sensor node — it is
+      our only real-time-capable instrument today (prior art: MyShake).
+- [ ] **Wake the dormant Mérida cluster** — ~14 citizen stations are registered
+      around the Andes but publishing nothing. Reconnecting hardware beats
+      buying it.
 - [ ] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`).
-- [ ] Stand up the first community sensor node.
 - [ ] P-wave detection + local intensity estimation.
 
 **Exit:** a locally-detected event, not just a relayed official one.

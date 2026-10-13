@@ -91,10 +91,34 @@ publication/transmission gap that opened around 2022 and has not closed.
 
 ---
 
+## Question 4 — regional nodes (answered)
+
+We do not have to look for a regional node; we went and probed for one
+ourselves. The full, verified inventory lives in
+[`sensor-inventory.md`](./sensor-inventory.md). The headline:
+
+- **AM.R1818** — a Raspberry Shake 4D in **greater Caracas, ~8.3 km from the
+  centre**. Live, 100 Hz, vertical geophone **plus** 3-component accelerometer.
+  Hosted by a third party, but **publicly readable** via FDSN — ownership does
+  not gate access. Measured latency **~55–60 min**.
+- **AM.R3E31** — Trinidad, ~550 km. Live, too far to help the mainland.
+- **~14 further citizen stations** registered around **Mérida and the Andes**,
+  all currently returning zero bytes. A **dormant mesh** — hardware and willing
+  people already exist; only the publishing is missing.
+
+The verdict that matters: the Caracas station is a **~75× improvement in
+distance** over the previous best (600 km to CU.GRGR), and it is the right
+instrument. But its ~1 h public latency makes it a tool for **verification and
+calibration, not for alerting**. The constraint is the delivery path, not the
+sensor.
+
+---
+
 ## Next
 
-- Track the FUNVISIS reply; if none within ~2 weeks, follow up politely.
-- Meanwhile, build the feed adapter against USGS / EMSC so Phase 1 proceeds
-  without waiting on anyone.
-- Keep probing for a regional node (question 4 is the one most likely to yield
-  something usable quickly).
+- **Do not block on FUNVISIS.** Cooperate if they engage; do not depend on it.
+- Build the feed adapter against USGS / EMSC so Phase 1 proceeds regardless.
+- Pursue the two shorter paths: **wake the dormant Mérida cluster**, and ask the
+  **R1818 host** for a direct low-latency stream.
+- Promote the **phone accelerometer** to a first-class sensor — it is our only
+  real-time-capable instrument today.
