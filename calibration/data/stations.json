@@ -1,0 +1,183 @@
+{
+  "description": "Instrument sensitivity (InstrumentSensitivity, counts per m/s) for VREM calibration stations",
+  "source": "EarthScope FDSN station service, level=response format=xml (service.earthscope.org/fdsnws/station/1/query)",
+  "query": {
+    "net": "IU,CU",
+    "sta": "SDV,GRGR",
+    "loc": "00",
+    "cha": "BHZ",
+    "starttime": "2018-01-01",
+    "endtime": "2026-12-31"
+  },
+  "raw_xml": "VREM/calibration/data/stations_raw.xml",
+  "stations": [
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 191.0,
+      "epoch_start": "2014-07-06T00:00:00.0000",
+      "epoch_end": "2018-07-06T14:00:00.0000",
+      "sensitivity": {
+        "value": 2447800000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 190.0,
+      "epoch_start": "2018-07-06T14:00:00.0000",
+      "epoch_end": "2024-02-15T12:00:00.0000",
+      "sensitivity": {
+        "value": 1984750000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 190.0,
+      "epoch_start": "2024-02-15T12:00:00.0000",
+      "epoch_end": "2024-11-22T15:50:00.0000",
+      "sensitivity": {
+        "value": 1984750000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 190.0,
+      "epoch_start": "2024-11-22T15:50:00.0000",
+      "epoch_end": "2026-04-23T16:00:00.0000",
+      "sensitivity": {
+        "value": 2447800000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 190.0,
+      "epoch_start": "2026-04-23T16:00:00.0000",
+      "epoch_end": "2026-04-26T00:00:00.0000",
+      "sensitivity": {
+        "value": 2447800000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "CU",
+      "sta": "GRGR",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Grenville, Grenada",
+      "lat": 12.13237,
+      "lon": -61.65407,
+      "elev_m": 190.0,
+      "epoch_start": "2026-04-26T00:00:00.0000",
+      "epoch_end": null,
+      "sensitivity": {
+        "value": 2447800000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Velocity Sensor"
+    },
+    {
+      "net": "IU",
+      "sta": "SDV",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Santo Domingo, Venezuela",
+      "lat": 8.8839,
+      "lon": -70.634,
+      "elev_m": 1588.0,
+      "epoch_start": "2015-01-29T20:00:00.0000",
+      "epoch_end": "2020-08-05T13:00:00.0000",
+      "sensitivity": {
+        "value": 5595580000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.05
+      },
+      "sample_rate_hz": 20.0,
+      "sensor": "Streckeisen STS-1VBB w/E300"
+    },
+    {
+      "net": "IU",
+      "sta": "SDV",
+      "loc": "00",
+      "cha": "BHZ",
+      "site": "Santo Domingo, Venezuela",
+      "lat": 8.8839,
+      "lon": -70.634,
+      "elev_m": 1589.0,
+      "epoch_start": "2020-08-05T13:00:00.0000",
+      "epoch_end": null,
+      "sensitivity": {
+        "value": 32628400000.0,
+        "input_units": "m/s",
+        "output_units": "counts",
+        "units_str": "counts per m/s",
+        "freq_hz": 0.02
+      },
+      "sample_rate_hz": 40.0,
+      "sensor": "Streckeisen STS-2 High-gain"
+    }
+  ]
+}
