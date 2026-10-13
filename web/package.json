@@ -1,0 +1,18 @@
+{
+  "name": "@vrem/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VREM web client - the map view. Consumes VREM-NET /stream read-only.",
+  "scripts": {
+    "start": "bun run serve.ts",
+    "dev": "bun --watch serve.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.14.0"
+  },
+  "engines": {
+    "bun": ">=1.1"
+  }
+}
