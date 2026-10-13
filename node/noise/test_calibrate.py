@@ -173,6 +173,11 @@ def toggle_periods(periods, seconds_each=2.0, fs=FS, gain=TRUE_GAIN,
     return out
 
 
+def shift(frames, dt):
+    """Move a frame list forward in wall-clock time."""
+    return [(f[0] + dt,) + tuple(f[1:]) for f in frames]
+
+
 def run(frames, **kw):
     cal = Calibrator(**kw)
     for f in frames:
@@ -290,6 +295,60 @@ def test_one_attitude_is_not_enough():
           f"attitude spread {v.orientation_spread_deg:.1f} deg)")
     check("...and no orientation refusal is raised",
           not any("orientation-independence" in r for r in v.refused))
+
+
+def test_expiry():
+    section("the calibration measures its own expiry date")
+
+    DAY = 86400.0
+    # three windows two days apart, the device's gain creeping 0.1% per day.
+    # The shake sits immediately BEFORE each time jump so the jump lands on a
+    # fresh rest window rather than stretching one across two days.
+    creeping = (
+        shift(rest_window(gain=0.9180, seconds=60.0, seed=300), 0.0)
+        + shift(shake_window(seconds=12.0, seed=301), 60.0)
+        + shift(rest_window(gain=0.9175, seconds=60.0, seed=302), DAY)
+        + shift(shake_window(seconds=12.0, seed=303), DAY + 60.0)
+        + shift(rest_window(gain=0.9170, seconds=60.0, seed=304), 2 * DAY)
+    )
+    cal, c = run(creeping)
+    check("three windows across two days were found", cal.rest_windows == 3,
+          f"({cal.rest_windows} windows, {c.windows_seen} periods)")
+    check("the drift rate is measured", cal.drift_mg_per_day is not None,
+          f"({cal.drift_mg_per_day} mg/day)")
+    if cal.drift_mg_per_day is not None:
+        check("...and it is positive and about 0.6 mg/day",
+              0.3 <= cal.drift_mg_per_day <= 1.0,
+              f"({cal.drift_mg_per_day:.3f} mg/day)")
+    check("an expiry date is derived from it",
+          cal.recalibrate_after_days is not None
+          and cal.recalibrate_after_days > 0.0,
+          f"(recalibrate after {cal.recalibrate_after_days} days)")
+    check("...and the expiry is reported in the record",
+          "expiry" in cal.to_record()
+          and cal.to_record()["expiry"]["recalibrate_after_days"] is not None)
+
+    # a device whose gain genuinely does not move must not be given a fake date
+    steady = (
+        shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=310), 0.0)
+        + shift(shake_window(seconds=12.0, seed=311), 60.0)
+        + shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=312), DAY)
+        + shift(shake_window(seconds=12.0, seed=313), DAY + 60.0)
+        + shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=314), 2 * DAY)
+    )
+    s, _ = run(steady)
+    check("a device that does not drift reports no expiry",
+          s.recalibrate_after_days is None,
+          f"(drift {s.drift_mg_per_day} mg/day -> "
+          f"{s.recalibrate_after_days})")
+    check("...and no expiry is invented in the record",
+          s.to_record()["expiry"]["recalibrate_after_days"] is None)
+
+    # one window is one point: a rate cannot be fitted to it
+    one, _ = run(rest_window(gain=TRUE_GAIN, seconds=300.0, seed=320))
+    check("one window yields no drift rate, rather than a guessed one",
+          one.drift_mg_per_day is None and one.recalibrate_after_days is None,
+          "a single point is not a trend")
 
 
 def test_bias_signature():
@@ -629,6 +688,7 @@ def main() -> int:
     test_gain_is_recovered()
     test_orientation_independence()
     test_one_attitude_is_not_enough()
+    test_expiry()
     test_bias_signature()
     test_confidence_ladder()
     test_cannot_tell()

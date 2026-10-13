@@ -22,10 +22,11 @@ can be refused:
 
 | it produces | of the | valid until |
 |---|---|---|
-| `accel_gain` = G0 / mean(\|accel\|) at rest | **device** | the hardware changes |
+| `accel_gain` = G0 / mean(\|accel\|) at rest | **device** | the drift reaches the floor — **measured, ~1.5 days on this device** |
 | `gyro_state` (quiet / loud / unknown) | **device** | it changes state, which it does |
 | `site_floor_mg` | **site** | the phone moves |
 | `orientation_spread_deg` | **evidence** | — |
+| `recalibrate_after_days` | **expiry** | — |
 | `confidence`, and a list of `refused` reasons | — | — |
 
 Two design commitments follow from that table, and both are load-bearing:
@@ -226,6 +227,52 @@ The protocol then either earns the claim or names the bias. Until that is done
 for a device, its gain is a **one-attitude** gain and `confidence` is capped at
 `low`.
 
+### The correction is static; the calibration is not
+
+Found while verifying A1 independently, and not stated in
+`docs/noise-characterisation.md`: **the residual a single static correction
+leaves is not a floor, it is the drift of the offset since the fit.** Fit `k` on
+one end of the archive and the residual at the other end is just how far the
+offset moved in between. Splitting the archive into six contiguous chunks, fitting
+on the first and applying it to the other five:
+
+| chunk | raw offset | corrected | predicted by \|Δoffset\| |
+|---|---|---|---|
+| 0 (k fitted here) | 87.68 mg | 0.007 mg | — *(in-sample)* |
+| 1 | 86.29 mg | 1.280 mg | 1.38 mg |
+| 2 | 88.91 mg | 1.132 mg | 1.24 mg |
+| 3 | 89.96 mg | 2.092 mg | 2.28 mg |
+| 4 | 92.85 mg | 4.745 mg | 5.17 mg |
+| 5 | 95.00 mg | 6.721 mg | 7.32 mg |
+
+The prediction holds to better than 0.6 mg across all five held-out chunks. So
+A1's "the residual wander is below the noise floor" is about the scatter *about
+a trend* — the total drift over 94 h is ~9 mg peak-to-peak, and a `k` fitted at
+one end leaves **6.7 mg at the other, which is above the 3.83 mg floor.**
+
+That is not a refutation, it is the missing half of the sentence: **a static
+correction is sufficient at any instant and does not stay sufficient.** The
+protocol therefore measures its own expiry from the retained windows:
+
+```
+"expiry": {
+  "drift_mg_per_day": 2.172,
+  "recalibrate_after_days": 1.521
+}
+```
+
+Independent estimate from the chunk offsets: 3.25 mg/day → 1.2 days. Two
+methods, one conclusion — **re-calibrate about every day and a half**, or accept
+a residual that grows past the floor. `recalibrate_after_days` is `null` when the
+windows show no drift (a device that does not move must not be given a fabricated
+expiry date) and when there are fewer than three windows (one point is not a
+trend).
+
+Note the asymmetry with `check()`: that watches for a **sudden** change in
+`|accel|` (1 % sustained for 30 s) and would take a month to notice 2.2 mg/day.
+The two are complements, not duplicates — `check()` catches a phone that was
+dropped, `recalibrate_after_days` catches one that is quietly aging.
+
 ---
 
 ## 5. The schema gap — reported, not patched
@@ -261,6 +308,11 @@ instead of rediscovering it. Every claim was checked against the files:
 6. **No way to record a refusal.** `calibrated: false` cannot distinguish "not
    measured yet" from "measured and found unusable" — different states with
    different next actions.
+7. **No field for an expiry.** A calibration has a date (`measured_at` in this
+   protocol's record, `registered_at_utc` in the registry) but no *duration*.
+   The registry cannot say "this gain is good for another day and a half", so
+   nothing can go stale visibly — which is the same failure as item 2, one level
+   further out.
 
 The record this protocol *would* write is `Calibration.to_record()`. It is
 JSON-serialisable, it keeps `device` and `site` apart, and it carries `usable`
@@ -380,6 +432,12 @@ condition that earns it*.
 - **One attitude.** The archive cannot separate a scale error from a fixed bias
   (§4). The consequence is bounded at 8.18% of amplitude, and a two-attitude
   rest is the measurement that settles it. It has not been done.
+- **The expiry is measured on one device, over four days.** 2.17 mg/day → 1.5
+  days is this phone's rate, not a law. The *protocol* measures whatever rate it
+  finds; the *number* should not be copied to another device.
+- **The expiry assumes the offset is the only thing drifting.** If the phone is
+  moved, the attitude changes, and the attitude is not in the drift model — so
+  `recalibrate_after_days` is a bound on aging, not on relocation.
 - **The site floor is not separable from the sensor's own noise** with one
   sensor, exactly as A1 reported. This protocol reports the total and does not
   attribute it.

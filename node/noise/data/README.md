@@ -43,6 +43,20 @@ is why both are spelled out here and in the script.
 The gzipped files carry a `#` comment line naming the window and the exact
 operation that produced them, then the header.
 
+## The full-rate files are NOT uniformly sampled
+
+`t` is the ingest wall clock and it **jitters**: `quiet-20hz-10min.csv.gz` has
+8,093 distinct `dt` values across its 11,999 intervals, ranging from 0.000156 s
+to 0.683 s, and **2 gaps longer than 0.15 s**. "20 Hz" is nominal; the effective
+rate over the archive is 17.4 Hz.
+
+This matters for anything spectral. A naive FFT of the whole file is
+contaminated by the jitter and the gaps and reads the floor **~20 % high**
+(4.56 mg against the 3.83 mg in `docs/noise-characterisation.md` §5). Resample
+onto a uniform grid first — and note that the longest **gap-free** stretch of
+this file is **301.4 s**, which is exactly the "301 s gap-free" window §4 of that
+document says it used. That is the window to analyse.
+
 ## Decimation is lossy, and this is what is lost
 
 `quiet-1hz.csv.gz` is averaged into 1 s buckets — a **boxcar low-pass** with its

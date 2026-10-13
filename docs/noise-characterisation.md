@@ -172,6 +172,22 @@ This is the number that matters, and it is not flattering.
 | median second over the whole archive | **4.67 mg RMS** |
 | p5 / p99 / p99.9 second | 3.90 / 6.13 / 6.79 mg |
 
+**Independently verified, and one label corrected.** Reproducing the 301 s
+gap-free stretch with a Hann periodogram gives per-axis 2.091 / 2.536 / 1.902 mg
+against the 2.10 / 2.61 / 1.86 mg in §4 — a **3-axis vector of 3.80 mg against
+the 3.83 mg published, a 0.9 % agreement.** The number is right. The band label
+is slightly off: summing §4's own table over 0.5–10 Hz gives 3.64 mg and over
+0–10 Hz gives 3.80 mg, so the 3.83 mg figure is an **0–10 Hz** number rather than
+the 0.5–10 Hz the tables label it. The difference is 5 % and it is inside the
+model error, but the floor is the most-cited number in this wave and it should
+carry the band it was actually measured over.
+
+Worth recording *why* the first reproduction attempt read 20 % high (4.56 mg):
+`data/quiet-20hz-10min.csv.gz` is not uniformly sampled — 8,093 distinct `dt`
+values and 2 gaps > 0.15 s — so a naive FFT of the whole file is contaminated and
+the stream must be resampled onto a uniform grid first. `data/README.md` now says
+so.
+
 The median second is 22 % worse than the quietest window, and the archive is
 87 % covered — so the honest operating figure is **≈4.7 mg RMS**, not 3.8.
 

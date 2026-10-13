@@ -136,6 +136,15 @@ class Calibration:
     # -- site ------------------------------------------------------------
     site_floor_mg: float | None = None
 
+    # -- expiry ----------------------------------------------------------
+    #: How fast the offset moves, mg per day. A single static correction is
+    #: sufficient at any instant; what it cannot do is stay sufficient, so the
+    #: protocol measures its own expiry rather than implying it never has one.
+    drift_mg_per_day: float | None = None
+    #: Days until the drift has moved the offset by the site floor, i.e. until
+    #: the correction stops being better than the noise it is removing.
+    recalibrate_after_days: float | None = None
+
     # -- clock -----------------------------------------------------------
     clock_offset_s: float | None = None
 
@@ -181,6 +190,10 @@ class Calibration:
                 "gyro_floor_dps": self.gyro_floor_dps,
             },
             "site": {"noise_floor_mg": self.site_floor_mg},
+            "expiry": {
+                "drift_mg_per_day": self.drift_mg_per_day,
+                "recalibrate_after_days": self.recalibrate_after_days,
+            },
             "clock_offset_s": self.clock_offset_s,
             "confidence": self.confidence,
             "usable": self.usable,
@@ -474,6 +487,26 @@ class Calibrator:
         n_tot = sum(w[3] for w in good)
         env_ms = sum((w[6] ** 2) * w[3] for w in good) / n_tot if n_tot else 0.0
         cal.site_floor_mg = math.sqrt(env_ms) * 1000.0
+
+        # -- expiry --------------------------------------------------------
+        # A static correction is sufficient at any instant and does not stay
+        # sufficient: the residual it leaves is the drift of the offset since
+        # the fit, so the drift rate IS the expiry date. Measured independently
+        # over the archive at 3.25 mg/day, which puts the correction out of
+        # date in about a day -- worth saying, and invisible without this.
+        if len(good) >= 3:
+            t_days = [(w[0] - good[0][0]) / 86400.0 for w in good]
+            offs = [(w[4] - G0) / G0 * 1000.0 for w in good]
+            span = t_days[-1]
+            if span > 0.0:
+                mt, mo = sum(t_days) / len(t_days), sum(offs) / len(offs)
+                den = sum((t - mt) ** 2 for t in t_days)
+                if den > 0.0:
+                    slope = sum((t - mt) * (o - mo)
+                                for t, o in zip(t_days, offs)) / den
+                    cal.drift_mg_per_day = slope
+                    if abs(slope) > 0.05 and cal.site_floor_mg:
+                        cal.recalibrate_after_days = cal.site_floor_mg / abs(slope)
 
         # -- refusals ------------------------------------------------------
         if cal.accel_gain is not None and not (
