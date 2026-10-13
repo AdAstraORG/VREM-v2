@@ -6,12 +6,17 @@ archive with a fixed window and concluded "~55-60 min". slagg's FdsnUpstream
 polls the stream *tail*, where latency = the poll interval. If the tail is
 seconds, the "phone is our only real-time-capable sensor" premise is wrong.
 
-This probe asks dataselect for three windows on every cycle and logs how much
-data comes back:
+This probe asks dataselect for four windows on every cycle and logs how much
+data comes back, bracketing the latency into classes:
 
-  tail    [now-20s,  now]        any bytes -> latency <= ~20 s
-  near    [now-100s, now-40s]    any bytes -> latency <= ~100 s
-  archive [now-3300s, now-3000s] baseline inside the known ~1 h behaviour
+  tail      [now-40s, now]         any bytes -> latency <= ~40 s
+  near5     [now-320s, now-260s]   any bytes -> latency <= ~5 min
+  near15    [now-920s, now-860s]   any bytes -> latency <= ~15 min
+  archive55 [now-3300s, now-3000s] baseline inside the reported ~1 h behaviour
+
+R1818's channels carry location code 00 (verified against fdsnws/station) —
+querying location "--" returns no data at every window and looks exactly like
+a dead station.
 
 Stdlib only. Run for hours before drawing conclusions:
 
@@ -25,12 +30,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib import error, request
 
-STATION = "network=AM&station=R1818&channel=EHZ&location=--"
+STATION = "network=AM&station=R1818&channel=EHZ&location=00"
 BASE = "https://data.raspberryshake.org/fdsnws/dataselect/1/query"
 WINDOWS = {
-    "tail": (20, 0),
-    "near": (100, 40),
-    "archive": (3300, 3000),
+    "tail": (40, 0),
+    "near5": (320, 260),
+    "near15": (920, 860),
+    "archive55": (3300, 3000),
 }
 CYCLE_S = 120
 TIMEOUT_S = 30
