@@ -214,3 +214,6 @@ foreign — alertable at M≥6) / `outside`.
   estate.
 - [`../ROADMAP.md`](../ROADMAP.md) — the Phase 1 work list. Blocks 1, 3 and 6 are
   resolved or in flight here; 2, 4 and 5 are the open decisions above.
+- [`phase1-build-order.md`](./phase1-build-order.md) — **what happens after these
+  decisions.** The assigned build, the open legacy-estate question, and the
+  housekeeping inherited.
