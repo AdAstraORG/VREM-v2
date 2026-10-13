@@ -1,0 +1,25 @@
+{
+  "scenario_id": "1997-cariaco-m7.0",
+  "purpose": "Decision D3 scenario input: predicted ground motion computed and published with stated confidence. NOT a felt-report replay (phase1-decisions.md, D3).",
+  "provenance": {
+    "kind": "source",
+    "source_ref": "usgs:usp00084m2",
+    "note": "fetched from the USGS FDSN event service on 2026-10-13, status=reviewed"
+  },
+  "event": {
+    "origin_time_utc": "1997-07-09T19:24:13.170Z",
+    "location": { "latitude": 10.598, "longitude": -63.486, "depth_km": 19.9 },
+    "magnitude": { "value": 7.0, "type": "mwc" },
+    "place_raw": "26 km WSW of Carúpano, Venezuela"
+  },
+  "expected_scoping": {
+    "scope_class": "venezuela-mainland",
+    "state_code": "VE-R",
+    "state_name_es": "Sucre"
+  },
+  "observed_context": {
+    "mmi_max": 7.667
+  },
+  "why_this_event": "Shallow (19.9 km) and destructive - Cariaco 1997, on the El Pilar fault. The counterweight to the 2018 scenario: same coast, shallow vs intermediate, and the reason depth handling must be honest in the model.",
+  "refs": { "eventpage": "https://earthquake.usgs.gov/earthquakes/eventpage/usp00084m2" }
+}

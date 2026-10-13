@@ -1,0 +1,28 @@
+{
+  "scenario_id": "2018-carupano-m7.3",
+  "purpose": "Decision D3 scenario input: predicted ground motion is computed and published with stated confidence. This is NOT a felt-report replay - the region cannot provide felt ground truth (phase1-decisions.md, D3).",
+  "provenance": {
+    "kind": "source",
+    "source_ref": "usgs:us1000gez7",
+    "note": "fetched from the USGS FDSN event service on 2026-10-13, status=reviewed"
+  },
+  "event": {
+    "origin_time_utc": "2018-08-21T21:31:47.600Z",
+    "location": { "latitude": 10.7731, "longitude": -62.9019, "depth_km": 146.82 },
+    "magnitude": { "value": 7.3, "type": "mww" },
+    "place_raw": "40 km ENE of Carúpano, Venezuela"
+  },
+  "expected_scoping": {
+    "scope_class": "venezuela-offshore",
+    "state_code": "VE-R",
+    "state_name_es": "Sucre"
+  },
+  "observed_context": {
+    "mmi_max": 6.105,
+    "felt_reports": 1173,
+    "usgs_alert": "yellow",
+    "tsunami_flag": 1
+  },
+  "why_this_event": "Intermediate depth (146.8 km) - the reason an M 7.3 stayed near MMI VI. A shallow repeat on the same margin is the worst credible case for eastern Venezuela; ideal stress test for the attenuation model.",
+  "refs": { "eventpage": "https://earthquake.usgs.gov/earthquakes/eventpage/us1000gez7" }
+}
