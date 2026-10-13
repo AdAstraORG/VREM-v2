@@ -112,6 +112,14 @@ instrument. But its ~1 h public latency makes it a tool for **verification and
 calibration, not for alerting**. The constraint is the delivery path, not the
 sensor.
 
+**That latency is now confirmed to be real, not a probing artefact.** The
+hypothesis of `INGREDIENTS.md` §2.1 — that a tail-polling aggregator would get
+seconds where a fixed-window archive query gets an hour — was tested and
+rejected on 2026-10-13 (`tool/probe-r1818-latency.py`, results in
+`../../probes/`): rolling windows ≤15 min old return zero bytes, cycle after
+cycle, while ~50–55-min-old data is present. The wall is in the publication
+path. Full record: [`sensor-inventory.md`](./sensor-inventory.md).
+
 ---
 
 ## Next
@@ -119,6 +127,9 @@ sensor.
 - **Do not block on FUNVISIS.** Cooperate if they engage; do not depend on it.
 - Build the feed adapter against USGS / EMSC so Phase 1 proceeds regardless.
 - Pursue the two shorter paths: **wake the dormant Mérida cluster**, and ask the
-  **R1818 host** for a direct low-latency stream.
+  **R1818 host** for a direct low-latency stream — *now evidence-backed: the
+  public archive is provably ~1 h behind (probe, 2026-10-13), so the host's own
+  delivery path is the only route to a fast R1818.*
 - Promote the **phone accelerometer** to a first-class sensor — it is our only
-  real-time-capable instrument today.
+  real-time-capable instrument today. *The Step 0 probe that could have
+  overturned this premise confirmed it instead.*
