@@ -107,6 +107,46 @@ path — it posts results in, exactly the shape `onsite_eew.py` had.
 SSE to clients is Bun/TS; anything that decodes miniSEED may be Python; the two
 meet over a local socket or a queue, never by sharing a runtime.
 
+## D5 — Uncalibrated magnitudes: provenance states it, the type names the method
+
+**Decision.** The alert record moves to **v2**: **every magnitude carries a
+required provenance stamp**, and the stamp gains a `calibrated` field that
+must be **stated, never inferred**.
+
+- **Authoritative magnitudes** stamp `{kind: "source", source_ref:
+  "<source_id>:<event_id>"}`.
+- **Community detections** stamp `{kind: "model", model_ref, calibrated}` —
+  a picker magnitude is a model output and says so *in the record, where no
+  consumer can miss it*. `calibrated: true` is a **calibration claim only the
+  registry can make** for a node; the node itself may not (A2's frame already
+  rejects a node that tries — that refusal stays).
+- **`magnitude.type` returns to method-only.** A detection reads
+  `type: "tau-c"` — honestly naming the τc pick, and ranking below every
+  calibrated type if a merge ever has to choose. The invented
+  `m_uncalibrated` / `m_node_calibrated` strings are **retired**: a quality
+  judgement was wearing a measurement scale as a costume, and the same fact
+  was duplicated in `derived`. One flag, one place.
+- The **node frame protocol stays v1** — its required `uncalibrated` field is
+  the node's wire self-declaration and was never the problem.
+- The **Wu ground-motion predictions now stamp `calibrated: false` as data** —
+  D3's prose caveat ("not calibrated for Venezuela") became a field, exactly
+  as the transparency pillar wants: stated, not prose.
+
+**Why.** A2's Phase 2 workaround (`m_uncalibrated` + a derived flag) worked
+but taught the wrong lesson: it invented two type strings every consumer must
+special-case, duplicated the flag, and let the magnitude preference order
+depend on an accident of string sorting. The provenance system already
+existed for exactly this — the fix is one flag in the one place quality
+belongs, with the honest default forced to be visible.
+
+**Consequences.** `schema_version: 2` — v1 readers reject v2 records *by
+design*; the bump is the message. The web client imports the record types
+from `net/src/types.ts`, so it moved with the compile, not with a runtime
+surprise. `mayTrigger` is unchanged: a `community-detection` record still
+never grounds an alert on its own. Alert wording for detections
+(*magnitud estimada, no calibrada*) is Phase 2 presentation, driven by this
+field — not by string-matching a type.
+
 ---
 
 # Part B — Open decisions (delegated)

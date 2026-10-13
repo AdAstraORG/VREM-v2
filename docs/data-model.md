@@ -54,11 +54,27 @@ estimates are labelled as such.
 
 ### The shape is versioned, not stretchable
 
-`schema_version: 1` and `additionalProperties: false` everywhere except
-`derived`. Early-phase temptation is to make every field optional and grow the
-shape ad hoc; that debt lands on Phase 3, when clients in three languages and
-two runtimes all have to guess. Incompatible change = new version. The
-one-honest-alert rule applies to the data model too.
+`additionalProperties: false` everywhere except `derived`. Early-phase
+temptation is to make every field optional and grow the shape ad hoc; that
+debt lands on Phase 3, when clients in three languages and two runtimes all
+have to guess. Incompatible change = new version. The one-honest-alert rule
+applies to the data model too.
+
+### v2 (decision D5): every magnitude states where it came from
+
+Phase 2's node detections forced the first bump, for the best reason: a
+picker magnitude is a model output and must say so **in the record**, not by
+mangling its type string. v2 requires `event.magnitude.provenance` on every
+record:
+
+- authoritative → `{kind: "source", source_ref: "usgs:us1000gez7"}`
+- detection → `{kind: "model", model_ref: "wu-kanamori-single-station@1",
+  calibrated: false}` — `calibrated` is **required and must be stated** on
+  model stamps (silence must never read as trust), and `true` is a claim only
+  the registry can make for a node.
+
+The worked example below predates v2 and is kept as the v1 record it was;
+the only difference in a v2 record is the stamp on the magnitude.
 
 ### Provenance: the discipline we inherit from the legacy estate
 
@@ -82,11 +98,12 @@ claims to describe the ground.
 
 ## A worked example
 
-The 2018 Carúpano earthquake, as VREM would hold it (abbreviated):
+The 2018 Carúpano earthquake, as VREM would hold it (abbreviated; shown with
+the v2 provenance stamp — the one field the v1 record lacked):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "record_id": "0192876a-1b2c-7d3e-8f40-5a6b7c8d9e0f",
   "kind": "authoritative-event",
   "status": "confirmed",
@@ -95,6 +112,7 @@ The 2018 Carúpano earthquake, as VREM would hold it (abbreviated):
     "location": { "latitude": 10.7731, "longitude": -62.9019, "depth_km": 146.82 },
     "magnitude": {
       "value": 7.3, "type": "mww",
+      "provenance": { "kind": "source", "source_ref": "usgs:us1000gez7" },
       "raw": [
         { "source_id": "usgs", "value": 7.3, "type": "mww" },
         { "source_id": "emsc", "value": 7.3, "type": "M" }
