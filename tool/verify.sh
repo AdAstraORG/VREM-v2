@@ -77,7 +77,12 @@ section() { printf '\n=== %s ===\n' "$1"; }
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
-py_suite   "node suite" 327 node/run_all.py
+# 331 = the three legacy suites (205) + noise detect (35) + noise calibrate (91).
+# The two noise suites gain 2 assertions each once node/noise/data/ is present,
+# because their real-data sections stop skipping -- so this floor assumes A1's
+# committed sample is checked out. If the floor fails by exactly 4, that is what
+# happened, and the fix is to check out the data, not to lower the floor.
+py_suite   "node suite" 331 node/run_all.py
 bun_suite  "web"      "web suite"         97
 
 section "verdict"
