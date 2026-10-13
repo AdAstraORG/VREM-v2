@@ -9,6 +9,18 @@
  * node yields `unknown`, and no code path anywhere turns a missing frame into a
  * zero, a clear, or a cancelled status. */
 
+// Two tests below import `mayTrigger` from `../src/index.ts`, which calls
+// `Bun.serve()` at module scope — so importing a function boots the whole NET.
+// On the default port that is a collision waiting to happen: two `bun test`
+// invocations, or anything already on 8787, and the second `Bun.serve` fails,
+// the suite drops one test and exits non-zero. That reads as a dropped
+// assertion when nothing about the code changed.
+//
+// Port 0 asks the OS for a free port, so the suite cannot collide with itself
+// or with a developer's running server. Set before any import of index.ts, which
+// reads it at module load.
+process.env["VREM_NET_PORT"] ??= "0";
+
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
