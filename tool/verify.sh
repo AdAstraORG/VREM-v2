@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Pre-merge verification harness — run before merging any agent/* branch.
+#
+# The coordinator merges A2 -> A3 -> A1. Every merge point needs the same
+# answer: is the whole suite still green? This script is that answer in one
+# command. It never fixes anything, never edits files — it only measures and
+# reports. Exit 0 = all green; exit 1 = not green (find out why before merging).
+#
+# Usage:   bash tool/verify.sh            (from anywhere inside VREM/)
+#
+# Suites (counts are the floor from 2026-10-13, not a ceiling — more tests
+# landing is good; a count DROPPING is a finding):
+#   net     bun   >= 26   (spine: normalise, dedup, health, policy)
+#   physics bun   >= 44   (mmi/shaking/countdown vs the corpus + golden)
+#   physics rust  >= 13   (seismology.rs twin, standalone rustc --test)
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+
+fail=0
+summary=""
+
+count_bun_passes() { grep -E '^[[:space:]]*[0-9]+ pass' | grep -oE '[0-9]+' | head -1; }
+
+bun_suite() { # dir label floor
+  local out pass
+  section "$2 (bun)"
+  out=$(cd "$1" && bun test 2>&1)
+  status=$?
+  echo "$out" | tail -4
+  pass=$(echo "$out" | count_bun_passes)
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$3" ]; then
+    summary+="  $2: OK ($pass pass, floor $3)"$'\n'
+  else
+    summary+="  $2: FAILED ($(( ${pass:-0} )) pass < floor $3, exit $status)"$'\n'
+    fail=1
+  fi
+}
+
+rust_suite() { # dir label floor
+  local tmp out pass
+  section "$2 (rustc --test)"
+  tmp=$(mktemp -d)
+  out=$(cd "$1" && rustc --edition 2021 --test seismology.rs -o "$tmp/seismology_test" 2>&1 && "$tmp/seismology_test" 2>&1)
+  status=$?
+  echo "$out" | tail -2
+  pass=$(echo "$out" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | head -1)
+  rm -rf "$tmp"
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$3" ]; then
+    summary+="  $2: OK ($pass passed, floor $3)"$'\n'
+  else
+    summary+="  $2: FAILED ($(( ${pass:-0} )) passed < floor $3, exit $status)"$'\n'
+    fail=1
+  fi
+}
+
+section() { printf '\n=== %s ===\n' "$1"; }
+
+bun_suite  "net"     "net suite"         26
+bun_suite  "physics" "physics suite"     44
+rust_suite "physics" "physics rust twin" 13
+
+section "verdict"
+printf '%s' "$summary"
+if [ "$fail" -eq 0 ]; then
+  echo "ALL GREEN — safe to merge."
+else
+  echo "NOT GREEN — find out why before merging. Do not merge red."
+fi
+exit "$fail"
