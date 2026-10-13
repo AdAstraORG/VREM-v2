@@ -1,0 +1,225 @@
+{
+  "scenario_id": "1997-cariaco-m7.0",
+  "why": "Shallow (19.9 km) and destructive - Cariaco 1997, on the El Pilar fault. The counterweight to the 2018 scenario: same coast, shallow vs intermediate, and the reason depth handling must be honest in the model.",
+  "record": {
+    "schema_version": 1,
+    "record_id": "165f5574-943c-47c0-afef-a3e0d6cd5fa8",
+    "kind": "authoritative-event",
+    "status": "confirmed",
+    "event": {
+      "origin_time_utc": "1997-07-09T19:24:13.170Z",
+      "location": {
+        "latitude": 10.598,
+        "longitude": -63.486,
+        "depth_km": 19.9,
+        "depth_constrained": false
+      },
+      "magnitude": {
+        "value": 7,
+        "type": "mwc",
+        "raw": [
+          {
+            "source_id": "usgs",
+            "value": 7,
+            "type": "mwc"
+          }
+        ]
+      },
+      "place": {
+        "raw": "26 km WSW of Carúpano, Venezuela",
+        "scope_class": "venezuela-mainland",
+        "state_code": "VE-R",
+        "state_name_es": "Sucre",
+        "nearest_state_km": 0
+      }
+    },
+    "sources": [
+      {
+        "source_id": "usgs",
+        "source_event_id": "usp00084m2",
+        "retrieved_at_utc": "2026-10-13T17:25:40.217Z",
+        "freshness": "live",
+        "role": "anchor"
+      }
+    ],
+    "derived": {
+      "ground_motion": {
+        "nearest_places": [
+          {
+            "state": "Sucre",
+            "municipio": "Andrés Mata",
+            "epicentral_km": 18.3,
+            "predicted_pga_gal": 378.851,
+            "predicted_mmi": 7,
+            "predicted_shindo": 5.81,
+            "p_arrival_s": 5,
+            "s_arrival_s": 8,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Ribero",
+            "epicentral_km": 21.5,
+            "predicted_pga_gal": 333.452,
+            "predicted_mmi": 7,
+            "predicted_shindo": 5.69,
+            "p_arrival_s": 5,
+            "s_arrival_s": 8,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Bermúdez",
+            "epicentral_km": 23.7,
+            "predicted_pga_gal": 305.543,
+            "predicted_mmi": 7,
+            "predicted_shindo": 5.61,
+            "p_arrival_s": 5,
+            "s_arrival_s": 9,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Andrés Eloy Blanco",
+            "epicentral_km": 35.7,
+            "predicted_pga_gal": 194.831,
+            "predicted_mmi": 7,
+            "predicted_shindo": 5.24,
+            "p_arrival_s": 7,
+            "s_arrival_s": 12,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Mejía",
+            "epicentral_km": 39,
+            "predicted_pga_gal": 174.464,
+            "predicted_mmi": 7,
+            "predicted_shindo": 5.15,
+            "p_arrival_s": 7,
+            "s_arrival_s": 13,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Monagas",
+            "municipio": "Caripe",
+            "epicentral_km": 47.5,
+            "predicted_pga_gal": 134.377,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.96,
+            "p_arrival_s": 9,
+            "s_arrival_s": 15,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Libertador",
+            "epicentral_km": 52.7,
+            "predicted_pga_gal": 116.622,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.85,
+            "p_arrival_s": 9,
+            "s_arrival_s": 16,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Nueva Esparta",
+            "municipio": "Villalba",
+            "epicentral_km": 53.6,
+            "predicted_pga_gal": 113.709,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.83,
+            "p_arrival_s": 10,
+            "s_arrival_s": 16,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Bolívar",
+            "epicentral_km": 54.4,
+            "predicted_pga_gal": 111.257,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.82,
+            "p_arrival_s": 10,
+            "s_arrival_s": 17,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          },
+          {
+            "state": "Sucre",
+            "municipio": "Cruz Salmerón Acosta",
+            "epicentral_km": 54.7,
+            "predicted_pga_gal": 110.458,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.81,
+            "p_arrival_s": 10,
+            "s_arrival_s": 17,
+            "used_pgv_branch": true,
+            "provenance": {
+              "kind": "model",
+              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "age_ms": 0
+            }
+          }
+        ],
+        "model": "wu-attenuation@1"
+      },
+      "confidence": {
+        "model": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+        "calibration": "NOT calibrated for Venezuela: no regional Vs30 grid, JMA site amplification fixed at 1.0. The Caracas valley and the Maracaibo basin shake harder than this model says; treat absolute values as order-of-magnitude and trust the relative pattern.",
+        "magnitude_scale_note": "source magnitude 7 (mwc) fed directly; no conversion",
+        "check_against_observation": {
+          "observed_mmi_max": 7.667,
+          "predicted_mmi_at_nearest_place": 7,
+          "note": "the predicted MMI at the nearest municipio brackets the observed maximum from a coarse point table; agreement within one MMI band is the pass condition, not proof"
+        },
+        "limit": "P/S arrivals use iasp91 (time.json, shared byte-identical with TREM-Lite) — a 1-D average model; local crustal structure shifts arrivals by seconds."
+      }
+    },
+    "issued_at_utc": "2026-10-13T17:25:40.217Z"
+  }
+}
