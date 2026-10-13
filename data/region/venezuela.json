@@ -1,0 +1,27 @@
+{
+  "region_version": 1,
+  "name": "Venezuela region of interest",
+  "bbox": [-73.4, 0.6, -59.8, 12.2],
+  "bbox_note": "[west, south, east, north]. Mainland plus Venezuelan islands; deliberately includes the Trinidad and Paria margin, whose events are felt in Sucre and Delta Amacuro - those arrive as scope_class=neighbour, not as noise.",
+  "thresholds": {
+    "min_magnitude_keep": 2.5,
+    "min_magnitude_alert": 4.0,
+    "min_magnitude_alert_neighbour": 6.0
+  },
+  "correlation": {
+    "origin_time_window_s": 600,
+    "epicentre_delta_deg": 0.2,
+    "magnitude_delta": 0.3,
+    "restart_freshness_guard_s": 900,
+    "note": "cross-author dedup thresholds, inherited from the legacy server.cjs and now data, not constants (docs/health-model.md rule 5)"
+  },
+  "place_naming": {
+    "adm1_polygons": "ve-states.json",
+    "municipios": "ve-region.json",
+    "adm2_polygons": "ve-municipios.json",
+    "coastline": "world.json",
+    "nearest_fallback_km": 100,
+    "locale_base": "es-VE"
+  },
+  "datasets_readme": "data/README.md"
+}

@@ -175,15 +175,42 @@ how Venezuelan place names (states and municipalities) map for alert text.
 place naming. Sources will disagree on magnitude type (mb vs Mw vs ML) — the rule
 must say what we *publish* and what we merely *keep*.
 
-**Decision:** _(fill in)_
+**Decision.** [`scoping-normalisation.md`](./scoping-normalisation.md) + two
+data moves:
+
+- **The geography is adopted, not rewritten.** The legacy estate's VE datasets
+  (verified in `legacy-fit.md` §1) come into `data/` verbatim: ADM1 polygons
+  (25 features), **335 municipios** with codes, 221 GEM fault segments, Natural
+  Earth coastline, the iasp91 table, and the FDSN-audited station inventory —
+  provenance documented in [`../data/README.md`](../data/README.md). Names are
+  native `es-VE`; municipality coverage is already complete.
+- **The rules are data too:** [`../data/region/venezuela.json`](../data/region/venezuela.json)
+  holds the bbox `[-73.4, 0.6, -59.8, 12.2]` (deliberately includes the
+  Trinidad/Paria margin), the alert thresholds, and the correlation window.
+
+Normalisation rules, in brief: publish one magnitude per record — the anchor
+source's value at the highest precedence (moment types first) — and keep every
+source's value verbatim; never average, never silently convert. Depth in km
+positive down, flagged `depth_constrained: false` when the source fixed it.
+Origin time always UTC ISO 8601. Classification: `venezuela-mainland` /
+`venezuela-offshore` (polygon + coastline ray-cast) / `neighbour` (in-box,
+foreign — alertable at M≥6) / `outside`.
 
 ---
 
 # Part C — Facts these decisions rest on
 
+- [`legacy-fit.md`](./legacy-fit.md) — which parts of the old `D:\dev` build
+  actually belong in this architecture. Relevant to **O1** (the legacy
+  `server.cjs` provenance/health/dedup patterns are the reference; note it
+  contains **none** of D1's Taiwan vocabulary — no ETag, tiering, sentinel or
+  SNTP — so take the patterns and rebuild in Bun/TS, do not port the file) and
+  **O3** (the VE datasets are the reference).
 - [`feed-recon.md`](./feed-recon.md) — the FUNVISIS outreach and the FDSN station
   reality.
 - [`sensor-inventory.md`](./sensor-inventory.md) — verified live vs dormant
   stations, with measured latency.
+- [`../../INGREDIENTS.md`](../../INGREDIENTS.md) — the full inventory of the old
+  estate.
 - [`../ROADMAP.md`](../ROADMAP.md) — the Phase 1 work list. Blocks 1, 3 and 6 are
   resolved or in flight here; 2, 4 and 5 are the open decisions above.
