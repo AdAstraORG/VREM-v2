@@ -5,85 +5,112 @@ end-to-end before adding density.** A dense sensor mesh with no delivery is
 just a database. Each phase makes the previous one more trustworthy.
 
 ```
- 0  Foundations          name, scaffold, CI + commit-as-changelog   ◀ we are here
- 1  Authoritative feed   pick the Venezuelan feed, write the adapter
- 2  Detection            community sensor mesh + SeedLink daemon
+ 0  Foundations          name, scaffold, CI + commit-as-changelog   ✓ complete
+ 1  Authoritative feed   the feed adapter + VREM-NET spine          ✓ complete
+ 2  Detection            community sensor mesh + SeedLink daemon    ◀ we are here
  3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports
  4  Trust & transparency snapshots, replay catalog, blind-zone docs
 ```
 
 ---
 
-## Phase 0 — Foundations ✓ (in progress)
+## Phase 0 — Foundations ✓ complete
 
 - [x] Name the app: **VREM** (Venezuela Real-time Earthquake Monitoring).
 - [x] Folder beside the forks: `AdAstraORG/VREM/`, never inside `repos/`.
 - [x] Commit-as-changelog gate, hooks, and CI.
-- [ ] Define the module boundaries for the VREM app (what we take from
-      TREM-Lite core, what we rewrite).
-- [ ] Decide the release channels (stable / weekly snapshot).
+- [x] Module boundaries — decided in
+      [`docs/legacy-plan.md`](./docs/legacy-plan.md): TREM-Lite stays the
+      application core (extended under a `vrem/` namespace, never overwritten);
+      VREM-NET is the Bun/TS spine; physics lives in the core's domain; the
+      waveform sidecar is Python (D4).
+- [x] Release channels — stable + weekly snapshot, as stated in
+      `ARCHITECTURE.md` (the transparency spine); machinery lands in Phase 4.
 
 **Exit:** a repo that rejects a bad commit and publishes a bilingual note from
-it.
+it — met and CI-enforced.
 
-## Phase 1 — Authoritative feed
+## Phase 1 — Authoritative feed ✓ complete
 
-> **Decisions for this phase live in
-> [`docs/phase1-decisions.md`](./docs/phase1-decisions.md)** — that file is the
-> source of truth. This is the work list.
+> **Decisions live in [`docs/phase1-decisions.md`](./docs/phase1-decisions.md)**
+> (D1–D4, O1–O3); the build record is below; the port plan is
+> [`docs/legacy-plan.md`](./docs/legacy-plan.md).
 
-**What we know (2026-10-13):** the VE network is registered as active in the
-FDSN catalogue (~40 stations, no end date) but is **not publishing waveforms** —
-of 27 VE stations queried, none currently transmit, and VE.FUNV last had data in
-July 2024. The one live station near Caracas (AM.R1818) carries **~1 h latency**,
-so it verifies but cannot warn. FUNVISIS has been emailed; no reply, and we are
-not waiting. Full records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
+**What we know (2026-10-13):** the VE network is registered but dark
+(0/27 transmitting, last data July 2024); AM.R1818's ~1 h public latency is
+**confirmed by probe** (0 bytes ≤15 min, ~72 kB at ~50–55 min —
+`tool/probe-r1818-latency.py`, results in `../../probes/`), so it verifies but
+cannot warn; FUNVISIS has been emailed, no reply, and we do not block.
+Records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
 
 ### Decided
 
-- [x] **Architecture (D1).** Adopt the Taiwan (TREM) data architecture and build
-      **VREM-NET** — one server all data flows through, which caches, analyses
-      and distributes, so clients never mass-request the government's server.
-- [x] **FUNVISIS (D2).** Proceed in parallel; never block on the reply.
-- [x] **Verification (D3).** Mathematical predictions we derive ourselves, since
-      the region's ~1–2 MMI events cannot serve as ground truth.
+- [x] **Architecture (D1).** The Taiwan data architecture + **VREM-NET**.
+- [x] **FUNVISIS (D2).** Proceed in parallel; never block.
+- [x] **Verification (D3).** Mathematical predictions, confidence stated.
+- [x] **Runtime (D4).** App TS+React; NET Bun/TS; waveform physics
+      Python+ObsPy as a sidecar; node daemons Python stdlib-only.
 
-### Open — delegated
+### Open — delegated (all closed)
 
-Each is decided and recorded in `docs/phase1-decisions.md`.
+- [x] **O1 Data model** — `schemas/` + `docs/data-model.md`.
+- [x] **O2 Health & resilience** — `docs/health-model.md` +
+      `config/sources.json`.
+- [x] **O3 Scoping & normalisation** — `docs/scoping-normalisation.md` +
+      `data/region/venezuela.json` + the adopted VE datasets.
 
-- [x] **O1 Data model** — the internal alert record, plus the source descriptor
-      with a per-source freshness threshold.
-- [x] **O2 Health & resilience** — staleness tracking, degraded mode, and a
-      source registry where adding a source is data, not code.
-- [x] **O3 Scoping & normalisation** — Venezuela bbox, magnitude/depth/time
-      rules, and Venezuelan place names for alert text.
+### Built
 
-### Ours to build
+- [x] **B1** — runtime settled (D4).
+- [x] **B2** — **VREM-NET stands** (`net/`, commits `276bc2f`): USGS poller →
+      validator revalidation (ETag / Last-Modified, verified live) →
+      normalise into the O1 record → cross-author dedup → SSE fan-out. One
+      poller per upstream; staleness per O2 with thresholds from the
+      descriptors; a client receives normalised records over `/stream`
+      (proven live, and deterministically via `--replay`).
+- [x] **B3** — sources wired by registry data (`881315d`): usgs anchor +
+      emsc confirm may ground alerts; iu-sdv and am-r1818 are
+      **verify-only and never trigger** (waveform probers report their true
+      state: R1818 `live` at ~90 min age, IU.SDV `offline`); funvisis stays a
+      disabled placeholder. Adding a source is a data edit.
+- [x] **B4** — **scenario ground motion published** (`7de7326`,
+      `f2eaa09`; `docs/ground-motion.md`): Cariaco 1997 graded within one MMI
+      band; Carúpano 2018's intermediate-depth gap published as a finding.
+      Physics merged into TREM-Lite core `domain/vrem/` — corpus-pinned
+      (44 JS + 13 Rust tests), working-tree merge awaiting the TREM-Lite-side
+      commit (LP2).
 
-- [ ] Choose the adapter runtime — **TypeScript on Bun** (matches TREM-Lite, one
-      toolchain) vs **Python + obspy** (stronger for waveform work).
-- [ ] Stand up **VREM-NET**: one upstream poller (USGS) and one SSE fan-out, end
-      to end.
-- [ ] Wire the sources — USGS + EMSC (anchor), IU.SDV, AM.R1818 (verification
-      only), FUNVISIS (placeholder behind the same interface).
-- [ ] Compute and publish the **predicted ground motion for a scenario event**,
-      with the confidence stated (replaces "replay a felt event" — see D3).
-
-**Exit:** one real event ingested and normalised into the internal record.
+**Exit:** met — a real event (Carúpano 2018, replayed from its actual USGS
+response; live polls normalise the rolling feed continuously) ingested and
+normalised into the internal record, classified, and served.
 
 ## Phase 2 — Detection
 
 **Why this is the critical path:** every public archive we probed is dark or ~an
-hour behind, so real-time detection can only come from sensors we control or can
+hour behind (the R1818 probe confirmed the hour is real, not a probing
+artefact), so real-time detection can only come from sensors we control or can
 stream directly. See `docs/sensor-inventory.md`.
 
+- [ ] **Build the sensor-node → VREM-NET transport (flagged, unowned).**
+      `docs/legacy-plan.md` LP5 / `docs/legacy-fit.md` §5.1: VREM-S is
+      LAN-only, and the P2P relay carries alert *delivery*, not sensor
+      *ingest*. This is **new work, not a port**, and Phase 2 is entirely
+      about sensor nodes — it needs an owner before anything else here moves.
+      Design seed: nodes buffer locally and upload on reconnect; the NET stays
+      authoritative (`store.py` pattern).
 - [ ] Promote the **phone accelerometer** to a first-class sensor node — it is
       our only real-time-capable instrument today (prior art: MyShake).
 - [ ] **Wake the dormant Mérida cluster** — ~14 citizen stations are registered
       around the Andes but publishing nothing. Reconnecting hardware beats
       buying it.
-- [ ] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`).
+- [ ] Port `slagg` behind VREM-NET as a waveform upstream, `ShakeFilter`,
+      `onsite_eew.py` (the sidecar, per D4) — `docs/legacy-plan.md` LP1.
+- [ ] **Commit the physics merge on the TREM-Lite side** (LP2): `domain/vrem/`
+      + tests + `seismology.rs` sit in the working tree, verified 44/44 JS and
+      13/13 Rust; the full `domain/` merge (alertEngine, drill, sismobot…)
+      follows with the app layer.
+- [ ] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`)
+      where it beats slagg's shape, else fold it in.
 - [ ] P-wave detection + local intensity estimation.
 
 **Exit:** a locally-detected event, not just a relayed official one.
