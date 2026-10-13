@@ -50,7 +50,8 @@ calibrate.py ──> "how hard did it shake"  (runtime, needs the gain)
 | `characterise.py` | the offline source of every published number | `python node/noise/characterise.py --db <archive.db>` |
 | `make_dataset.py` | rule-based window selection into the small committed sample | `python node/noise/make_dataset.py --db <archive.db> --out node/noise/data` |
 | `detect.py` | band-pass → envelope → time-based STA/LTA → gate → decision | `python node/noise/detect.py --db <archive.db> --hours 4` |
-| `calibrate.py` | self-characterisation: gain, gyro state, site floor, confidence | `python node/noise/calibrate.py --csv node/noise/data/live-probe.csv --windows` |
+| `calibrate.py` | self-characterisation: gain, gyro state, site floor, confidence, expiry | `python node/noise/calibrate.py --csv node/noise/data/live-probe.csv --windows` |
+| `verify_claims.py` | recomputes every published number with numpy/scipy, importing none of the above | `python node/noise/verify_claims.py --db <archive snapshot>` |
 
 ---
 
@@ -81,8 +82,8 @@ say something confident instead.
 ## Running the tests
 
 ```bash
-python node/noise/test_detect.py       # 33 assertions
-python node/noise/test_calibrate.py    # 89 assertions
+python node/noise/test_detect.py       # 35 assertions
+python node/noise/test_calibrate.py    # 99 assertions
 python node/noise/fixtures/synthetic.py   # generator self-check: exact RMS and peak
 ```
 
@@ -97,6 +98,26 @@ silently report a single-axis event as coherent, and that the orientation claim
 is **not** refused when the attitudes genuinely differ. That last one caught a
 bug in which the check could never have fired at all — see
 `docs/device-calibration.md` §9.
+
+### The claims are verified independently too
+
+```bash
+python node/noise/verify_claims.py --db <archive snapshot>    # 46 assertions
+```
+
+**Offline tier** — needs numpy/scipy, so it is deliberately outside
+`run_all.py` and `tool/verify.sh`. It imports nothing from this directory and
+recomputes every load-bearing number from the raw archive with scipy, so a claim
+that only holds because of a bug in the module under test cannot survive it. It
+reproduces the +8.98 % gain error, the 90 mg offset, the floor table, the gyro's
+bimodality, A1's whole magnitude table, A2's detections and false-alarm rate, and
+A3's single-attitude finding.
+
+It is also where two of this directory's corrections came from: the residual a
+static correction leaves is the **drift since the fit** (now a field in the
+record), and A1's 3.83 mg floor is an **0–10 Hz** number carrying a 0.5–10 Hz
+label. A green suite here is not evidence that the numbers in the documents are
+right — that is what this script is for.
 
 ---
 
