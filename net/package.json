@@ -1,0 +1,15 @@
+{
+  "name": "@vrem/net",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VREM-NET — one server through which all data flows: fan-in from upstreams, cache, analyse, fan-out over SSE. Decision D1; runtime Bun/TS per D4.",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "replay": "bun run src/index.ts --replay",
+    "scenarios": "bun run scripts/scenarios.ts"
+  },
+  "engines": {
+    "bun": ">=1.1"
+  }
+}
