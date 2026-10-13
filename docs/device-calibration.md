@@ -2,7 +2,7 @@
 
 **A3 deliverable.** The code is `node/noise/calibrate.py` (runtime tier: stdlib
 only, O(1) per sample, bounded memory). The tests are
-`node/noise/test_calibrate.py` — 89 assertions, all stdlib. Measured numbers
+`node/noise/test_calibrate.py` — 99 assertions, all stdlib. Measured numbers
 below come from running the protocol over the 94.4 h archive, over a 10-minute
 real quiet window, and over a 60 s live capture.
 
