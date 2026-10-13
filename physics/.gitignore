@@ -1,0 +1,5 @@
+# Test binaries produced by `bun run test:rust` (rustc -o seismology-test),
+# plus the Windows debug symbols rustc drops beside them.
+/seismology-test
+/seismology-test.exe
+/seismology-test.pdb

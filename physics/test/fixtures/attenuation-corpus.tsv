@@ -1,0 +1,69 @@
+# Cross-implementation golden corpus for the ground-motion model.
+#
+# packages/core/src/domain/shaking.ts and
+# apps/desktop/src-tauri/src/seismology.rs implement the same Wu et al.
+# attenuation with a JMA PGV branch. They were written independently and have
+# already drifted once: countdown.ts carried a third copy that omitted the PGV
+# branch, so the countdown overlay and the map overlay disagreed about the same
+# earthquake, on one screen, with nothing to catch it.
+#
+# This file plus attenuation-golden.tsv is the contract that stops it happening
+# again. Format is deliberately trivial -- whitespace separated, '#' comments --
+# so the Rust side can read it with split_whitespace() and stay dependency-free,
+# and the JavaScript side reads the exact same bytes. One corpus, two readers,
+# no chance of the fixtures themselves drifting apart.
+#
+# INPUTS (this file)
+#   name  epLat  epLon  ptLat  ptLon  depthKm  magW
+#
+# Regenerate the golden after changing the model:
+#   bun packages/core/tests/gen-golden.ts
+# and read the diff. Every changed number should be explainable.
+
+# --- coincident source: the branch is decided by magnitude alone ---------------
+caracas-m4-shallow        10.48304  -66.88477   10.48304  -66.88477    5.0   4.0
+caracas-m5-shallow        10.48304  -66.88477   10.48304  -66.88477    5.0   5.0
+caracas-m6-pgv-branch     10.48304  -66.88477   10.48304  -66.88477   10.0   6.0
+caracas-m7-deep           10.48304  -66.88477   10.48304  -66.88477  100.0   7.0
+coincident-m5             10.48304  -66.88477   10.48304  -66.88477    1.0   5.0
+
+# --- domestic: the cases that actually decide whether Venezuela is usable ------
+maracaibo-from-caracas-m6  10.63    -71.65      10.48304  -66.88477   10.0   6.0
+merida-from-caracas-m5      8.60    -71.14      10.48304  -66.88477   15.0   5.0
+
+# --- international: what "works outside Venezuela" actually has to survive -----
+# Great-circle sign and antipodal handling live here, not in the domestic cases.
+japan-far-m8               38.30    142.40      10.48304  -66.88477   20.0   8.0
+peru-near-m7              -10.00    -78.50      10.48304  -66.88477   40.0   7.0
+cochabamba-far-m7         -17.39    -66.16      10.48304  -66.88477   30.0   7.0
+santiago-from-caracas-m6  -33.45    -70.67      10.48304  -66.88477   10.0   6.0
+antipodal-m7                0.00       0.00       0.00    180.00      10.0   7.0
+
+# --- the 4.5 branch boundary -------------------------------------------------
+# These straddle it deliberately, and the distances are chosen so the PGA-branch
+# value lands INSIDE [4.5, 4.6): at depth 10 / M6 the switch sits at a
+# hypocentral distance of ~27.8 km, so ~26.5 km is inside the band and ~28.0 km
+# is just outside it.
+#
+# That precision is not fussiness. An earlier version of this corpus used
+# "near" and "far" cases that both sat well clear of the threshold, and
+# mutating the threshold from 4.5 to 4.6 sailed straight through the whole
+# cross-language suite. A test that cannot fail is decoration.
+edge-pgv-just-inside       10.48304  -66.88477   10.70375  -66.88477   10.0   6.0
+edge-pgv-just-outside      10.48304  -66.88477   10.71825  -66.88477   10.0   6.0
+
+# --- depth, where the PGA branch is nearly depth-blind ------------------------
+# depth barely moves the PGA branch result. That is a property of the model, not
+# a bug, but it also means a silent regression there would go unnoticed.
+zero-depth-m6             10.48304  -66.88477   10.70    -66.88477    0.0   6.0
+very-deep-m6              10.48304  -66.88477   10.70    -66.88477  600.0   6.0
+
+# --- quiet events: the model must not invent shaking -------------------------
+m3-far                     10.48304  -66.88477   12.00    -66.88477   10.0   3.0
+m2-near                    10.48304  -66.88477   10.55    -66.88477    5.0   2.0
+
+# --- degenerate input ---------------------------------------------------------
+# A bad magnitude is a bad reading, not a quiet earthquake. Anything downstream
+# that treats these as real produces confident nonsense, and this feeds alerts.
+degenerate-zero-mag        10.48304  -66.88477   10.70    -66.88477   10.0   0.0
+degenerate-negative-mag    10.48304  -66.88477   10.70    -66.88477   10.0  -2.0

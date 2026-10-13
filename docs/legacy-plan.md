@@ -35,49 +35,64 @@ first. The physics subset has **zero** such couplings, which is why it goes
 now. This answers "merge `domain/` now or after VREM-NET stands": **the pure
 subset now, the coupled majority with the app layer.**
 
-## LP2 — "Merge, never copy" made concrete
+## LP2 — "Merge, never copy", and how it actually resolved
 
-What landed in `repos/TREM-Lite` (working tree **only** — the house rule
-"never commit inside `repos/`" is honoured; this is the reviewer inventory):
+The pure physics subset was merged into the TREM-Lite fork first, as a `vrem/`
+namespace — and then **relocated back out into `VREM/physics/`** on review
+(N2). The fork is pristine again. The *mechanics* below were right; what changed
+is where the code lives.
+
+**Where each file ended up:**
 
 ```
-packages/core/src/domain/vrem/        mmi.ts · shaking.ts · countdown.ts   (new namespace)
-packages/core/tests/vrem/             corpus.ts · attenuation.test.ts ·
-                                      attenuation-golden.test.ts · gen-golden.ts
-packages/core/tests/vrem/fixtures/    attenuation-corpus.tsv · attenuation-golden.tsv
-packages/core/package.json            + "test": "bun test tests/vrem"
-apps/desktop/src-tauri/src/seismology.rs                                   (Rust twin, standalone)
+fork (reverted)                              →   VREM/physics/
+packages/core/src/domain/vrem/mmi.ts         →   mmi.ts
+packages/core/src/domain/vrem/shaking.ts     →   shaking.ts
+packages/core/src/domain/vrem/countdown.ts   →   countdown.ts
+apps/desktop/src-tauri/src/seismology.rs     →   seismology.rs   (Rust twin, standalone)
+packages/core/tests/vrem/*                   →   test/*
 ```
 
-The mechanics, each a deliberate answer to a trap:
+**Why it did not stay in the fork.** `repos/` is read-only reference
+(`.workbuddy-ai/memory/MEMORY.md`); committing Venezuela physics onto the fork's
+`main` recreates the divergence `../CONTEXT.md` deliberately escaped; our CI and
+commit-as-changelog gate never see code under `repos/`; and nothing *inside*
+TREM-Lite consumes it until the app core is rebuilt (N4). Full reasoning:
+[`../physics/README.md`](../physics/README.md).
+
+The mechanics, each a deliberate answer to a trap — these held regardless of
+which repository the code sits in:
 
 - **A `vrem/` namespace, never an overwrite.** Upstream's own `domain/` files
-  are untouched; the Taiwan app keeps compiling and running; an upstream pull
-  cannot clobber VREM physics, and VREM cannot regress upstream.
-- **The one seam is documented, not duplicated.** `countdown.ts` merged
-  *minus* its app-layer `locationByCode` (the VE place equivalent arrives with
-  the app layer), and its `intensity_float_to_int` now imports **upstream's**
-  `../utils` rather than carrying a private copy — one implementation, even
-  across the namespace boundary.
-- **The iasp91 table is shared, not copied.** `src/data/time.json` verified
-  byte-identical between legacy and upstream before merging — the legacy data
-  directory was *not* imported wholesale.
+  were never touched, so the Taiwan app kept compiling throughout — and the move
+  out is clean precisely because nothing upstream was modified to make room.
+- **The iasp91 table is shared, not copied.** `data/time.json` was verified
+  byte-identical between legacy and upstream before merging; the legacy data
+  directory was *not* imported wholesale. `countdown.ts` reads it as
+  `../data/time.json`.
 - **The corpus travels with the physics.** `INGREDIENTS.md` §4.3: taking the
   Wu relation without its golden corpus is how the model drifted three times
-  before. Both fixture TSVs are in the merge, and both implementations are
+  before. Both fixture TSVs moved with it, and both implementations are
   asserted against them.
-- **Verified on both languages, today:**
-  `bun test tests/vrem` → **44 pass / 0 fail** (513 assertions);
-  `rustc --edition 2021 --test seismology.rs` → **13 pass / 0 fail**.
-  The Rust twin stays a standalone unit — not wired into upstream's
-  `main.rs` — so nothing about the Tauri build changes; its `include_str!`
-  corpus paths were adjusted for the `tests/vrem/` location.
-- **VREM-NET's committed hot path does not import from `../repos/` yet.** The
-  merge lives uncommitted in a working tree; a fresh VREM clone must not
-  depend on it. Server code that needs the physics waits until the merge is
-  committed on the TREM-Lite side. The offline scenario runner
-  (`net/scripts/scenarios.ts`, B4) imports the merged modules explicitly and
-  says so in its header — a tool, not the spine.
+- **Verified on both languages, after the move:**
+  `bun test` in `physics/` → **44 pass / 0 fail** (513 assertions);
+  `rustc --test seismology.rs` → **13 pass / 0 fail**.
+  The Rust twin stays a standalone unit — never wired into upstream's
+  `main.rs` — so nothing about the Tauri build changes. Its `include_str!`
+  corpus paths are now relative to `physics/`, resolving to `test/fixtures/`.
+- **VREM-NET's committed hot path never imports from `../repos/`.** The offline
+  scenario runner (`net/scripts/scenarios.ts`, B4) imports the physics as
+  `../../physics/…` — an in-repo path. The earlier cross-repo temporary hack is
+  gone, and with the fork reverted there is nothing left to hack around.
+- **`intensity_float_to_int` is the one deliberate copy.** It came from
+  upstream's `domain/utils.ts` and now sits inline in `countdown.ts` with a note
+  saying why. Its CWA *labels* (`int_to_string`, `5弱`/`6強`/`7級`) were **not**
+  ported: Venezuela publishes Mercalli, and `mmi.ts` is the only module allowed
+  to name a level.
+- **The golden fixtures are byte-unchanged.** The move was verified by
+  re-running the D3 acceptance runner and diffing the predictions with the
+  volatile run stamps (`record_id`, `retrieved_at_utc`, `issued_at_utc`)
+  stripped — identical. Nothing numeric moved.
 
 ## LP3 — Never port `services/vrem-api/index.ts`
 

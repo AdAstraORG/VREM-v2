@@ -5,11 +5,11 @@
  * Reads fixtures/scenarios/*.json, normalises each into the O1 alert record
  * through the NET's own geography (the classifier must reproduce the
  * fixture's expected_scoping), then computes predicted ground motion at the
- * nearest municipios using the physics merged into TREM-Lite core
- * (repos/TREM-Lite/packages/core/src/domain/vrem/ — see docs/legacy-plan.md
- * LP2: this is OFFLINE TOOLING importing the working-tree merge; the
- * committed NET hot path does not depend on ../repos/ until that merge is
- * committed on the TREM-Lite side).
+ * nearest municipios using the shared ground-motion model in `../physics/`
+ * (relocated out of the TREM-Lite fork — `../repos/` stays read-only
+ * reference, and nothing of ours is committed there; see `physics/README.md`).
+ * This is OFFLINE TOOLING: the committed NET hot path does not depend on the
+ * physics package, only this acceptance runner does.
  *
  * Output: fixtures/scenarios/<id>.prediction.json — the full record with
  * `derived` filled, every derived value carrying a provenance stamp (the
@@ -19,8 +19,8 @@
  */
 
 import { join } from "node:path";
-import { estimateShaking } from "../../../repos/TREM-Lite/packages/core/src/domain/vrem/shaking.ts";
-import { waveTimeByDistance } from "../../../repos/TREM-Lite/packages/core/src/domain/vrem/countdown.ts";
+import { estimateShaking } from "../../physics/shaking.ts";
+import { waveTimeByDistance } from "../../physics/countdown.ts";
 
 import { Geography } from "../src/geo.ts";
 import { loadConfig } from "../src/registry.ts";

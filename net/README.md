@@ -31,9 +31,9 @@ bun test test/net.test.ts   # the spine's tests
 Paths resolve relative to the **repository root** (`../../config/sources.json`,
 `../../data/...`): run from anywhere, but keep the `VREM/` checkout intact.
 The scenario runner (`scripts/scenarios.ts`, B4) additionally imports the
-physics merged into `../repos/TREM-Lite/packages/core/src/domain/vrem/` — see
-`docs/legacy-plan.md` LP2 for why that is a tool, not the hot path, until the
-merge is committed on the TREM-Lite side.
+physics package at `../../physics/` — see `docs/legacy-plan.md` LP2 for why that
+is a tool, not the hot path. It is an **in-repo** import: the physics was
+relocated out of the TREM-Lite fork, and nothing of ours lives in `../repos/`.
 
 ## Deliberately not here yet
 

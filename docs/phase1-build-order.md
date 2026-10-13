@@ -67,8 +67,9 @@ ground truth (D3).
 
 Use the Wu relation already documented in `ARCHITECTURE.md`. The legacy
 `packages/core/src/domain/` physics plus the attenuation corpus + golden are the
-reference — **merge into `repos/TREM-Lite/packages/core`, never copy** (the
-legacy core forked from an older base and diverged — `INGREDIENTS.md` §8.1).
+reference — **relocated into `physics/`**, not merged into the fork (the legacy
+core forked from an older base and diverged — `INGREDIENTS.md` §8.1). See
+[`../physics/README.md`](../physics/README.md).
 
 **Exit:** both scenarios yield a scoped, normalised record plus predicted
 intensity, and the offshore/mainland classifier separates them (one is
@@ -157,9 +158,10 @@ YOUR ASSIGNMENT is sections 1-4 of phase1-build-order.md. In short:
    Adding a source must remain a data edit.
 4. Compute and publish the predicted ground motion for
    fixtures/scenarios/1997-cariaco-m7.0.json and 2018-carupano-m7.3.json with
-   stated confidence. That is D3's acceptance test. Use the Wu relation; merge the
-   legacy domain/ physics plus attenuation corpus and golden into
-   repos/TREM-Lite/packages/core - MERGE, never copy (the legacy core diverged).
+   stated confidence. That is D3's acceptance test. Use the Wu relation; the
+   legacy domain/ physics plus attenuation corpus and golden were relocated into
+   VREM/physics/ - do NOT merge them into the fork (the legacy core diverged, and
+   repos/ is read-only reference).
 
 SECOND TASK: decide what to do about the legacy estate (INGREDIENTS.md inventory,
 legacy-fit.md verdict) - an abandoned but working VREM implementation that is

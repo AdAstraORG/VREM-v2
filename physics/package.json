@@ -1,0 +1,15 @@
+{
+  "name": "@vrem/physics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VREM ground-motion and intensity model — the shared seismology, in TypeScript and Rust, with no runtime dependencies.",
+  "scripts": {
+    "test": "bun test",
+    "test:rust": "rustc --test seismology.rs -o seismology-test && bash -c './seismology-test'",
+    "golden": "bun run test/gen-golden.ts"
+  },
+  "engines": {
+    "bun": ">=1.1"
+  }
+}
