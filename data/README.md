@@ -1,13 +1,13 @@
 # VREM datasets
 
 Adopted **2026-10-13** from the legacy estate
-(`D:\dev\VREM\packages\core\src\data\`, inventoried in `../../INGREDIENTS.md`
+(`D:\dev\VREM\packages\core\src\data\`, inventoried in `../docs/legacy-inventory.md`
 §4.10, verdict in `../docs/legacy-fit.md` §1). They are adopted **verbatim,
 filenames included** — the domain modules we port next import these paths, and
 renaming them would buy nothing.
 
 Everything here is AGPL-3.0-compatible with this repository (byte-identical
-licence, verified in `INGREDIENTS.md` §1), and built from public sources.
+licence, verified in `../docs/legacy-inventory.md` §1), and built from public sources.
 
 | File | Size | Content | Origin |
 |---|---|---|---|
@@ -39,5 +39,5 @@ licence, verified in `INGREDIENTS.md` §1), and built from public sources.
   deliberate `null` — there is no VE Vs30 grid, and a test in the legacy estate
   asserts it stays null. Do not "fix" it with an invented constant.
 - The geodata are *de facto* boundaries; nothing here is a political statement
-  (see `INGREDIENTS.md` §5 for the precedent of capping the minimap span for
+  (see `../docs/legacy-inventory.md` §5 for the precedent of capping the minimap span for
   exactly this reason).

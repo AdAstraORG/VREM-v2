@@ -25,16 +25,16 @@ whether data actually came back, because a catalogue listing is not evidence.
   ended at 15:00 UTC.
 - **Latency CONFIRMED by the tail probe (2026-10-13).** `tool/probe-r1818-latency.py`
   polls dataselect for rolling recent windows and logs what comes back
-  (`../../probes/r1818-latency.csv`). Result: **0 bytes at every window ≤15 min
+  (`../probes/r1818-latency.csv`). Result: **0 bytes at every window ≤15 min
   old; ~72 kB present at ~50–55 min**, consistently across cycles. This was
-  the open question of `INGREDIENTS.md` §2.1: an aggregator that polls the
+  the open question of `legacy-inventory.md` §2.1: an aggregator that polls the
   stream *tail* does **not** beat the wall — the latency is a property of the
   public archive's publication path, not an artefact of how we probed it. Only
   a different delivery path (the host's own stream) could change it.
   **Probe closed 2026-10-13** (T5, coordinator's call) after **63 cycles**
   (16:37–18:52 UTC) — every single one read the same, so the question is
   answered and further samples would not sharpen ~70 kB/50–55 min into
-  anything more useful. The CSV stays in `../../probes/` as the record.
+  anything more useful. The CSV stays in `../probes/` as the record.
 - **Not ours.** Hosted by a third party. We consume it **read-only** from the
   public FDSN service and make no claim about its continuity.
 - **Verdict:** excellent for **verification, magnitude estimation, calibration

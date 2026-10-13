@@ -38,7 +38,7 @@ Assigned at ingest, using the adopted polygons:
 
 v1 uses polygon tests plus the naming table's coordinates; the legacy
 `alertEngine`'s ray-cast offshore test is the reference implementation when the
-domain modules port (INGREDIENTS §2.2).
+domain modules port (legacy-inventory.md §2.2).
 
 ## Magnitude: publish one, keep them all
 

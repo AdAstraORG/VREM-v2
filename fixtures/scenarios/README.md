@@ -29,7 +29,7 @@ attenuation model must separate honestly.
 ## Relation to the attenuation corpus
 
 The legacy estate also carries a seeded **attenuation corpus + golden files**
-(`INGREDIENTS.md` §2.2) — synthetic physics vectors for the Wu relation. That
+(`../docs/legacy-inventory.md` §2.2) — synthetic physics vectors for the Wu relation. That
 corpus tests the *formula*; these fixtures test the *pipeline* (real events →
 scoping → normalised record → predicted ground motion). Both are wanted; the
 corpus ports with the physics (roadmap: legacy-fit §6 step 1).

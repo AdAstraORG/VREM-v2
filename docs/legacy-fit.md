@@ -1,6 +1,6 @@
 # Legacy fit — what actually belongs in this kitchen
 
-**Companion to [`../../INGREDIENTS.md`](../../INGREDIENTS.md)** (which is the
+**Companion to [`./legacy-inventory.md`](./legacy-inventory.md)** (which is the
 inventory). This file is the **verdict**: does each old ingredient actually fit
 the architecture we committed to, or is it just old code that happens to be good?
 
@@ -274,7 +274,7 @@ paid for.
 
 ### 5.4 The roadmap's premise needs a probe before Phase 1 lands
 
-Already flagged in `INGREDIENTS.md` §2.1, repeated here because it is an
+Already flagged in `legacy-inventory.md` §2.1, repeated here because it is an
 *architecture* risk, not just a code finding: `docs/sensor-inventory.md` rests on
 AM.R1818 being ~1 h behind, and `slagg`'s `FdsnUpstream` polls the stream *tail*
 where latency = poll interval. **If that is seconds, the file the whole detection
@@ -287,7 +287,7 @@ One day of measurement, before we build on it.
 
 ## 6. Revised build order
 
-Same six steps as `INGREDIENTS.md` §9, re-cut by **fit** rather than by
+Same six steps as `legacy-inventory.md` §9, re-cut by **fit** rather than by
 inventory:
 
 ```

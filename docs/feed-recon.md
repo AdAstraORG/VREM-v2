@@ -130,10 +130,10 @@ calibration, not for alerting**. The constraint is the delivery path, not the
 sensor.
 
 **That latency is now confirmed to be real, not a probing artefact.** The
-hypothesis of `INGREDIENTS.md` §2.1 — that a tail-polling aggregator would get
+hypothesis of `legacy-inventory.md` §2.1 — that a tail-polling aggregator would get
 seconds where a fixed-window archive query gets an hour — was tested and
 rejected on 2026-10-13 (`tool/probe-r1818-latency.py`, results in
-`../../probes/`): rolling windows ≤15 min old return zero bytes, cycle after
+`../probes/`): rolling windows ≤15 min old return zero bytes, cycle after
 cycle, while ~50–55-min-old data is present. The wall is in the publication
 path. Full record: [`sensor-inventory.md`](./sensor-inventory.md).
 

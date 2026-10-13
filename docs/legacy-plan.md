@@ -3,7 +3,7 @@
 **Status:** decisions of the build agent under
 [`phase1-build-order.md`](./phase1-build-order.md) §2. Companions:
 [`legacy-fit.md`](./legacy-fit.md) is the *verdict* (what fits),
-`../../INGREDIENTS.md` is the *inventory* (what exists). This file is the
+`./legacy-inventory.md` is the *inventory* (what exists). This file is the
 **when, how, and what never**. Decisions here are **LP1–LP5**; they inherit and
 do not reopen D1–D4.
 
@@ -28,7 +28,7 @@ closed, the Phase 1 order that actually executed is:
 **Why the full `domain/` merge waits.** The six deferred modules import the
 legacy app's `@/lib/config`, `@/lib/env`, `@/lib/constants` and
 `@tauri-apps/api` — couplings that collide with upstream's *current* lib tree
-(`INGREDIENTS.md` §8.1 warned exactly this: the port is a merge, and real
+(`legacy-inventory.md` §8.1 warned exactly this: the port is a merge, and real
 conflicts live here). Resolving them needs the app-layer context they serve;
 merging them into a server-only Phase 1 would mean inventing an app shell
 first. The physics subset has **zero** such couplings, which is why it goes
@@ -70,7 +70,7 @@ which repository the code sits in:
   byte-identical between legacy and upstream before merging; the legacy data
   directory was *not* imported wholesale. `countdown.ts` reads it as
   `../data/time.json`.
-- **The corpus travels with the physics.** `INGREDIENTS.md` §4.3: taking the
+- **The corpus travels with the physics.** `legacy-inventory.md` §4.3: taking the
   Wu relation without its golden corpus is how the model drifted three times
   before. Both fixture TSVs moved with it, and both implementations are
   asserted against them.
@@ -109,7 +109,7 @@ ever wanted, that function comes across through review — never the file.
 
 **Nothing derived from the closed-source GlobalQuake binary enters this
 repository, any fork, any release, ever.** Concretely quarantined
-(`INGREDIENTS.md` §6): `gq_extract/` (333 carved `.class` files),
+(`legacy-inventory.md` §6): `gq_extract/` (333 carved `.class` files),
 `gq_client.py` (pure-Python reimplementation of its wire protocol),
 `gq_bridge.py` (JDK discovery + subprocess pump),
 `vrem_ingest/sources/globalquake.py`, `FakeGlobalQuakeServer`, and the

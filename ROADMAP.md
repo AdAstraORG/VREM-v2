@@ -39,7 +39,7 @@ it — met and CI-enforced.
 **What we know (2026-10-13):** the VE network is registered but dark
 (0/27 transmitting, last data July 2024); AM.R1818's ~1 h public latency is
 **confirmed by probe** (0 bytes ≤15 min, ~72 kB at ~50–55 min —
-`tool/probe-r1818-latency.py`, results in `../../probes/`), so it verifies but
+`tool/probe-r1818-latency.py`, results in `./probes/`), so it verifies but
 cannot warn; FUNVISIS has been emailed, no reply, and we do not block.
 Records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
 

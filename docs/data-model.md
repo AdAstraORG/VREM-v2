@@ -63,7 +63,7 @@ one-honest-alert rule applies to the data model too.
 ### Provenance: the discipline we inherit from the legacy estate
 
 The old `server.cjs` earned one rule the hard way (see `legacy-fit.md` §1 and
-`INGREDIENTS.md` §2.3): it once max()'d **modelled** PGA into the **measured**
+`legacy-inventory.md` §2.3): it once max()'d **modelled** PGA into the **measured**
 field, and had to be fixed to stop. That antipattern is precisely how an honest
 system starts inventing numbers. So every value VREM itself computes carries a
 provenance stamp — [`provenance.schema.json`](../schemas/provenance.schema.json):

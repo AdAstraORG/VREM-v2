@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vrem:schema:provenance:1",
   "title": "VREM provenance stamp (v1)",
-  "description": "Inherited from the legacy estate's hardest-won rule (docs/legacy-fit.md, INGREDIENTS.md 2.3): every value VREM itself computes carries what kind of value it is. Aggregates are built from measured stations only; a modelled value never dresses up as a measured one.",
+  "description": "Inherited from the legacy estate's hardest-won rule (docs/legacy-fit.md, docs/legacy-inventory.md 2.3): every value VREM itself computes carries what kind of value it is. Aggregates are built from measured stations only; a modelled value never dresses up as a measured one.",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind"],

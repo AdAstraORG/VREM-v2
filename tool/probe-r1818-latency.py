@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R1818 tail-latency probe — INGREDIENTS.md §2.1 / legacy-fit.md §5.4 ("Step 0").
+"""R1818 tail-latency probe — docs/legacy-inventory.md §2.1 / legacy-fit.md §5.4 ("Step 0").
 
 sensor-inventory.md measured AM.R1818's latency by querying the public FDSN
 archive with a fixed window and concluded "~55-60 min". slagg's FdsnUpstream
@@ -60,7 +60,7 @@ def probe_window(now: datetime, age_end_s: int, age_start_s: int) -> tuple[str, 
 
 def main() -> None:
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        os.path.dirname(__file__), "..", "..", "probes", "r1818-latency.csv")
+        os.path.dirname(__file__), "..", "probes", "r1818-latency.csv")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     new_file = not os.path.exists(out)
     print(f"probing AM.R1818 every {CYCLE_S}s -> {out}", flush=True)

@@ -68,7 +68,7 @@ ground truth (D3).
 Use the Wu relation already documented in `ARCHITECTURE.md`. The legacy
 `packages/core/src/domain/` physics plus the attenuation corpus + golden are the
 reference — **relocated into `physics/`**, not merged into the fork (the legacy
-core forked from an older base and diverged — `INGREDIENTS.md` §8.1). See
+core forked from an older base and diverged — `legacy-inventory.md` §8.1). See
 [`../physics/README.md`](../physics/README.md).
 
 **Exit:** both scenarios yield a scoped, normalised record plus predicted
@@ -79,7 +79,7 @@ intensity, and the offshore/mainland classifier separates them (one is
 
 ## 2. Open question — what to do about the legacy estate
 
-`../INGREDIENTS.md` (inventory) and [`legacy-fit.md`](./legacy-fit.md) (verdict)
+`./legacy-inventory.md` (inventory) and [`legacy-fit.md`](./legacy-fit.md) (verdict)
 describe an abandoned but **working** VREM implementation at
 `D:\dev\{VREM, vrem-monitor, gq-countdown-cn, gq-countdown-cn-minimap-backup-*}`.
 Roughly **60 % of it fits** — but as **patterns, not systems**.
@@ -109,7 +109,7 @@ Roughly **60 % of it fits** — but as **patterns, not systems**.
 - **`ROADMAP.md` has not absorbed** the legacy findings, the Step 0 probe, or
   the §5.1 gap. It also still reads "Phase 0 — in progress" when Phase 0 is
   **complete**. Fix all four.
-- **Record the Step 0 result where it belongs.** `probes/r1818-latency.csv`
+- **Record the Step 0 result where it belongs.** `../probes/r1818-latency.csv`
   shows 0 bytes at ≤15 min and 72 kB at ~55 min → the ~1 h latency is
   **confirmed** and is *not* a poll-interval artefact. `sensor-inventory.md` and
   `feed-recon.md` should cite the probe and say so. The "phone is our only
@@ -141,7 +141,7 @@ VREM/ROADMAP.md, VREM/docs/phase1-decisions.md (the source of truth for Phase 1)
 VREM/ARCHITECTURE.md (the four layers plus the VREM-NET backbone),
 VREM/docs/data-model.md, VREM/docs/health-model.md,
 VREM/docs/scoping-normalisation.md, VREM/docs/sensor-inventory.md,
-then D:/AdAstraORG/INGREDIENTS.md and VREM/docs/legacy-fit.md.
+then D:/AdAstraORG/VREM/docs/legacy-inventory.md and VREM/docs/legacy-fit.md.
 
 YOUR ASSIGNMENT is sections 1-4 of phase1-build-order.md. In short:
 
@@ -163,7 +163,7 @@ YOUR ASSIGNMENT is sections 1-4 of phase1-build-order.md. In short:
    VREM/physics/ - do NOT merge them into the fork (the legacy core diverged, and
    repos/ is read-only reference).
 
-SECOND TASK: decide what to do about the legacy estate (INGREDIENTS.md inventory,
+SECOND TASK: decide what to do about the legacy estate (legacy-inventory.md inventory,
 legacy-fit.md verdict) - an abandoned but working VREM implementation that is
 about 60 percent reusable as patterns, not systems. Decide what to port in Phase 1
 versus defer, whether to merge domain/ now or after VREM-NET stands, and how to
@@ -175,7 +175,7 @@ docs/legacy-plan.md or a new section of docs/phase1-decisions.md.
 HOUSEKEEPING: commit docs/legacy-fit.md (currently untracked); update ROADMAP.md
 (it has not absorbed the legacy findings, the Step 0 probe, or the 5.1 gap, and
 still says Phase 0 is in progress when it is complete); and record the Step 0
-result in docs/sensor-inventory.md and docs/feed-recon.md - probes/r1818-latency.csv
+result in docs/sensor-inventory.md and docs/feed-recon.md - ../probes/r1818-latency.csv
 shows 0 bytes at 15 minutes or less and 72 kB at about 55 minutes, so the one-hour
 latency is CONFIRMED and is not a poll-interval artefact.
 

@@ -233,7 +233,7 @@ foreign — alertable at M≥6) / `outside`.
   reality.
 - [`sensor-inventory.md`](./sensor-inventory.md) — verified live vs dormant
   stations, with measured latency.
-- [`../../INGREDIENTS.md`](../../INGREDIENTS.md) — the full inventory of the old
+- [`./legacy-inventory.md`](./legacy-inventory.md) — the full inventory of the old
   estate.
 - [`../ROADMAP.md`](../ROADMAP.md) — the Phase 1 work list. Blocks 1, 3 and 6 are
   resolved or in flight here; 2, 4 and 5 are the open decisions above.
