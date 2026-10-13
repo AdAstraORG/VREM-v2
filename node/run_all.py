@@ -21,6 +21,17 @@ SUITES = [
     ("ShakeFilter  (phone DC-offset correction)", "test_shake_filter.py"),
     ("on-site EEW  (Wu & Kanamori single-station picker)", "test_onsite_eew.py"),
     ("slagg        (SeedLink v3+v4 aggregator, offline)", "test_slagg.py"),
+    # The noise work (A1/A2/A3). These live under noise/ because they are the
+    # sensor-characterisation wave, not the legacy ingest path. Both are
+    # stdlib-only, which is not incidental: `detect.py` and `calibrate.py` are
+    # the two files that ship to a volunteer's node, and this runner uses a
+    # bare `python` precisely so an accidental numpy import fails here rather
+    # than on someone's phone.
+    ("noise detect    (ground motion on one phone)", "noise/test_detect.py"),
+    ("noise calibrate (self-characterisation protocol)",
+     "noise/test_calibrate.py"),
+    ("noise fixtures  (generator self-check: exact RMS and peak)",
+     "noise/fixtures/synthetic.py"),
 ]
 
 

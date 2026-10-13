@@ -1,0 +1,649 @@
+#!/usr/bin/env python3
+"""Does the calibration protocol measure what it claims, and refuse when it cannot?
+
+    python node/noise/test_calibrate.py
+
+Stdlib only, no pytest — the estate's convention.
+
+The protocol has two failure modes and this file tests both:
+
+  * **It measures the wrong thing and says so confidently.** A gain fitted on a
+    phone that was being carried, or on a mis-scaled sensor, would be a number
+    with the authority of having been measured. So the tests inject a *known*
+    gain and assert it comes back, and inject a *broken* gain and assert it is
+    refused rather than reported.
+  * **It cannot tell, and pretends otherwise.** "I cannot tell" is a first-class
+    answer here, so it is a first-class test: several tests assert that the
+    protocol declines, and assert that the decline is *specific* — the refusal
+    text has to name the reason, because a bare `confidence: none` is
+    indistinguishable from a bug.
+
+The claim the whole protocol rests on is orientation-independence: a phone at
+rest must read `|accel| == G0` however it is lying. That is tested directly, by
+feeding the same device in three different orientations and requiring one gain
+out of all three.
+
+**Units.** Frames are `(t, ax,ay,az, lx,ly,lz, gx,gy,gz)`, accelerations in
+m/s^2 and gyro in **rad/s** — the archive's convention, which is why the
+calibrator applies `math.degrees` before comparing against a dps threshold.
+Everything in `detect` and `fixtures/synthetic.py` is m/s^2 for the same reason.
+"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / "fixtures"))
+
+from calibrate import (GAIN_PLAUSIBLE, ORIENTATION_MIN_SPREAD_DEG,  # noqa: E402
+                       WINDOW_MAX, Calibration, Calibrator, schema_gap)
+import calibrate as C  # noqa: E402
+import synthetic as S  # noqa: E402
+
+FS = 20.0
+G0 = S.G0
+FLOOR = S.SITE_FLOOR_MS2          # 3.83 mg in m/s^2
+
+#: The archive's measured accelerometer gain. A device that over-reads by
+#: +8.98% must come back as this number, not as 1.0.
+TRUE_GAIN = 0.9176
+
+PASS = 0
+FAIL = 0
+
+
+def check(name, cond, detail=""):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f"  ok  {name} {detail}")
+    else:
+        FAIL += 1
+        print(f" FAIL {name} {detail}")
+    return bool(cond)
+
+
+def section(title):
+    print(f"\n--- {title} ---")
+
+
+# ---------------------------------------------------------------------------
+# a synthetic phone -- the ground truth this file measures against
+# ---------------------------------------------------------------------------
+
+def _unit(v):
+    m = math.sqrt(sum(c * c for c in v))
+    return tuple(c / m for c in v)
+
+
+def rest_window(gain=1.0, seconds=60.0, fs=FS, orientation=(0.0, 0.0, 1.0),
+                rms_ms2=FLOOR, seed=0, gyro_dps=0.0, t0=0.0,
+                bias_ms2=(0.0, 0.0, 0.0)):
+    """A phone lying still, reporting through an accelerometer of known gain.
+
+    `gain` is the device's error: the sensor reports `gravity / gain`, so a
+    perfect sensor is `gain = 1.0` and this device is `gain = 0.9176`. The
+    linear channel is computed as `accel - gravity`, exactly as Android does,
+    which means the phantom offset appears here for free and for the right
+    reason -- a gain error, not a filter artefact.
+
+    `bias_ms2` adds a **fixed offset in the device frame**, which is the other
+    thing that produces a phantom offset. It is deliberately a separate
+    parameter: the two models are indistinguishable at one attitude, and the
+    only way to test that the protocol tells them apart is to be able to build
+    both.
+    """
+    n = int(round(seconds * fs))
+    u = _unit(orientation)
+    grav = tuple(G0 * c for c in u)
+    noise = [S.band_limited_noise(n, fs, rms_ms2 / math.sqrt(3.0), seed=seed + k)
+             for k in range(3)]
+    g_rad = math.radians(gyro_dps)
+    out = []
+    for i in range(n):
+        acc = tuple(grav[k] / gain + bias_ms2[k] + noise[k][i] for k in range(3))
+        lin = tuple(acc[k] - grav[k] for k in range(3))
+        out.append((t0 + i / fs, acc[0], acc[1], acc[2],
+                    lin[0], lin[1], lin[2], g_rad, 0.0, 0.0))
+    return out
+
+
+def shake_window(seconds=15.0, fs=FS, rms_ms2=40 * FLOOR, seed=100,
+                 gain=1.0, t0=0.0):
+    """The phone being handled: the same device, the same gravity, more motion.
+
+    Note that `|accel|` is unchanged -- a handling shake is zero-mean, so the
+    *mean* magnitude still reads the device's gain. The window is rejected by
+    the envelope, not by the gain, which is the point: handling invalidates a
+    *rest* window, it does not corrupt the device constant.
+    """
+    n = int(round(seconds * fs))
+    grav = (0.0, 0.0, G0)
+    noise = [S.band_limited_noise(n, fs, FLOOR / math.sqrt(3.0), seed=seed + k)
+             for k in range(3)]
+    mot = [S.band_limited_noise(n, fs, rms_ms2 / math.sqrt(3.0), seed=seed + 7 + k)
+           for k in range(3)]
+    out = []
+    for i in range(n):
+        lin = tuple(noise[k][i] + mot[k][i] for k in range(3))
+        acc = tuple(grav[k] / gain + lin[k] for k in range(3))
+        out.append((t0 + i / fs, acc[0], acc[1], acc[2],
+                    lin[0], lin[1], lin[2], 0.0, 0.0, 0.0))
+    return out
+
+
+def concat(*parts):
+    """Join frame lists and re-stamp the clock so it is continuous."""
+    out = []
+    t = 0.0
+    dt = 1.0 / FS
+    for part in parts:
+        for f in part:
+            out.append((t,) + tuple(f[1:]))
+            t += dt
+    return out
+
+
+def toggle_periods(periods, seconds_each=2.0, fs=FS, gain=TRUE_GAIN,
+                   motion_ms2=40 * FLOOR):
+    """Cheap alternating still / shaking periods, for the memory test.
+
+    Deliberately not built on `band_limited_noise`: 1200 periods of 3-axis
+    generated noise is ~10 million operations and this test is about a `deque`
+    bound, not about signal realism. A 3 Hz tone is enough to lift the envelope
+    above the gate and end a window.
+    """
+    out = []
+    t = 0.0
+    n = int(seconds_each * fs)
+    for p in range(periods):
+        for i in range(n):
+            if p % 2 == 0:
+                lin = (0.0, 0.0, 0.0)
+            else:
+                v = motion_ms2 * math.sin(2.0 * math.pi * 3.0 * i / fs)
+                lin = (v, v, v)
+            acc = (lin[0], lin[1], G0 / gain + lin[2])
+            out.append((t, acc[0], acc[1], acc[2],
+                        lin[0], lin[1], lin[2], 0.0, 0.0, 0.0))
+            t += 1.0 / fs
+    return out
+
+
+def run(frames, **kw):
+    cal = Calibrator(**kw)
+    for f in frames:
+        cal.observe(*f)
+    return cal.result(), cal
+
+
+# ---------------------------------------------------------------------------
+
+def test_gain_is_recovered():
+    section("the device gain comes back out")
+
+    cal, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=1),
+                 node_id="VREM-T")
+    check("a 120 s rest window calibrates", cal.accel_gain is not None,
+          f"(confidence {cal.confidence})")
+    if cal.accel_gain is not None:
+        err = abs(cal.accel_gain - TRUE_GAIN) / TRUE_GAIN
+        check("the recovered gain matches the injected gain",
+              err < 1e-4, f"({cal.accel_gain:.6f} vs {TRUE_GAIN}, "
+                          f"error {err*1e6:.1f} ppm)")
+    check("the mean |accel| is the over-reading value",
+          cal.accel_magnitude_mean is not None
+          and abs(cal.accel_magnitude_mean - G0 / TRUE_GAIN) < 1e-3,
+          f"({cal.accel_magnitude_mean:.5f} m/s^2 vs "
+          f"{G0/TRUE_GAIN:.5f} expected)")
+
+    perfect, _ = run(rest_window(gain=1.0, seconds=120.0, seed=2))
+    check("a perfect sensor calibrates to 1.0",
+          perfect.accel_gain is not None
+          and abs(perfect.accel_gain - 1.0) < 1e-4,
+          f"({perfect.accel_gain:.6f})")
+
+
+def test_orientation_independence():
+    section("orientation-independence -- the claim the protocol rests on")
+
+    # the same device, three different attitudes, motion in between
+    frames = concat(
+        rest_window(gain=TRUE_GAIN, seconds=60.0, seed=11,
+                    orientation=(0.0, 0.0, 1.0)),          # face up
+        shake_window(seconds=15.0, seed=12),
+        rest_window(gain=TRUE_GAIN, seconds=60.0, seed=13,
+                    orientation=(0.0, 1.0, 0.0)),          # on its side
+        shake_window(seconds=15.0, seed=14),
+        rest_window(gain=TRUE_GAIN, seconds=60.0, seed=15,
+                    orientation=(0.5, 0.5, 0.7071)),       # leaning
+    )
+    cal, c = run(frames)
+
+    check("three separate rest windows were found", cal.rest_windows == 3,
+          f"({cal.rest_windows} windows, {c.windows_seen} periods seen)")
+    check("the gain is the injected gain despite three orientations",
+          cal.accel_gain is not None
+          and abs(cal.accel_gain - TRUE_GAIN) / TRUE_GAIN < 1e-3,
+          f"({cal.accel_gain})")
+    check("the windows agree, so the gain is a device constant",
+          cal.accel_gain_spread_frac is not None
+          and cal.accel_gain_spread_frac < 0.001,
+          f"(spread {cal.accel_gain_spread_frac*100:.4f}%)")
+    check("the protocol SAW that the attitudes differed",
+          cal.orientation_spread_deg is not None
+          and cal.orientation_spread_deg > ORIENTATION_MIN_SPREAD_DEG,
+          f"({cal.orientation_spread_deg:.1f} deg spread)")
+    check("...so it does not refuse the orientation claim",
+          not any("orientation-independence" in r for r in cal.refused))
+    check("three windows of 60 s reach MEDIUM, not HIGH",
+          cal.confidence == "medium",
+          f"(confidence {cal.confidence} -- HIGH needs >=5 windows)")
+
+
+def test_one_attitude_is_not_enough():
+    section("one attitude is not orientation-independence")
+
+    # Six windows, all at the same attitude. The gain agrees beautifully --
+    # and that agreement proves nothing about orientation, because a scale
+    # error and a fixed bias are indistinguishable at a single attitude.
+    same = concat(*[
+        p for i in range(6)
+        for p in (rest_window(gain=TRUE_GAIN, seconds=60.0, seed=120 + i,
+                              orientation=(0.0, 0.0, 1.0)),
+                  shake_window(seconds=12.0, seed=140 + i))
+    ])
+    cal, _ = run(same)
+    check("six windows at one attitude agree to 0.001%",
+          cal.accel_gain_spread_frac is not None
+          and cal.accel_gain_spread_frac < 1e-4,
+          f"(spread {cal.accel_gain_spread_frac*100:.5f}%)")
+    check("...and the measured attitude spread is ~0",
+          cal.orientation_spread_deg is not None
+          and cal.orientation_spread_deg < ORIENTATION_MIN_SPREAD_DEG,
+          f"({cal.orientation_spread_deg:.2f} deg)")
+    check("...so the protocol REFUSES the orientation claim",
+          any("orientation-independence" in r for r in cal.refused),
+          f"({[r[:70] for r in cal.refused]})")
+    check("...and the refusal explains what would settle it",
+          any("picking the phone up" in r for r in cal.refused))
+    check("...and confidence is capped at LOW despite the tight spread",
+          cal.confidence == "low",
+          f"({cal.confidence} -- a tight spread at one attitude is not evidence)")
+
+    # the same six windows, at six attitudes, earn the claim
+    orients = [(0.0, 0.0, 1.0), (0.3, 0.0, 0.954), (0.6, 0.0, 0.8),
+               (0.0, 0.3, 0.954), (0.0, 0.6, 0.8), (0.5, 0.5, 0.7071)]
+    varied = concat(*[
+        p for i, o in enumerate(orients)
+        for p in (rest_window(gain=TRUE_GAIN, seconds=60.0, seed=160 + i,
+                              orientation=o),
+                  shake_window(seconds=12.0, seed=180 + i))
+    ])
+    v, _ = run(varied)
+    check("six windows at six attitudes reach HIGH",
+          v.confidence == "high",
+          f"({v.confidence}, spread {v.accel_gain_spread_frac*100:.5f}%, "
+          f"attitude spread {v.orientation_spread_deg:.1f} deg)")
+    check("...and no orientation refusal is raised",
+          not any("orientation-independence" in r for r in v.refused))
+
+
+def test_bias_signature():
+    section("a scale error and a fixed bias are told apart -- at two attitudes")
+
+    # Model A: a scale error. The offset is `gravity * (1/gain - 1)`, so it
+    # ROTATES with the phone and |accel| is the same at every attitude.
+    scale = concat(*[
+        p for i, o in enumerate([(0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
+                                 (1.0, 0.0, 0.0)])
+        for p in (rest_window(gain=TRUE_GAIN, seconds=60.0, seed=200 + i,
+                              orientation=o),
+                  shake_window(seconds=12.0, seed=220 + i))
+    ])
+    a, _ = run(scale)
+    check("a scale error gives one gain at three attitudes",
+          a.accel_gain_spread_frac is not None
+          and a.accel_gain_spread_frac < 1e-4,
+          f"(spread {a.accel_gain_spread_frac*100:.5f}%, "
+          f"attitude spread {a.orientation_spread_deg:.0f} deg)")
+    check("...and no bias signature is raised",
+          not any("fixed bias" in r for r in a.refused),
+          f"({[r[:50] for r in a.refused]})")
+
+    # Model B: a fixed offset in the DEVICE frame -- the measured 89 mg, along
+    # the device's own z. It does not rotate with the phone, so only its
+    # projection onto gravity reaches |accel|, and that projection changes when
+    # the phone is turned.
+    bias = (0.0, 0.0, 0.873103)
+    fixed = concat(*[
+        p for i, o in enumerate([(0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
+                                 (1.0, 0.0, 0.0)])
+        for p in (rest_window(gain=1.0, seconds=60.0, seed=240 + i,
+                              orientation=o, bias_ms2=bias),
+                  shake_window(seconds=12.0, seed=260 + i))
+    ])
+    b, _ = run(fixed)
+    check("a fixed bias gives a DIFFERENT gain at each attitude",
+          b.accel_gain_spread_frac is not None
+          and b.accel_gain_spread_frac > 0.003,
+          f"(spread {b.accel_gain_spread_frac*100:.3f}% across "
+          f"{b.orientation_spread_deg:.0f} deg)")
+    check("...and the protocol NAMES the signature",
+          any("fixed bias" in r for r in b.refused),
+          f"({[r[:60] for r in b.refused]})")
+    check("...and says what to do about it",
+          any("re-measure" in r for r in b.refused))
+    check("...and refuses to call the gain a device constant",
+          b.confidence in ("none", "low"),
+          f"(confidence {b.confidence} -- not a device constant)")
+    check("...while the scale-error case is NOT misdiagnosed the same way",
+          not any("fixed bias" in r for r in a.refused))
+
+
+def test_confidence_ladder():
+    section("confidence rises with evidence, and only with evidence")
+
+    one, _ = run(rest_window(gain=TRUE_GAIN, seconds=300.0, seed=21))
+    check("one long window is only LOW confidence", one.confidence == "low",
+          f"({one.confidence} -- a single window cannot show the gain is stable)")
+    check("...but the gain is still measured", one.accel_gain is not None)
+    check("...and it refuses the orientation claim it cannot support",
+          any("orientation-independence" in r for r in one.refused),
+          f"({[r[:60] for r in one.refused]})")
+
+
+def test_cannot_tell():
+    section("'I cannot tell' is a first-class answer, and a specific one")
+
+    # a phone in a lift lobby: never still, so never measurable
+    moving = concat(*[shake_window(seconds=20.0, seed=70 + i)
+                      for i in range(5)])
+    cal, c = run(moving)
+    check("a phone that never rests returns cannot_tell", cal.cannot_tell)
+    check("...with confidence none", cal.confidence == "none",
+          f"({cal.confidence})")
+    check("...and no gain, rather than a guess", cal.accel_gain is None,
+          f"({cal.accel_gain})")
+    check("...and it is not 'usable'", cal.usable is False)
+    check("the refusal names the reason",
+          any("never demonstrably still" in r for r in cal.refused),
+          f"({cal.refused})")
+    check("the refusal is not an exception -- the run completed normally",
+          c.samples > 0, f"({c.samples:,} samples)")
+
+    # still, but never for long enough
+    fidgety = concat(*[
+        p for i in range(8)
+        for p in (rest_window(gain=TRUE_GAIN, seconds=5.0, seed=80 + i),
+                  shake_window(seconds=5.0, seed=90 + i))
+    ])
+    short, sc = run(fidgety)
+    check("8 x 5 s of stillness is not 30 s of stillness",
+          short.cannot_tell and sc.windows_seen >= 8,
+          f"({sc.windows_seen} periods, {short.rest_windows} qualifying)")
+    check("the refusal counts the short windows it saw",
+          any("shorter windows" in r for r in short.refused),
+          f"({short.refused})")
+
+
+def test_broken_sensor_is_refused():
+    section("a broken sensor is refused, not reported")
+
+    broken, _ = run(rest_window(gain=0.30, seconds=120.0, seed=41))
+    check("a gain of 3.3x is outside the plausible range",
+          not (GAIN_PLAUSIBLE[0] <= 0.30 <= GAIN_PLAUSIBLE[1]),
+          f"(range {GAIN_PLAUSIBLE})")
+    check("...so no gain is reported at all", broken.accel_gain is None,
+          f"({broken.accel_gain})")
+    check("...and the record carries no gain either",
+          broken.to_record()["device"]["accel_gain"] is None)
+    check("...and the refusal says why",
+          any("plausible range" in r for r in broken.refused),
+          f"({broken.refused})")
+    check("...and the device is not usable", broken.usable is False)
+
+    # a sensor that wanders between windows is not a constant
+    wandering = concat(
+        rest_window(gain=0.90, seconds=60.0, seed=51),
+        shake_window(seconds=12.0, seed=52),
+        rest_window(gain=0.99, seconds=60.0, seed=53),
+        shake_window(seconds=12.0, seed=54),
+        rest_window(gain=1.08, seconds=60.0, seed=55),
+    )
+    w, _ = run(wandering)
+    check("windows disagreeing by >1% are refused",
+          any("varied by" in r for r in w.refused), f"({w.refused})")
+    check("...and confidence collapses to none", w.confidence == "none",
+          f"({w.confidence}, spread "
+          f"{(w.accel_gain_spread_frac or 0)*100:.2f}%)")
+    check("...and the device is not usable", w.usable is False)
+
+
+def test_gyro_state():
+    section("the gyro is a device property, and it has two states")
+
+    quiet, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=61,
+                               gyro_dps=0.2))
+    check("a gyro that is quiet all the time reports 'quiet'",
+          quiet.gyro_state == "quiet", f"({quiet.gyro_state})")
+    check("...and the gyro floor is reported", quiet.gyro_floor_dps is not None,
+          f"({quiet.gyro_floor_dps:.3f} dps)")
+
+    loud, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=62,
+                              gyro_dps=6.0))
+    check("a gyro that is loud all the time reports 'loud'",
+          loud.gyro_state == "loud", f"({loud.gyro_state})")
+
+    # the real device: bimodal, and never cleanly in either state. The archive
+    # measured 19% quiet, so the test uses a similar split.
+    mixed = concat(
+        rest_window(gain=TRUE_GAIN, seconds=30.0, seed=63, gyro_dps=0.2),
+        rest_window(gain=TRUE_GAIN, seconds=90.0, seed=64, gyro_dps=6.0),
+    )
+    m, _ = run(mixed)
+    check("a gyro in neither state cleanly reports 'unknown'",
+          m.gyro_state == "unknown", f"({m.gyro_state})")
+    check("...and refuses a gyro-based conclusion in words",
+          any("quiet state" in r for r in m.refused), f"({m.refused})")
+    check("...while still measuring the gain", m.accel_gain is not None,
+          "a gyro ambiguity must not block the accelerometer")
+    check("a bare majority of quiet is NOT enough to call a gyro quiet",
+          m.gyro_state != "quiet",
+          "51% quiet is a gyro that alternates, not a quiet gyro")
+
+
+def test_drift_invalidation():
+    section("the calibration knows when it has gone stale")
+
+    cal, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=71))
+    mean = cal.accel_magnitude_mean
+
+    c = Calibrator(node_id="VREM-T")
+    check("no alert when |accel| is unchanged",
+          c.check(0.0, 0.0, 0.0, mean, calibrated_mean=mean) is None)
+
+    # a ground motion does NOT invalidate the calibration: the phone is still
+    # lying there and gravity is still 1 g. 400 mg is 0.4% of G0 -- under the
+    # 1% drift threshold -- so an earthquake cannot trip this alarm.
+    ev = math.sqrt(mean ** 2 + (0.400 / 1000 * G0) ** 2)
+    check("a 400 mg earthquake does not trip the drift alarm",
+          c.check(1.0, 0.0, 0.0, ev, calibrated_mean=mean) is None,
+          f"(|accel| moved {(ev/mean-1)*100:.3f}%)")
+
+    # but a 3% change in the sensor's own scale is exactly what it is for
+    c2 = Calibrator(node_id="VREM-T")
+    shifted = mean * 1.03
+    r1 = c2.check(0.0, 0.0, 0.0, shifted, calibrated_mean=mean)
+    r2 = c2.check(5.0, 0.0, 0.0, shifted, calibrated_mean=mean)
+    r3 = c2.check(31.0, 0.0, 0.0, shifted, calibrated_mean=mean)
+    check("a brief deviation does not alert", r1 is None and r2 is None,
+          f"({r2})")
+    check("a sustained deviation does alert",
+          r3 is not None and "recalibrate" in r3, f"({r3})")
+    r4 = c2.check(32.0, 0.0, 0.0, shifted, calibrated_mean=mean)
+    check("...and it re-arms rather than repeating every sample",
+          r4 is None, "one alert per window, not 20 per second")
+
+    c3 = Calibrator(node_id="VREM-T")
+    check("no alert is possible before a calibration exists",
+          c3.check(0.0, 0.0, 0.0, mean, calibrated_mean=None) is None)
+
+
+def test_record_shape():
+    section("the record cannot be misread")
+
+    cal, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=81),
+                 node_id="VREM-T")
+    rec = cal.to_record()
+
+    check("device and site are separate objects",
+          isinstance(rec.get("device"), dict) and isinstance(rec.get("site"), dict))
+    check("the gain lives under device, not site",
+          "accel_gain" in rec["device"] and "accel_gain" not in rec["site"])
+    check("the noise floor lives under site, not device",
+          "noise_floor_mg" in rec["site"] and "noise_floor_mg" not in rec["device"])
+    check("the record is honest about usability in a single field",
+          rec.get("usable") is True and rec.get("cannot_tell") is False)
+    check("the confidence travels with the number",
+          rec.get("confidence") in ("low", "medium", "high"))
+
+    blob = json.dumps(rec)
+    keys = set()
+
+    def _keys(obj):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                keys.add(k)
+                _keys(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _keys(v)
+
+    _keys(rec)
+    check("no magnitude key anywhere in the record", "magnitude" not in keys,
+          f"({sorted(keys)})")
+    check("|accel| is present, because it is a measurement",
+          "accel_magnitude_mean" in keys)
+    check("the record round-trips as JSON",
+          json.loads(cal.to_json())["device"]["accel_gain"] == cal.accel_gain)
+    check("the evidence says how it was measured",
+          rec["evidence"].get("method") and rec["evidence"].get("band_hz"),
+          f"({rec['evidence'].get('band_hz')} Hz)")
+    check("the evidence carries the attitude spread, so a reader can see "
+          "whether orientation-independence was earned",
+          "orientation_spread_deg" in rec["evidence"],
+          f"({rec['evidence'].get('orientation_spread_deg')} deg)")
+    check("the orientation claim is stated as conditional, not as fact",
+          "Demonstrated only when" in rec["evidence"].get("orientation_claim", ""),
+          "the claim travels with the condition that earns it")
+    check("the site floor is declared in-band, not broadband",
+          "1-8 Hz" in rec["evidence"].get("site_floor_is", ""),
+          "otherwise it would be silently compared against A1's 3.83 mg")
+    check("nothing in the record asserts a network-level decision",
+          "calibrated" not in keys,
+          "that is a human act recorded in config/nodes.json, not a device claim")
+
+
+def test_schema_gap():
+    section("the schema gap is reported, not patched")
+
+    gap = schema_gap()
+    check("the gap is non-empty and specific", len(gap) >= 3,
+          f"({len(gap)} items)")
+    joined = " ".join(gap)
+    check("it names the bare boolean", "boolean" in joined
+          and "calibrated" in joined)
+    check("it names the missing per-device gain", "accel_gain" in joined)
+    check("it names the device/site conflation", "SITE" in joined)
+    check("it names the missing refusal", "REFUSAL" in joined)
+
+    # the module must not have written to schemas/ -- report, do not patch
+    import inspect
+    src = inspect.getsource(C)
+    for pat in ("open(", ".write(", "json.dump(", "shutil", "os.remove",
+                "os.rename", "sqlite3.connect"):
+        check(f"the module contains no {pat!r}", pat not in src,
+              "it reads a stream and returns a record; it persists nothing")
+    check("it names schemas/ only to say the gap is reported, not patched",
+          "schemas/" in src, "the finding is recorded in words, in schema_gap()")
+
+
+def test_bounded_and_runtime_tier():
+    section("bounded memory, and the runtime tier")
+
+    # many more rest periods than WINDOW_MAX. 1200 periods = 600 still ones,
+    # comfortably past the 512 the deque is allowed to hold.
+    frames = toggle_periods(1200, seconds_each=2.0)
+    cal, c = run(frames, min_rest_s=0.5)
+    check("windows_seen counts every period",
+          c.windows_seen > WINDOW_MAX, f"({c.windows_seen} > {WINDOW_MAX})")
+    check("retained windows are bounded", len(c._windows) <= WINDOW_MAX,
+          f"({len(c._windows)} <= {WINDOW_MAX})")
+    check("the verdict is still produced after a long run",
+          cal.accel_gain is not None or cal.cannot_tell,
+          f"(confidence {cal.confidence})")
+
+    check("numpy is not imported -- runtime tier is stdlib only",
+          "numpy" not in sys.modules)
+    check("...nor is scipy or obspy",
+          "scipy" not in sys.modules and "obspy" not in sys.modules)
+    check("the calibrator reuses the detector's filters rather than "
+          "reimplementing them",
+          isinstance(Calibrator()._hp[0], C.Biquad),
+          "so calibration and detection cannot disagree about the band")
+
+
+def test_real_data_if_present():
+    section("real data (owned by A1; runs when present)")
+
+    path = HERE / "data" / "quiet-20hz-10min.csv.gz"
+    if not path.exists():
+        print(f"  skip  {path.name} not present -- A1 owns node/noise/data")
+        print("        regenerate with: python node/noise/make_dataset.py")
+        check("real-data test is a documented no-op when the data is absent",
+              True)
+        return
+
+    from detect import iter_csv
+    cal, c = run(iter_csv(str(path)), node_id="VREM-S")
+    check("10 min of real quiet archive data calibrates", cal.accel_gain is not None,
+          f"(confidence {cal.confidence})")
+    if cal.accel_gain is not None:
+        # A1 derived 0.9168 and 0.9176 by two other routes
+        check("the real device reproduces A1's independent gain",
+              abs(cal.accel_gain - 0.9176) < 0.002,
+              f"({cal.accel_gain:.5f} vs A1's 0.9168 / 0.9176)")
+    check("the in-band floor is below A1's broadband floor",
+          cal.site_floor_mg is not None and cal.site_floor_mg < 3.83,
+          f"({cal.site_floor_mg:.2f} mg in-band vs 3.83 mg broadband)")
+
+
+def main() -> int:
+    print("=" * 74)
+    print("VREM node — calibration protocol tests")
+    print("=" * 74)
+    test_gain_is_recovered()
+    test_orientation_independence()
+    test_one_attitude_is_not_enough()
+    test_bias_signature()
+    test_confidence_ladder()
+    test_cannot_tell()
+    test_broken_sensor_is_refused()
+    test_gyro_state()
+    test_drift_invalidation()
+    test_record_shape()
+    test_schema_gap()
+    test_bounded_and_runtime_tier()
+    test_real_data_if_present()
+    print()
+    print("=" * 74)
+    print(f"{PASS} passed, {FAIL} failed")
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

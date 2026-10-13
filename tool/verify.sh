@@ -77,7 +77,7 @@ section() { printf '\n=== %s ===\n' "$1"; }
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
-py_suite   "node suite" 205 node/run_all.py
+py_suite   "node suite" 327 node/run_all.py
 bun_suite  "web"      "web suite"         97
 
 section "verdict"
