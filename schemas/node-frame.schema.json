@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:node-frame:1",
+  "title": "VREM community sensor node frame (v1)",
+  "description": "What one sensor node uploads to VREM-NET in one POST. DERIVED, not invented: the provenance stamp is $ref'd verbatim from provenance.schema.json, 'waveform' is the existing source-descriptor kind (a node is a waveform source), timestamps are ISO 8601 UTC (O3), and the trigger vocabulary is O1's alert record. A frame carries OBSERVATIONS, not an alert - it asserts 'these are the numbers my instrument produced over this window', never 'this earthquake happened'. Design record and the seven settled questions: docs/node-transport.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "frame_id", "sent_at_utc", "node", "clock", "delivery", "window", "observations"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Bump, never bend (data-model.md: 'the shape is versioned, not stretchable')."
+    },
+    "frame_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Idempotency key. The NET remembers the last N per node; a retried POST with a frame_id it already accepted answers 409 duplicate and counts once. This is what makes 'buffer locally, upload on reconnect, retry forever' safe."
+    },
+    "sent_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The node's own claim about when it sent this. ADVISORY ONLY. Arrival time is stamped by the NET's clock and nothing here can move it - a phone three minutes fast cannot forge an arrival (node-transport.md 5)."
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "software", "hardware", "site", "consent"],
+      "description": "Who is speaking. The node judges itself here; the NET judges it separately.",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{2,63}$",
+          "description": "Stable handle, matching the registry. NOT a secret: an unregistered node's id is worth nothing precisely because it is guessable (node-transport.md 3)."
+        },
+        "software": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string", "description": "Semver. A malformed frame is a measurement of the node software's health." }
+          }
+        },
+        "hardware": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model", "sensors"],
+          "properties": {
+            "model": { "type": "string", "description": "e.g. 'Raspberry Shake 4D', 'Pixel 6a'. The thresholds a phone supports are hardware-specific and say so." },
+            "sensors": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "enum": ["accelerometer", "gyroscope", "magnetometer", "barometer", "gnss"] }
+            }
+          }
+        },
+        "site": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["latitude", "longitude", "placement"],
+          "description": "Where the instrument is. No finer than the node's own published position - a Shake on a wall is public by nature - and no street address field exists to fill in.",
+          "properties": {
+            "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+            "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+            "elevation_m": { "type": "number", "minimum": -500, "maximum": 9000 },
+            "placement": {
+              "enum": ["floor", "table", "shelf", "wall", "ground", "unknown"],
+              "description": "Mounting matters: a phone on a table shakes differently from one taped to a floor. 'unknown' is honest, not a failure."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Free text the owner writes - 'casa, Merida'. Deliberately vague, and deliberately not an address field."
+            }
+          }
+        },
+        "consent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["granted", "scope", "granted_at_utc", "policy_version"],
+          "description": "A citizen's phone is donating data to a public-safety system. The frame says so, and the NET refuses a frame without it - there is no path by which shaking data arrives from a device whose owner has not agreed.",
+          "properties": {
+            "granted": { "const": true, "description": "Only true is accepted. Consent is not a field the NET can default." },
+            "scope": {
+              "enum": ["sensing"],
+              "description": "What is granted: use of this node's measurements for VREM. Anything wider is a different policy version."
+            },
+            "granted_at_utc": { "type": "string", "format": "date-time" },
+            "policy_version": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "synced", "offset_estimate_ms", "uptime_s"],
+      "description": "The node's own clock state, so the NET can judge it without a second round-trip. Phones have unsynchronised clocks; this is how the NET notices.",
+      "properties": {
+        "source": {
+          "enum": ["sntp", "https-date", "manual", "none"],
+          "description": "'none' is a valid, honest answer - a phone with no network time has no clock discipline, and saying so is better than claiming otherwise."
+        },
+        "synced": {
+          "type": "boolean",
+          "description": "Whether the node believes it has synced. The NET measures the truth itself (median offset over the last 20 frames) and publishes that separately; this is only the node's claim."
+        },
+        "offset_estimate_ms": {
+          "type": "integer",
+          "description": "The node's own best guess at its offset, in ms. Diagnostic only - the NET's own measurement is authoritative and never taken from here."
+        },
+        "uptime_s": { "type": "integer", "minimum": 0, "description": "Seconds since boot. Monotonic and therefore immune to a clock change - the one time source a phone gets right." }
+      }
+    },
+    "delivery": {
+      "enum": ["live", "backfill"],
+      "description": "Set by the NODE, and the only thing that decides whether these observations may influence current state. The NET does not infer it from timestamps - it does not trust a node's claim about the recency of its own data any more than it trusts its clock (node-transport.md 4). 'backfill' is retained and tagged, and contributes to neither coverage nor health for 'right now'."
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_utc", "end_utc"],
+      "description": "What the frame claims to cover. Bounded against NET arrival: end within 10 s of arrival for 'live', and no older than 24 h for 'backfill'. Outside those the frame is rejected, not clamped.",
+      "properties": {
+        "start_utc": { "type": "string", "format": "date-time" },
+        "end_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "observations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1200,
+      "description": "Decimated summaries with a peak-hold envelope: 1 Hz, max 20 minutes of cover. The node computes pga_g and peak_g over the FULL-RATE stream before decimating, so a 0.4 g spike between two stored seconds still shows up. Raw waveform data stays on the node's own disk - the NET never asks a citizen's phone for 100 Hz (node-transport.md 6).",
+      "items": { "$ref": "#/$defs/observation" }
+    },
+    "detections": {
+      "type": "array",
+      "maxItems": 32,
+      "description": "The node's OWN detector output, if it runs one (onsite_eew.py / ShakeFilter, decision D4's edge). The node may buffer and upload; it may not decide or fan out (legacy-fit.md 2.2) - so a detection is a claim the NET records with its own provenance stamp, never an alert it emits.",
+      "items": { "$ref": "#/$defs/detection" }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The node's self-report. Travels inside the frame because a node at 3% battery sending 20-minute backfills is telling us something a green connection would hide.",
+      "properties": {
+        "battery_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "charging": { "type": "boolean" },
+        "storage_free_mb": { "type": "number", "minimum": 0 },
+        "buffered_observations": { "type": "integer", "minimum": 0, "description": "How much the node still holds locally. Its own backlog, so the NET can see a node that is behind before it says so." },
+        "last_upload_utc": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "$defs": {
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t_utc", "peak_g", "samples", "provenance"],
+      "properties": {
+        "t_utc": { "type": "string", "format": "date-time" },
+        "pga_g": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "Peak ground acceleration over the interval, g. Optional: a node may report the envelope without a PGA estimate, and the NET will not invent one."
+        },
+        "peak_g": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "Peak shaking_g held across the decimated interval - the anti-averaging guard."
+        },
+        "snr": { "type": "number", "minimum": 0, "description": "Signal-to-noise of the pick, when the node computed one." },
+        "sensor": {
+          "enum": ["linear_acceleration", "accelerometer", "geophone"],
+          "description": "Which channel. 'accelerometer' includes gravity, so its raw magnitude is not a shaking metric - stating the channel keeps that honest downstream."
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Full-rate samples behind this summary. 20 at 20 Hz decimated to 1 Hz; the number that makes 'we decimated' auditable rather than asserted."
+        },
+        "provenance": {
+          "$ref": "urn:vrem:schema:provenance:1",
+          "description": "Required, and required to be kind=measured with source_ref = node_id. An instrument reported this. There is no path through this schema that yields an unstamped number (data-model.md)."
+        }
+      }
+    },
+    "detection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["detection_id", "origin_time_utc", "method", "classification", "provenance"],
+      "properties": {
+        "detection_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Node-local id, stable across retries so the store's dedup sees a republication rather than a second event."
+        },
+        "origin_time_utc": { "type": "string", "format": "date-time" },
+        "method": {
+          "enum": ["onsite-eew-single-station", "shake-filter", "operator"],
+          "description": "How the node decided. 'operator' is a human who felt it and pressed a button - real data, honestly labelled (Phase 3 felt reports are the same thing at larger scale)."
+        },
+        "classification": {
+          "enum": ["leve", "moderado", "fuerte", "no-evidence"],
+          "description": "The node's own verdict. A node that returns 'no-evidence' on shaking frames is doing its job; the NET relays the verdict, it does not second-guess it."
+        },
+        "magnitude": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "uncalibrated", "provenance"],
+          "description": "OPTIONAL, and when present almost always uncalibrated. tools/onsite_eew.py sets uncalibrated: True for exactly this reason - a single-station Wu & Kanamori estimate is a MODEL output, not a measurement, and the legacy discipline is why that work was trustworthy.",
+          "properties": {
+            "value": { "type": "number", "minimum": -2, "maximum": 12 },
+            "uncalibrated": {
+              "type": "boolean",
+              "description": "Defaults to true in practice. It becomes false only through a human registry edit recording an offline calibration - never because the NET decided a number looked convincing."
+            },
+            "provenance": {
+              "$ref": "urn:vrem:schema:provenance:1",
+              "description": "kind=model with model_ref naming the method and version, e.g. 'wu-kanamori-single-station@1'. A number with no model name is not auditable."
+            }
+          }
+        },
+        "p_snr": { "type": "number", "minimum": 0, "description": "STA/LTA ratio at the P pick. measured: the instrument produced it." },
+        "tau_c_s": { "type": "number", "minimum": 0, "description": "Corner frequency of the displacement spectrum, seconds. measured." },
+        "provenance": { "$ref": "urn:vrem:schema:provenance:1", "description": "The detection as a whole: kind=measured with source_ref = node_id, because an instrument is asserting it." }
+      }
+    },
+    "nodeDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "token_sha256", "trust", "role", "latitude", "longitude", "registered_at_utc"],
+      "description": "One registry entry - config/nodes.json, which is DATA, not code, exactly as O2's config/sources.json is (source-registry.schema.json is its sibling). Held here as $defs so the registry and the frame cannot drift apart.",
+      "properties": {
+        "node_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$" },
+        "token_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash, never the bearer token in the clear. The NET hashes what arrives and compares."
+        },
+        "trust": {
+          "enum": ["observed", "trusted", "revoked"],
+          "description": "unregistered is not an entry - it is the absence of one. observed: registered, uncorroborated, role-limited. trusted: observed AND corroborated offline, so the registry may raise role. revoked: 403, and the refusal is logged so a node that keeps pushing after revocation is visible rather than silent."
+        },
+        "role": {
+          "enum": ["anchor", "confirm", "verify", "placeholder"],
+          "description": "The SAME enum as the source registry, deliberately: it feeds mayTrigger unchanged. Default 'verify' means a node can never ground an alert, whatever its frame contains. Promoting to confirm is a human edit."
+        },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "elevation_m": { "type": "number" },
+        "registered_at_utc": { "type": "string", "format": "date-time" },
+        "registered_by": { "type": "string", "description": "Who accepted this node. 'Promotion to trusted is a human act with a name attached' is only true if the name is in the file." },
+        "calibrated": { "type": "boolean", "description": "Set by a recorded offline calibration, never inferred. Until then a node's magnitude stays uncalibrated (tools/onsite_eew.py's rule)." },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

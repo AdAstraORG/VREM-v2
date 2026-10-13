@@ -83,10 +83,18 @@ export interface SourceRef {
 
 export type RecordStatus = "provisional" | "confirmed" | "revised" | "cancelled";
 
+/** O1's record kinds. The schema has carried all three since it was written —
+ * "Phase 1 only produces authoritative-event. The other kinds exist now so Phase 2
+ * (local detection) and Phase 3 (felt reports) do not have to reshape the
+ * record" — so this was a `type` narrower than its schema, i.e. exactly the
+ * drift types.ts warns about. `community-detection` is what a sensor node's own
+ * detector produces (docs/node-transport.md §7); `felt-report` is Phase 3. */
+export type RecordKind = "authoritative-event" | "community-detection" | "felt-report";
+
 export interface AlertRecord {
   schema_version: 1;
   record_id: string;
-  kind: "authoritative-event";
+  kind: RecordKind;
   status: RecordStatus;
   event: {
     origin_time_utc: string;
@@ -125,6 +133,169 @@ export interface EventFeature {
   geometry: { coordinates: number[] };
 }
 
+// --- community sensor nodes → VREM-NET (docs/node-transport.md) ------------
+// Additive only. A node frame carries OBSERVATIONS, not an alert: it asserts
+// "these are the numbers my instrument produced over this window", never "this
+// earthquake happened". The frame's norm is schemas/node-frame.schema.json.
+
+/** The provenance stamp, verbatim from schemas/provenance.schema.json. Mirrored
+ * here so the compiler catches drift — same rule as the rest of this file. */
+export interface Provenance {
+  kind: "measured" | "source" | "model";
+  source_ref?: string;
+  model_ref?: string;
+  age_ms?: number;
+}
+
+export type NodeDelivery = "live" | "backfill";
+
+export type NodeClockSource = "sntp" | "https-date" | "manual" | "none";
+
+/** What the NET believes about a node's clock. The NET measures this itself
+ * (median offset over recent frames) and never takes it from the node — a phone
+ * three minutes fast must not be able to forge an arrival time. */
+export type NodeClockVerdict = "ok" | "suspect";
+
+/** Unregistered = no registry entry. It is quarantine: retained with full
+ * provenance, never in the record store, never alerting. Revoked = 403. */
+export type NodeTrust = "unregistered" | "observed" | "trusted" | "revoked";
+
+export interface NodeConsent {
+  granted: true;
+  scope: "sensing";
+  granted_at_utc: string;
+  policy_version: number;
+}
+
+export interface NodeObservation {
+  t_utc: string;
+  pga_g?: number;
+  peak_g: number;
+  snr?: number;
+  sensor?: "linear_acceleration" | "accelerometer" | "geophone";
+  /** Full-rate samples behind this summary. Makes "we decimated" auditable. */
+  samples: number;
+  /** Required, and required to be kind=measured with source_ref = node_id. */
+  provenance: Provenance;
+}
+
+export interface NodeDetection {
+  detection_id: string;
+  origin_time_utc: string;
+  method: "onsite-eew-single-station" | "shake-filter" | "operator";
+  classification: "leve" | "moderado" | "fuerte" | "no-evidence";
+  magnitude?: {
+    value: number;
+    /** Almost always true. Flipped false only by a human registry edit
+     * recording an offline calibration — never by the NET. */
+    uncalibrated: boolean;
+    provenance: Provenance;
+  };
+  p_snr?: number;
+  tau_c_s?: number;
+  provenance: Provenance;
+}
+
+/** One POSTed document: a batch of decimated observations plus whatever the
+ * node's own health and clock think about themselves. */
+export interface NodeFrame {
+  schema_version: 1;
+  /** Idempotency key. A retried POST answers 409 duplicate and counts once. */
+  frame_id: string;
+  /** ADVISORY ONLY. Arrival is stamped by the NET's clock, always. */
+  sent_at_utc: string;
+  node: {
+    node_id: string;
+    software: { name: string; version: string };
+    hardware: { model: string; sensors: string[] };
+    site: {
+      latitude: number;
+      longitude: number;
+      elevation_m?: number;
+      placement: "floor" | "table" | "shelf" | "wall" | "ground" | "unknown";
+      label?: string;
+    };
+    consent: NodeConsent;
+  };
+  clock: {
+    source: NodeClockSource;
+    synced: boolean;
+    /** The node's own guess. Diagnostic; the NET's measurement is authoritative. */
+    offset_estimate_ms: number;
+    /** Monotonic, and therefore immune to a clock change. */
+    uptime_s: number;
+  };
+  delivery: NodeDelivery;
+  window: { start_utc: string; end_utc: string };
+  observations: NodeObservation[];
+  detections?: NodeDetection[];
+  health?: {
+    battery_pct?: number;
+    charging?: boolean;
+    storage_free_mb?: number;
+    buffered_observations?: number;
+    last_upload_utc?: string;
+  };
+}
+
+/** One entry in the node registry — config/nodes.json, which is data, not code,
+ * exactly as config/sources.json is under O2. `$defs/nodeDescriptor` in the
+ * frame schema is the normative twin of this interface. */
+export interface NodeDescriptor {
+  node_id: string;
+  token_sha256: string;
+  trust: Exclude<NodeTrust, "unregistered">;
+  role: SourceRole;
+  latitude: number;
+  longitude: number;
+  elevation_m?: number;
+  registered_at_utc: string;
+  registered_by?: string;
+  calibrated?: boolean;
+  notes?: string;
+}
+
+export interface NodeRegistry {
+  registry_version: 1;
+  nodes: NodeDescriptor[];
+}
+
+/** What the NET knows about a node's coverage of a window.
+ *
+ *  There is no "quiet" member, and that omission is the discipline. A node that
+ *  has gone quiet has stopped reporting — in a tunnel, out of battery, asleep.
+ *  That is a HEALTH event, not evidence of calm ground, so the type surface
+ *  makes "no shaking happened" unrepresentable. Consumers get measurements or
+ *  `unknown`, and `unknown` is the only honest reading of silence. */
+export type NodeCoverage =
+  | {
+      coverage: "measured";
+      samples: number;
+      peak_g: number | null;
+      window: { start_utc: string; end_utc: string };
+    }
+  | {
+      coverage: "unknown";
+      reason: "no-data-yet" | "silent" | "out-of-window";
+    };
+
+/** One node's health, in the O2 state machine's vocabulary — a node's health
+ * IS a source's health, and reuses the same thresholds (node-transport.md 4). */
+export interface NodeHealthView {
+  node_id: string;
+  trust: NodeTrust;
+  role: SourceRole;
+  state: HealthState;
+  /** Median of window.end - arrival over recent frames. NET-measured. */
+  clock_offset_estimate_ms: number | null;
+  clock_verdict: NodeClockVerdict;
+  frames_accepted: number;
+  observations_accepted: number;
+  /** An open outage span has no end yet — it is still happening. */
+  open_outage: boolean;
+  last_frame_at_utc: string | null;
+}
+
 /** Health of one source, as O2's state machine holds it. */
 export interface SourceHealthView {
   source_id: string;
@@ -145,7 +316,6 @@ export interface StreamEvent {
   data: AlertRecord | SourceHealthView | SourceHealthView[];
   meta?: { [k: string]: unknown };
 }
-
 /** ISO 8601 UTC — the only timestamp format the NET speaks (decision O3). */
 export function iso(d: Date): string {
   return d.toISOString();

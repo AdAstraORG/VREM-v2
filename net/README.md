@@ -14,7 +14,7 @@ bun run src/index.ts        # live: poll registry-enabled sources, serve SSE
 bun run src/index.ts --replay test/fixtures/usgs-2018-carupano.json
                             # replay a saved feed through the live path, then serve
 VREM_NET_PORT=9000 bun run src/index.ts
-bun test test/net.test.ts   # the spine's tests
+bun test                    # spine + node ingest
 ```
 
 ## Endpoints
@@ -24,7 +24,18 @@ bun test test/net.test.ts   # the spine's tests
 | `GET /stream` | SSE — events `record` (everything ingested), `alert` (only anchor/confirm at `live`), `health` (per-source state, every 30 s). A connect sends a snapshot first. |
 | `GET /records?limit=50` | Newest-first normalised records (the O1 shape). |
 | `GET /health` | Per-source state machine view (O2). |
+| `POST /ingest/node` | Community sensor node frames ([`docs/node-transport.md`](../docs/node-transport.md)). One batched JSON document per POST; every refusal carries a machine-readable `reason`. |
+| `GET /node/health` | Per-node health, trust tier, NET-measured clock offset, and reconstructed outage spans. |
+| `GET /node/observations?node_id=` | Decimated observations plus a `coverage` of `measured` or `unknown` — there is no `quiet`, because a node that stopped reporting says nothing about the ground. |
 | `GET /` | Identity card. |
+
+## Environment
+
+| Variable | Default | What |
+|---|---|---|
+| `VREM_NET_PORT` | `8787` | Listen port. |
+| `VREM_NODES_PATH` | `config/nodes.json` | Node registry. Absent ⇒ **zero registered nodes**, so every frame lands in `unregistered` quarantine: retained with full provenance, never in the record store. |
+| `VREM_NODE_SILENT_AFTER_S` | `300` | Seconds of silence before a node reads `stale`. Retunable for a node on a slow or metered link. |
 
 ## Layout dependencies
 
@@ -40,6 +51,15 @@ relocated out of the TREM-Lite fork, and nothing of ours lives in `../repos/`.
 - **EMSC dialect + waveform probers + `/alerts` policy stream** — build order
   B3, next commit.
 - **Persistence** — records live in memory; Phase 4's replay catalog decides
-  the on-disk format (the store is the only place that will change).
+  the on-disk format (the store is the only place that will change). Node
+  observations and the node health log are in-memory for the same reason; the
+  health log's *append-only shape* is chosen now so persistence is a sink swap.
 - **Waveform ingest** — Phase 2, as a Python/ObsPy *sidecar* posting in (D4);
   the two waveform sources are health-tracked today, honestly `connecting`.
+- **`config/nodes.json`** — the registry the ingest endpoint reads. It is data,
+  not code, but `config/**` was read-only for the wave that built this endpoint,
+  so the loader treats its absence as zero registered nodes. Until it exists,
+  nothing a node sends can reach the record store.
+- **Node cross-corroboration** — what promotion to `trusted` requires is
+  specified in the contract doc; the mechanism needs the reference instruments
+  ingested first (slagg).

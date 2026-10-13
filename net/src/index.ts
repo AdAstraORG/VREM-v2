@@ -14,13 +14,15 @@
 import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
+import { NodeIngest } from "./node.ts";
 import { Poller } from "./poller.ts";
 import { WaveformProber } from "./prober.ts";
 import { enabledSources, iso, loadConfig, reloadIfChanged, type LoadedConfig } from "./registry.ts";
 import { RecordStore } from "./store.ts";
-import type { AlertRecord, EventFeature, SourceHealthView, StreamEvent } from "./types.ts";
+import type { AlertRecord, EventFeature, NodeDescriptor, SourceHealthView, StreamEvent } from "./types.ts";
 
 const PORT = Number(process.env["VREM_NET_PORT"] ?? 8787);
+const NODE_REGISTRY_PATH = process.env["VREM_NODES_PATH"] ?? "config/nodes.json";
 const bootedAt = new Date();
 
 const cfg = await loadConfig();
@@ -30,6 +32,54 @@ const healths = new Map<string, SourceHealth>();
 
 const subscribers = new Set<(evt: StreamEvent) => void>();
 const alertSubscribers = new Set<(evt: StreamEvent) => void>();
+
+// Community sensor nodes → the NET (docs/node-transport.md). A node is not an
+// upstream: it creates no per-client path to anything, and D1 is unchanged.
+// Zero registered nodes is the honest default — config/nodes.json is data, and
+// until it exists every frame lands in `unregistered` quarantine, which is
+// retained with full provenance but never reaches the record store.
+const nodes = new NodeIngest(await loadNodeRegistry(), {
+  geo,
+  onRecords: (rows) => {
+    for (const row of rows) {
+      const outcome = store.ingest(row.record);
+      broadcast({ type: "record", data: outcome.record, meta: { action: outcome.action, origin: "node" } });
+      // A node record goes through mayTrigger unchanged. Its role comes from the
+      // registry — default `verify` — so it cannot ground an alert whatever its
+      // frame contains.
+      if (!outcome.ageSuppressed && mayTrigger(outcome.record, (id) => healths.get(id)?.current === "live" && !id.startsWith("node:"))) {
+        const evt: StreamEvent = { type: "alert", data: outcome.record };
+        broadcast(evt);
+        for (const send of alertSubscribers) {
+          try {
+            send(evt);
+          } catch {
+            alertSubscribers.delete(send);
+          }
+        }
+      }
+    }
+  },
+  onHealthChange: () => broadcastNodeHealth(),
+});
+
+/** config/nodes.json — data, not code, exactly as config/sources.json is (O2).
+ * Absent or unreadable is zero registered nodes, not a boot failure: a missing
+ * file must never take the NET down (health-model.md: degraded, not dead). */
+async function loadNodeRegistry(): Promise<NodeDescriptor[]> {
+  try {
+    const parsed = (await Bun.file(NODE_REGISTRY_PATH).json()) as { nodes?: NodeDescriptor[] };
+    return parsed.nodes ?? [];
+  } catch {
+    console.log(`${iso(new Date())} no node registry at ${NODE_REGISTRY_PATH} — every node frame lands in unregistered quarantine`);
+    return [];
+  }
+}
+
+function broadcastNodeHealth(): void {
+  const views = nodes.views();
+  if (views.length) broadcast({ type: "health", data: views as unknown as SourceHealthView[] });
+}
 
 function broadcast(evt: StreamEvent): void {
   for (const send of subscribers) {
@@ -175,6 +225,24 @@ data: ${JSON.stringify(evt)}
     if (url.pathname === "/health") {
       return Response.json({ booted_at: iso(bootedAt), sources: healthViews(now) });
     }
+    if (url.pathname === "/ingest/node" && req.method === "POST") {
+      return handleNodeIngest(req, now);
+    }
+    if (url.pathname === "/node/health") {
+      return Response.json({ nodes: nodes.views(now), outages: nodes.outages(0, now) });
+    }
+    if (url.pathname === "/node/observations") {
+      const node_id = url.searchParams.get("node_id");
+      if (!node_id) return new Response("node_id required", { status: 400 });
+      return Response.json({
+        node_id,
+        // `unknown` is the only honest answer when there is no data. There is
+        // no "no shaking" — a silent node has stopped reporting, which says
+        // nothing at all about the ground (node-transport.md §4).
+        coverage: nodes.coverage(node_id, now - 3_600_000, now, now),
+        observations: nodes.observations(node_id, Number(url.searchParams.get("limit") ?? 200)),
+      });
+    }
     if (url.pathname === "/records") {
       return Response.json({ records: store.all().slice(0, Number(url.searchParams.get("limit") ?? 50)) });
     }
@@ -183,7 +251,15 @@ data: ${JSON.stringify(evt)}
         name: "VREM-NET",
         registry_version: cfg.registry.registry_version,
         region: cfg.region.name,
-        endpoints: ["/stream (SSE: record|alert|health)", "/alerts (SSE: alert only)", "/records", "/health"],
+        endpoints: [
+          "/stream (SSE: record|alert|health)",
+          "/alerts (SSE: alert only)",
+          "/records",
+          "/health",
+          "POST /ingest/node (community sensor node frames — docs/node-transport.md)",
+          "/node/health",
+          "/node/observations?node_id=",
+        ],
         rule: "N clients must never become N upstream requests (D1)",
       });
     }
@@ -191,12 +267,52 @@ data: ${JSON.stringify(evt)}
   },
 });
 
+/** One POST from a sensor node. Every refusal carries a machine-readable
+ * `reason` the node can act on — see docs/node-transport.md §8. A node cannot
+ * act on "400 Bad Request"; it can act on `live-frame-too-old`. */
+async function handleNodeIngest(req: Request, now: number): Promise<Response> {
+  const auth = req.headers.get("authorization");
+  const token = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
+  let bodyBytes = 0;
+  let parsed: unknown;
+  try {
+    const text = await req.text();
+    bodyBytes = new TextEncoder().encode(text).byteLength;
+    parsed = JSON.parse(text);
+  } catch {
+    return Response.json({ status: 400, reason: "malformed-frame", detail: "body is not JSON" }, { status: 400 });
+  }
+  const out = nodes.ingest(bodyBytes, parsed, token, now);
+  if (out.status === 200) {
+    return Response.json({
+      status: 200,
+      duplicate: out.duplicate ?? false,
+      node_id: out.outcome?.node_id,
+      trust: out.outcome?.trust,
+      delivery: out.outcome?.delivery,
+      observations_accepted: out.outcome?.observations_accepted ?? 0,
+      // The NET's clock, echoed so the node can measure its own drift against
+      // the one clock that counts.
+      received_at_utc: iso(new Date(now)),
+    });
+  }
+  return Response.json(
+    { status: out.status, reason: out.reason, detail: out.detail, received_at_utc: iso(new Date(now)) },
+    { status: out.status, headers: out.retry_after_s ? { "retry-after": String(out.retry_after_s) } : {} },
+  );
+}
+
 // Health ticks even without successful polls: staleness is a property of the
 // clock as much as of the source.
 setInterval(() => {
   const now = Date.now();
   for (const h of healths.values()) h.tick(now);
+  // Nodes too: a node that stops sending must be noticed WITHOUT waiting for it
+  // to send again. That is the whole of the silence-is-not-absence rule — the
+  // NET has to know a node went quiet in order to say "unknown", never "quiet".
+  nodes.tick(now);
   broadcast({ type: "health", data: healthViews(now) });
+  broadcastNodeHealth();
 }, 30_000);
 
 // --- replay mode: one saved feed through the exact live path, then serve ---
