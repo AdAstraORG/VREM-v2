@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:provenance:1",
+  "title": "VREM provenance stamp (v1)",
+  "description": "Inherited from the legacy estate's hardest-won rule (docs/legacy-fit.md, INGREDIENTS.md 2.3): every value VREM itself computes carries what kind of value it is. Aggregates are built from measured stations only; a modelled value never dresses up as a measured one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind"],
+  "properties": {
+    "kind": {
+      "enum": ["measured", "source", "model"],
+      "description": "measured = an instrument reported it. source = an authority published it. model = VREM computed it (attenuation, arrivals, centroids)."
+    },
+    "source_ref": {
+      "type": "string",
+      "description": "For kind=source: the source_id and event id it came from. For kind=measured: the sensor node id."
+    },
+    "model_ref": {
+      "type": "string",
+      "description": "For kind=model: which model and version, e.g. 'wu-attenuation@1' — a number with no model name is not auditable."
+    },
+    "age_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How old the underlying datum was when this value was computed. Latency is part of the value, not a side channel."
+    }
+  }
+}

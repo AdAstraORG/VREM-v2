@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:source-descriptor:1",
+  "title": "VREM source descriptor (v1)",
+  "description": "One entry per upstream, in config/sources.json. The core idea: freshness is a property of the SOURCE, not a global constant — AM.R1818's ~1 h public latency is fine for verification and fatal for alerting, and the thresholds encode exactly that. Design record: docs/data-model.md and docs/health-model.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_id", "name", "authority", "kind", "endpoints", "coverage", "expected_latency_s", "freshness", "role", "poll", "enabled"],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Stable handle referenced by alert records. Renaming one is a data migration, not a typo fix."
+    },
+    "name": { "type": "string" },
+    "authority": {
+      "type": "string",
+      "description": "Who runs it. VREM relays their numbers and never invents its own — the companion posture, in one field."
+    },
+    "kind": { "enum": ["event-catalogue", "waveform"] },
+    "formats": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["geojson", "quakeml", "seedlink", "fdsnws-dataselect"] }
+    },
+    "endpoints": {
+      "type": "array",
+      "description": "May be empty only for a placeholder source (FUNVISIS, until they answer — decision D2).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["purpose", "url", "tier"],
+        "properties": {
+          "purpose": { "enum": ["events", "waveform"] },
+          "url": { "type": "string", "format": "uri" },
+          "tier": {
+            "enum": ["primary", "fallback"],
+            "description": "Failover order; the health model walks primary -> fallback (docs/health-model.md)."
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bbox"],
+      "properties": {
+        "bbox": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "number" },
+          "description": "[west, south, east, north] — the region the source meaningfully reports, not the region we filter to (global sources legitimately cover the world; scoping cuts later, decision O3)."
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "expected_latency_s": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Typical age of the newest datum when everything is healthy. Measured where possible (R1818: ~3600 s, sensor-inventory.md), estimated where not."
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stale_after_s", "offline_after_s"],
+      "properties": {
+        "stale_after_s": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Newest datum older than this -> the source is STALE: still polled, still displayed, never presented as current."
+        },
+        "offline_after_s": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Older than this — or the poller has failed for this long -> OFFLINE."
+        }
+      }
+    },
+    "role": {
+      "enum": ["anchor", "confirm", "verify", "placeholder"],
+      "description": "anchor/confirm may ground an alert; verify never can (AM.R1818's latency; IU.SDV's quietude); placeholder waits for FUNVISIS (D2). This is where 'not all sources are equal' becomes data."
+    },
+    "poll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interval_s"],
+      "properties": {
+        "interval_s": { "type": "integer", "minimum": 1 },
+        "timeout_s": { "type": "integer", "minimum": 1 },
+        "backoff_max_s": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Cap for exponential backoff on failures — we hammer no one, especially not an authority doing us a favour."
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Turning a source off is editing data, not code (decision O2)."
+    }
+  }
+}

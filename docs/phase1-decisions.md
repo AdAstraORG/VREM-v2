@@ -106,7 +106,29 @@ carries ~1 h latency. So "fresh" means something different per source and must b
 a **property of the source**, not a global constant. See
 [`sensor-inventory.md`](./sensor-inventory.md).
 
-**Decision:** _(fill in)_
+**Decision.** The internal shapes are **JSON Schema draft 2020-12**, plain data
+files under `schemas/`: `alert-record.schema.json` is the single shape every
+layer speaks; `source-descriptor.schema.json` is one entry per upstream, with
+**freshness as a per-source property** (`expected_latency_s`, `stale_after_s`,
+`offline_after_s`); `provenance.schema.json` carries the legacy estate's
+`measured`/`source`/`model` discipline (see below). Full rationale and a worked
+example: [`data-model.md`](./data-model.md).
+
+Key choices, in brief:
+
+- **One record, many sources, provenance kept.** The record carries
+  `sources[]` — per-upstream event id, retrieval time, and the source's health
+  state *at retrieval*. `record_id` is VREM's own uuid; correlation can merge
+  USGS + EMSC without losing where any number came from.
+- **`status` = provisional / confirmed / revised / cancelled.** Agencies
+  revise and cancel; a cancellation propagates as a record, it is never a
+  deletion.
+- **`derived` is the only free-form section, and every value inside it carries
+  provenance** (`measured` / `source` / `model` + `age_ms`) — the discipline
+  inherited from the legacy `server.cjs` via `legacy-fit.md` §1. D3's predicted
+  ground motion can never masquerade as source data.
+- **Runtime-neutral.** The schemas are plain data — validatable by anything.
+  This decision deliberately does not choose Bun vs Python.
 
 ## O2 — Health & resilience  *(was Phase 1 block 4)*
 

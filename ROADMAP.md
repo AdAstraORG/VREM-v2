@@ -52,7 +52,7 @@ not waiting. Full records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
 
 Each is decided and recorded in `docs/phase1-decisions.md`.
 
-- [ ] **O1 Data model** — the internal alert record, plus the source descriptor
+- [x] **O1 Data model** — the internal alert record, plus the source descriptor
       with a per-source freshness threshold.
 - [ ] **O2 Health & resilience** — staleness tracking, degraded mode, and a
       source registry where adding a source is data, not code.
