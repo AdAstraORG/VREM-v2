@@ -1,0 +1,100 @@
+# Authoritative feed reconnaissance
+
+**Status: awaiting FUNVISIS reply** — last updated 2026-10-13.
+
+This file is the record of how we get an authoritative Venezuelan feed, and what
+the public data actually looks like. It exists so nobody has to re-probe the
+FDSN catalogue to rediscover the same gap.
+
+---
+
+## The outreach
+
+| | |
+|---|---|
+| **Sent** | 11 Oct 2026, 14:35 (GMT-4) |
+| **From** | Kenny Zhang `<zhangk@ciccaracas.com.ve>` — educational address, Colegio Internacional de Caracas |
+| **To** | FUNVISIS — `info`, `faudemard`, `mpaolini` |
+| **Subject** | *Consulta sobre disponibilidad de datos sísmicos en tiempo real de la Red Sismológica Satelital Nacional (VE / FUNVISIS)* |
+| **Framing** | Personal, non-commercial, educational. Offered to test any service recommended, document the procedure, and contribute back. |
+| **Reply** | **none yet** |
+
+The framing matters: it is explicitly *companion, not competitor*, and it asks
+for guidance rather than demanding access. That is the posture the whole project
+takes with the official system.
+
+### Questions asked
+
+1. Is there a SeedLink server, or any other real-time data service, we can
+   consume?
+2. What happened to transmission to the international FDSN nodes between 2022
+   and 2024 — is that interruption ongoing?
+3. Is there any access path for academic or non-commercial projects, even with
+   registration?
+4. Are there regional seismic data nodes in the area that could serve as an
+   additional source?
+
+---
+
+## What the FDSN catalogue actually shows (our own probing)
+
+- Network **VE** is registered as **active**: ~40 stations, no end-of-operations
+  date.
+- **VE.FUNV** — no data before 2022; intermittent 2022–2024; the last locatable
+  period is **July 2024**.
+- Of **27 VE stations** queried, **none currently transmit**. Six transmitted in
+  2022–2023, three in 2024.
+- **IU.SDV** (Santo Domingo, Mérida) — GSN global network, continuous archive to
+  **mid-2026**, but **no data in the last 48 h**.
+- Of the **90 stations nearest Caracas**, the only one with recent data is
+  **CU.GRGR (Granada)** — roughly **600 km away**.
+
+### Reading of it
+
+The VE network is *registered* as live but is, in practice, **not publishing
+waveforms to public FDSN services**. The gap is not on our side: it is a
+publication/transmission gap that opened around 2022 and has not closed.
+
+---
+
+## On-the-ground reality (the Phase 1 constraint)
+
+- We have roughly **5–6 stations** across the whole country.
+- **One of them has unstable power** and drops offline for **more than 2 days**
+  at a time.
+
+---
+
+## Implications for the architecture
+
+1. **Local detection cannot be the anchor yet.** Five or six stations cannot
+   deliver national EEW. The nearest working station to Caracas being ~600 km
+   away means a Caracas event gives essentially *no* warning time — a **physical**
+   limit, not a software one. We document it as such rather than paper over it.
+
+2. **Multi-source with health tracking is mandatory from day one.** With a
+   station routinely offline for over two days, any logic that assumes a source
+   is present is broken by design. The feed layer must track per-source
+   staleness and degrade gracefully.
+
+3. **Global networks carry the anchor role for now** — USGS / EMSC (FDSN and
+   GeoJSON) for authoritative events, plus IU.SDV for regional waveform while it
+   is up.
+
+4. **FUNVISIS stays the intended domestic authority.** We do not block on the
+   reply. If they open a SeedLink or an academic path, it slots in as another
+   source behind the same interface.
+
+5. **This validates the community flywheel as the critical path**, not a later
+   enhancement. With the state network effectively dark, the mesh is the only
+   route to real detection capability.
+
+---
+
+## Next
+
+- Track the FUNVISIS reply; if none within ~2 weeks, follow up politely.
+- Meanwhile, build the feed adapter against USGS / EMSC so Phase 1 proceeds
+  without waiting on anyone.
+- Keep probing for a regional node (question 4 is the one most likely to yield
+  something usable quickly).

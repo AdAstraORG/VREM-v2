@@ -28,14 +28,23 @@ it.
 
 ## Phase 1 — Authoritative feed
 
-- [ ] **Pick the Venezuelan authoritative source.** Candidate: FUNVISIS
-      (Fundación Venezolana de Investigaciones Sismológicas). *Must verify a
-      machine-readable feed actually exists before committing to it.*
-- [ ] **Reliable fallback:** USGS / EMSC FDSN or GeoJSON. These are
-      guaranteed-reachable and let us ship a working parser on day one, then
-      swap in the domestic source when it is confirmed.
+**What we know (2026-10-13):** the VE network is registered as active in the
+FDSN catalogue (~40 stations, no end date) but is **not publishing waveforms** —
+of 27 VE stations queried, none currently transmit, and VE.FUNV last had data in
+July 2024. The nearest station to Caracas with recent data is ~600 km away.
+FUNVISIS has been emailed; no reply yet. Full record: `docs/feed-recon.md`.
+
+- [ ] **Anchor on global networks for now** — USGS / EMSC (FDSN + GeoJSON).
+      Reachable today, so Phase 1 ships without waiting on anyone.
+- [ ] Add **IU.SDV** (Santo Domingo, Mérida) for regional waveform while it is
+      up — the one genuinely regional continuous source we have.
+- [ ] **Build multi-source with per-source health / staleness tracking from the
+      start.** One of our ~5–6 stations routinely drops for >2 days; a feed
+      layer that assumes a source is present is broken by design.
 - [ ] Write the feed adapter against the `TW-EEW` interface shape.
 - [ ] Define the internal alert record (the one shape every layer speaks).
+- [ ] Keep the FUNVISIS path open — if they open a SeedLink or academic feed, it
+      slots in as another source behind the same interface.
 
 **Exit:** one real event ingested and normalised into the internal record.
 
