@@ -49,10 +49,27 @@ git push --force-with-lease
 in the meantime, which is exactly the case where a plain force-push destroys
 their work.
 
-## Never edit the reference forks
+## Working in `../repos/` — the forks
 
-`../repos/` holds upstream forks as read-only reference. If you need something
-from them, copy the idea into `VREM/` — do not commit inside `repos/`.
+Default: **read-only reference.** A stray edit there is easy to miss, so it is
+the wrong place to be casually productive.
+
+There is one exception: **a deliberate upstream contribution.** The forks are
+forked to `xdfkenny` precisely so we can push work and open pull requests
+(`../CONTEXT.md`). When you make one:
+
+- work on a **branch**, never on `main`;
+- follow **that repository's** conventions, not ours — `TREM-Lite`'s gate wants
+  `zh-Hant` + `en-US` entries, not our `es-VE`;
+- enable its gate locally (`git config core.hooksPath .githooks`) so the commit
+  is judged by the repo's own rules;
+- do not push without the human's say-so.
+
+**Not yet decided:** whether VREM's *own* app code lives in the fork
+(`xdfkenny/VREM` is a fork of `TREM-Lite`, and `CONTEXT.md` calls it "the app we
+rebuild on") or in `VREM/` beside the forks. Until that is settled, prefer
+`VREM/` for anything that is not clearly an upstream contribution — and ask
+rather than guess.
 
 ## Honesty over polish
 
