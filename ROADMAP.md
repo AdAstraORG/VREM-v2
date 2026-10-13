@@ -77,8 +77,9 @@ Records: `docs/feed-recon.md`, `docs/sensor-inventory.md`.
       `f2eaa09`; `docs/ground-motion.md`): Cariaco 1997 graded within one MMI
       band; Carúpano 2018's intermediate-depth gap published as a finding.
       Physics merged into TREM-Lite core `domain/vrem/` — corpus-pinned
-      (44 JS + 13 Rust tests), working-tree merge awaiting the TREM-Lite-side
-      commit (LP2).
+      (44 JS + 13 Rust tests). Physics now lives in **`VREM/physics/`**
+      (commit `038520a`) — relocated out of the fork on review; see LP2 and
+      N2-HANDOFF's outcome in `../TASKS.md`.
 
 **Exit:** met — a real event (Carúpano 2018, replayed from its actual USGS
 response; live polls normalise the rolling feed continuously) ingested and
@@ -105,10 +106,12 @@ stream directly. See `docs/sensor-inventory.md`.
       buying it.
 - [ ] Port `slagg` behind VREM-NET as a waveform upstream, `ShakeFilter`,
       `onsite_eew.py` (the sidecar, per D4) — `docs/legacy-plan.md` LP1.
-- [ ] **Commit the physics merge on the TREM-Lite side** (LP2): `domain/vrem/`
-      + tests + `seismology.rs` sit in the working tree, verified 44/44 JS and
-      13/13 Rust; the full `domain/` merge (alertEngine, drill, sismobot…)
-      follows with the app layer.
+- [x] **Physics has its home: `VREM/physics/`** (LP2, N2): relocated out of
+      the read-only fork and committed under our own gate (`038520a`);
+      verified 44/44 JS and 13/13 Rust after the move. The full `domain/`
+      merge (alertEngine, drill, sismobot…) still follows with the app layer,
+      and only then is `repos/TREM-Lite` consumed — deliberately, once
+      (legacy-plan LP2).
 - [ ] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`)
       where it beats slagg's shape, else fold it in.
 - [ ] P-wave detection + local intensity estimation.
