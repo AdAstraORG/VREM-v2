@@ -1,0 +1,43 @@
+{
+  "clock": {
+    "device_clock_offset_s": -2.127452850341797,
+    "device_ts_first": 1791930299358,
+    "device_ts_last": 1791930359365,
+    "t_wall_first": 1791930301.485453,
+    "t_wall_last": 1791930361.471531,
+    "utc_first": "2026-10-13T22:25:01Z",
+    "utc_last": "2026-10-13T22:26:01Z"
+  },
+  "frames": {
+    "duration_s": 59.98607802391052,
+    "extra_payload_keys": [
+      "last_event"
+    ],
+    "malformed_sensor_triples": 0,
+    "mean_rate_hz": 20.021312270511835,
+    "message_types": {
+      "sensor_frame": 1202
+    },
+    "n": 1202
+  },
+  "integrity": {
+    "csv": "live-probe.csv",
+    "sha256_of_row_stream": "9dd040ef0bbf28c881cb5bb9dfa18d117c714ee7241242fe3aef000015d8d6cf"
+  },
+  "provenance": {
+    "captured_by": "node/noise/capture.py",
+    "endpoint": "ws://192.168.100.13:8765/",
+    "handshake": "HTTP/1.1 101 Web Socket Protocol Handshake",
+    "placement": "residential building, 11th floor, phone on the floor",
+    "purpose": "noise baseline, device at rest, phone on the floor",
+    "requested_seconds": 60.0
+  },
+  "units": {
+    "ax..az": "m/s^2",
+    "device_ts": "unix ms",
+    "grx..grz": "m/s^2 (gravity)",
+    "gx..gz": "rad/s (gyroscope)",
+    "lx..lz": "m/s^2",
+    "t": "unix seconds"
+  }
+}
