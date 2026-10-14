@@ -25,6 +25,10 @@
 //!
 //! switching to a PGV relation once the PGA estimate reads >= 4.5, because a
 //! single power law under-predicts strong shaking. `r` is hypocentral distance.
+//! REGIONALLY CALIBRATED for Venezuela (wave 3, 2026-10-13): the PGV branch
+//! carries a x0.30 regional factor fitted on 32 archive pairs
+//! (docs/calibration-results.md); it tapers out below 72 km and is 1.0 in
+//! the near field (< 30 km).
 //!
 //! Note the branch flag is not derivable from the returned value: the PGV
 //! branch can return *below* 4.5 (see `zero-depth-m6` in the corpus, which
@@ -59,6 +63,27 @@ pub fn great_circle_km(lat_a: f64, lng_a: f64, lat_b: f64, lng_b: f64) -> f64 {
     ((la.sin() * lb.sin() + la.cos() * lb.cos() * (lna - lnb).cos()).acos()) * EARTH_R_KM
 }
 
+// --- Venezuela regional calibration (wave 3, 2026-10-13) -------------------
+// Fitted on 32 observed (M, R, PGV) pairs from the EarthScope archive.
+// docs/calibration-results.md; mirrors the constants in shaking.ts.
+const VE_PGV_REGIONAL_K_DEX: f64 = -0.523041;
+const VE_PGV_REGIONAL_INNER_KM: f64 = 30.0;
+const VE_PGV_REGIONAL_OUTER_KM: f64 = 72.0;
+
+/// Regional PGV factor by hypocentral distance (log-linear taper); mirrors
+/// `veRegionalPgvFactor` in shaking.ts.
+fn ve_regional_pgv_factor(r_hypo_km: f64) -> f64 {
+    if r_hypo_km <= VE_PGV_REGIONAL_INNER_KM {
+        return 1.0;
+    }
+    if r_hypo_km >= VE_PGV_REGIONAL_OUTER_KM {
+        return 10f64.powf(VE_PGV_REGIONAL_K_DEX);
+    }
+    let f = (r_hypo_km.log10() - VE_PGV_REGIONAL_INNER_KM.log10())
+        / (VE_PGV_REGIONAL_OUTER_KM.log10() - VE_PGV_REGIONAL_INNER_KM.log10());
+    10f64.powf(VE_PGV_REGIONAL_K_DEX * f)
+}
+
 /// PGV-based intensity (司・翠川 1999), used once the PGA estimate reads >= 4.5.
 ///
 /// Mirrors `shindoFromPgv` in shaking.ts.
@@ -81,7 +106,8 @@ fn shindo_from_pgv(
             - (x + 0.0028 * 10f64.powf(0.5 * mag_w)).log10()
             - 0.002 * x,
     );
-    let pgv = gpv600 * 1.31;
+    let r_hypo_raw = (depth * depth + epicentral_km * epicentral_km).sqrt();
+    let pgv = gpv600 * 1.31 * ve_regional_pgv_factor(r_hypo_raw);
     2.68 + 1.72 * pgv.log10()
 }
 

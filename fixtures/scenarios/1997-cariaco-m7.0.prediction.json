@@ -3,7 +3,7 @@
   "why": "Shallow (19.9 km) and destructive - Cariaco 1997, on the El Pilar fault. The counterweight to the 2018 scenario: same coast, shallow vs intermediate, and the reason depth handling must be honest in the model.",
   "record": {
     "schema_version": 2,
-    "record_id": "d372dfb3-55a8-48c2-a5a7-d1371cc7f0f2",
+    "record_id": "d0b939d5-6d4d-4b5b-b5b7-186fa5277a67",
     "kind": "authoritative-event",
     "status": "confirmed",
     "event": {
@@ -41,7 +41,7 @@
       {
         "source_id": "usgs",
         "source_event_id": "usp00084m2",
-        "retrieved_at_utc": "2026-10-13T20:20:03.837Z",
+        "retrieved_at_utc": "2026-10-14T02:32:13.078Z",
         "freshness": "live",
         "role": "anchor"
       }
@@ -89,7 +89,7 @@
             "epicentral_km": 23.7,
             "predicted_pga_gal": 305.543,
             "predicted_mmi": 7,
-            "predicted_shindo": 5.61,
+            "predicted_shindo": 5.58,
             "p_arrival_s": 5,
             "s_arrival_s": 9,
             "used_pgv_branch": true,
@@ -105,8 +105,8 @@
             "municipio": "Andrés Eloy Blanco",
             "epicentral_km": 35.7,
             "predicted_pga_gal": 194.831,
-            "predicted_mmi": 7,
-            "predicted_shindo": 5.24,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.92,
             "p_arrival_s": 7,
             "s_arrival_s": 12,
             "used_pgv_branch": true,
@@ -122,8 +122,8 @@
             "municipio": "Mejía",
             "epicentral_km": 39,
             "predicted_pga_gal": 174.464,
-            "predicted_mmi": 7,
-            "predicted_shindo": 5.15,
+            "predicted_mmi": 6,
+            "predicted_shindo": 4.76,
             "p_arrival_s": 7,
             "s_arrival_s": 13,
             "used_pgv_branch": true,
@@ -139,8 +139,8 @@
             "municipio": "Caripe",
             "epicentral_km": 47.5,
             "predicted_pga_gal": 134.377,
-            "predicted_mmi": 6,
-            "predicted_shindo": 4.96,
+            "predicted_mmi": 5,
+            "predicted_shindo": 4.4,
             "p_arrival_s": 9,
             "s_arrival_s": 15,
             "used_pgv_branch": true,
@@ -156,8 +156,8 @@
             "municipio": "Libertador",
             "epicentral_km": 52.7,
             "predicted_pga_gal": 116.622,
-            "predicted_mmi": 6,
-            "predicted_shindo": 4.85,
+            "predicted_mmi": 5,
+            "predicted_shindo": 4.21,
             "p_arrival_s": 9,
             "s_arrival_s": 16,
             "used_pgv_branch": true,
@@ -173,8 +173,8 @@
             "municipio": "Villalba",
             "epicentral_km": 53.6,
             "predicted_pga_gal": 113.709,
-            "predicted_mmi": 6,
-            "predicted_shindo": 4.83,
+            "predicted_mmi": 5,
+            "predicted_shindo": 4.17,
             "p_arrival_s": 10,
             "s_arrival_s": 16,
             "used_pgv_branch": true,
@@ -190,8 +190,8 @@
             "municipio": "Bolívar",
             "epicentral_km": 54.4,
             "predicted_pga_gal": 111.257,
-            "predicted_mmi": 6,
-            "predicted_shindo": 4.82,
+            "predicted_mmi": 5,
+            "predicted_shindo": 4.14,
             "p_arrival_s": 10,
             "s_arrival_s": 17,
             "used_pgv_branch": true,
@@ -207,8 +207,8 @@
             "municipio": "Cruz Salmerón Acosta",
             "epicentral_km": 54.7,
             "predicted_pga_gal": 110.458,
-            "predicted_mmi": 6,
-            "predicted_shindo": 4.81,
+            "predicted_mmi": 5,
+            "predicted_shindo": 4.13,
             "p_arrival_s": 10,
             "s_arrival_s": 17,
             "used_pgv_branch": true,
@@ -234,6 +234,6 @@
         "limit": "P/S arrivals use iasp91 (time.json, shared byte-identical with TREM-Lite) — a 1-D average model; local crustal structure shifts arrivals by seconds."
       }
     },
-    "issued_at_utc": "2026-10-13T20:20:03.838Z"
+    "issued_at_utc": "2026-10-14T02:32:13.079Z"
   }
 }

@@ -3,7 +3,7 @@
   "why": "Intermediate depth (146.8 km) - the reason an M 7.3 stayed near MMI VI. A shallow repeat on the same margin is the worst credible case for eastern Venezuela; ideal stress test for the attenuation model.",
   "record": {
     "schema_version": 2,
-    "record_id": "15392c7e-21ee-44dc-bf6c-57d93fe2d6ad",
+    "record_id": "3134f679-5502-440e-9a1d-21baa24f15b0",
     "kind": "authoritative-event",
     "status": "confirmed",
     "event": {
@@ -41,7 +41,7 @@
       {
         "source_id": "usgs",
         "source_event_id": "us1000gez7",
-        "retrieved_at_utc": "2026-10-13T20:20:03.843Z",
+        "retrieved_at_utc": "2026-10-14T02:32:13.082Z",
         "freshness": "live",
         "role": "anchor"
       }
@@ -235,6 +235,6 @@
         "limit": "P/S arrivals use iasp91 (time.json, shared byte-identical with TREM-Lite) — a 1-D average model; local crustal structure shifts arrivals by seconds."
       }
     },
-    "issued_at_utc": "2026-10-13T20:20:03.843Z"
+    "issued_at_utc": "2026-10-14T02:32:13.082Z"
   }
 }

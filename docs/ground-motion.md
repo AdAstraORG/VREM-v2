@@ -70,3 +70,28 @@ fixture → normaliser → **classifier** (real ADM1 polygons + coastline) →
 corpus and the Rust twin's 13) → O1 record with provenance-stamped `derived`
 → published artifact. The same path a live USGS event takes through VREM-NET,
 differing only in where the bytes enter.
+
+
+---
+
+## Ola 3 — las predicciones ahora corren con la física calibrada
+
+Desde la integración del ajuste regional (k = −0.523 dex, ×0.30 en PGV),
+`estimateShaking` aplica la calibración dentro de su dominio (R_hypo ≥ 72 km,
+con taper log-lineal 30–72 km hacia la relación publicada; campo cercano
+< 30 km intacto). Consecuencias medidas:
+
+- **Cariaco 1997 (27 km, campo cercano): predicción sin cambio** — MMI 7 vs
+  observado 7.667, el chequeo graduado sigue pasando. El dominio calibrado
+  empieza donde empiezan los datos.
+- **Carúpano 2018 (148–885 km): sin cambio en estas filas** — a esa distancia
+  el shindo cae en la rama PGA (sin calibrar): el gap intermedio-profundo de
+  ~1.1 bandas se mantiene reportado. La calibración PGV sevalida contra el
+  holdout en el marco del fit (residuos +0.048/−0.022 dex a 251/885 km).
+- El `pga_ms2_approx` y la convención de ventana siguen siendo los de
+  siempre; nada de esto cambia la honestidad del PGA branch.
+
+**Estado: la cadena ya no es "no calibrada" — es "calibrada en su dominio,
+con las ciegas declaradas".** El stamp `calibrated: true` de D5 ahora tiene
+respaldo: 32 pares, 18 eventos, holdout reservado, auditoría independiente,
+y las dos implementaciones (TS + Rust) de acuerdo contra el mismo golden.

@@ -32,13 +32,19 @@
  *   I = 2.68 + 1.72·log10(PGV). The equivalent-source distance subtracts the
  *   half-fault-length (Utsu 1977: log L = 0.5M − 1.85), floored at 3 km.
  *
- *   Note what this is NOT: it is not calibrated for Venezuela. There is no
- *   regional Vs30 grid or strong-motion baseline to fit against, and the JMA
- *   site-amplification term is fixed at 1.0 (see `regions/ve/site.json`),
- *   which under-predicts shaking in the Caracas valley and the Maracaibo
- *   basin by a factor the site file refuses to guess at. Treat the absolute
- *   number as an order-of-magnitude estimate; the *relative* pattern across
- *   the map is what this model is good at.
+ *   REGIONALLY CALIBRATED (wave 3, 2026-10-13): 32 observed (M, R, PGV)
+ *   pairs from the EarthScope archive (IU.SDV + CU.GRGR, 72–1093 km; holdout
+ *   = Carúpano 2018) say the frozen chain over-predicts Venezuelan PGV by
+ *   0.523 dex on average, so the PGV branch multiplies the site PGV by
+ *   10^k = ×0.2999 inside its calibrated domain (R_hypo >= 72 km), tapering
+ *   log-linearly to the published relation by 30 km and leaving the near
+ *   field (< 30 km) untouched — no Venezuelan data constrains it.
+ *   docs/calibration-results.md; model_ref wu-attenuation@2-ve.
+ *
+ *   What REMAINS uncalibrated: the PGA branch (the fit was PGV-only), the
+ *   near field < 30 km, and the site term (the JMA ×1.31 average is inside
+ *   the fitted chain; a Caracas-valley site term still does not exist — the
+ *   valley keeps its declared blind zone).
  *
  * And `shindo` is JMA's index, not Mercalli's. Use `mmi.ts` (alongside this
  * file in `VREM/physics/`) to say anything to a person.
@@ -66,6 +72,26 @@ export function greatCircleKm(
   );
 }
 
+// --- Venezuela regional calibration (wave 3, 2026-10-13) --------------------
+// Fitted on 32 observed (M, R, PGV) pairs from the EarthScope archive
+// (IU.SDV + CU.GRGR; holdout = Carúpano 2018, excluded from the fit).
+// docs/calibration-results.md; model_ref wu-attenuation@2-ve.
+const VE_PGV_REGIONAL_K_DEX = -0.523041;
+const VE_PGV_REGIONAL_INNER_KM = 30; // below: near field, published relation, factor 1
+const VE_PGV_REGIONAL_OUTER_KM = 72; // at/above: full factor (nearest fitted pair: 72.8 km)
+
+/** Regional PGV factor by hypocentral distance: full calibration inside the
+ * fitted domain, log-linear taper back to the published relation toward the
+ * uncalibrated near field. Multiplicative, hence unit-invariant. */
+export function veRegionalPgvFactor(rHypoKm: number): number {
+  if (rHypoKm <= VE_PGV_REGIONAL_INNER_KM) return 1.0;
+  if (rHypoKm >= VE_PGV_REGIONAL_OUTER_KM) return 10 ** VE_PGV_REGIONAL_K_DEX;
+  const f =
+    (Math.log10(rHypoKm) - Math.log10(VE_PGV_REGIONAL_INNER_KM)) /
+    (Math.log10(VE_PGV_REGIONAL_OUTER_KM) - Math.log10(VE_PGV_REGIONAL_INNER_KM));
+  return 10 ** (VE_PGV_REGIONAL_K_DEX * f);
+}
+
 /**
  * PGV-based intensity, used once the PGA estimate already reads >= 4.5.
  * Mirrors `eew_area_pgv` in `math.rs` exactly.
@@ -90,7 +116,7 @@ function shindoFromPgv(
       1.29 -
       Math.log10(x + 0.0028 * 10 ** (0.5 * magW)) -
       0.002 * x);
-  const pgv = gpv600 * 1.31;
+  const pgv = gpv600 * 1.31 * veRegionalPgvFactor(Math.hypot(depthKm, epicentralKm));
   return 2.68 + 1.72 * Math.log10(pgv);
 }
 

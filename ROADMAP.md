@@ -92,6 +92,12 @@ hour behind (the R1818 probe confirmed the hour is real, not a probing
 artefact), so real-time detection can only come from sensors we control or can
 stream directly. See `docs/sensor-inventory.md`.
 
+- [x] **Calibrate the ground-motion model against the archive** (wave 3):
+      regional PGV factor ×0.30 fitted on 32 pairs from IU.SDV + CU.GRGR
+      (holdout = Carúpano 2018, margin 92%), integrated into the shared
+      physics with taper to the published relation below 72 km
+      (`docs/calibration-results.md`, `calibration/corpus-proposal.md`).
+      Follow-up: station term + second reserved intermediate-depth event.
 - [ ] **Build the sensor-node → VREM-NET transport (flagged, unowned).**
       `docs/legacy-plan.md` LP5 / `docs/legacy-fit.md` §5.1: VREM-S is
       LAN-only, and the P2P relay carries alert *delivery*, not sensor
