@@ -157,9 +157,12 @@ class CalibrationActivity : Activity(), SensorEventListener {
         lastCalibration = null
         calibrator = null
         accelTs.clear()
-        onAction = { enterRest(1) }
+        // The button must SURVIVE setUi: passing null there clears `onAction`
+        // and hides the view, which left this step with no way forward — the
+        // tick set isEnabled on a GONE button whose action was null. The gate
+        // is the stillness hold, so it stays disabled until tick() reveals it.
         setUi("Apoya el teléfono sobre una superficie estable",
-            "Mide su calibración", null, false)
+            "Mide su calibración", "Empezar", false)
         setSecondary(null)
     }
 
@@ -420,14 +423,23 @@ class CalibrationActivity : Activity(), SensorEventListener {
                         if (stillSinceMs == 0L) stillSinceMs = now
                         val held = now - stillSinceMs
                         progress.progress = ((held.toFloat() / stillRequiredMs) * 1000).toInt().coerceIn(0, 1000)
-                        actionButton.isEnabled = held >= stillRequiredMs
+                        // Reveal, not just enable: the button starts GONE and
+                        // only becomes the way forward once stillness is held.
+                        val ready = held >= stillRequiredMs
+                        actionButton.isVisible = ready
+                        actionButton.isEnabled = ready
                         bigView.text = "Apoya el teléfono sobre una superficie estable"
-                        detailView.text = "inclinación %.0f° · quieto %d/%d s — cualquier ángulo vale, lo que importa es que esté quieto".format(
-                            tiltDeg, held / 1000, stillRequiredMs / 1000,
-                        )
+                        detailView.text = if (ready) {
+                            "inclinación %.0f° · quieto. Puedes empezar.".format(tiltDeg)
+                        } else {
+                            "inclinación %.0f° · quieto %d/%d s — cualquier ángulo vale, lo que importa es que esté quieto".format(
+                                tiltDeg, held / 1000, stillRequiredMs / 1000,
+                            )
+                        }
                     } else {
                         stillSinceMs = 0
                         progress.progress = 0
+                        actionButton.isVisible = false
                         actionButton.isEnabled = false
                         bigView.text = "Apoya el teléfono sobre una superficie estable"
                         detailView.text = "se detecta movimiento — espera…"
