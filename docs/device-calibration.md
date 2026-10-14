@@ -277,6 +277,14 @@ dropped, `recalibrate_after_days` catches one that is quietly aging.
 
 ## 5. The schema gap — reported, not patched
 
+> **CLOSED the same day, on main.** `schemas/node-registry.schema.json` now
+> validates the registry's envelope, and `$defs/calibrationRecord` in
+> `schemas/node-frame.schema.json` replaces the bare boolean with the record
+> this section asked for. The list below is kept as written because it is the
+> finding's record. `Calibration.to_record()` is now a valid transcription
+> target: `calibration.status: "refused"` and object absence carry what
+> `calibrated: false` could not, and `--gap` prints the closure item by item.
+
 What this protocol produces has nowhere to go in the current data model.
 `schemas/` is not this module's to edit, so the gap is recorded in
 `schema_gap()` and printed by `--gap`, and the next wave inherits the finding

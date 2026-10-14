@@ -212,43 +212,57 @@ class Calibration:
 
 
 def schema_gap() -> list:
-    """What the current data model cannot express. Reported, not patched.
+    """What the data model could not express, and what happened to each item.
 
-    `schemas/` is not this module's to edit. Recording the gap here means the
-    next wave inherits the finding instead of rediscovering it.
-
-    Every claim below was checked against the files, not remembered: the line
-    numbers and the `$defs` location are the actual ones.
+    Found by this module on 2026-10-13 and reported rather than patched --
+    `schemas/` was not this module's to edit, so the finding was recorded here
+    for the next wave to inherit. It was patched on main the same day (schemas/
+    node-registry.schema.json + `$defs/calibrationRecord`); the history stays
+    so the next reader knows the gap was real and is not a strawman. Every
+    entry below was checked against the files, not remembered.
     """
     return [
-        "config/nodes.json has no schema of its own. Its per-entry shape is"
-        " defined as `$defs.nodeDescriptor` inside"
-        " schemas/node-frame.schema.json (lines 233-261), and the file's own"
-        " envelope -- `_comment`, `_how_to_register`, `registry_version`,"
-        " `nodes` -- is validated by nothing at all. (A node IS a legitimate"
+        "CLOSED (schemas/node-registry.schema.json): config/nodes.json now has"
+        " a schema of its own -- the envelope is validated, underscore keys are"
+        " commentary by rule, and the per-entry shape still $refs"
+        " $defs.nodeDescriptor of schemas/node-frame.schema.json so the"
+        " registry and the frame cannot drift. (A node IS a legitimate"
         " `waveform` source under source-descriptor.schema.json, so the"
-        " missing `kind` member is NOT the gap: the entry is.)",
-        "`calibrated` is a bare boolean (net/src/types.ts:154,"
-        " schemas/node-frame.schema.json:258, whose description already says"
-        " 'Set by a recorded offline calibration, never inferred' -- the"
-        " intent is right and the type is too small). A boolean cannot BE the"
-        " record: there is nowhere to put the gain, the noise floor, the date,"
-        " the confidence or who measured it. It asserts 'calibrated' with no"
-        " evidence attached, which is the failure the honesty discipline exists"
-        " to prevent.",
-        "There is no field for a per-device accel_gain, which is the single"
-        " number that removes the 90 mg phantom offset.",
-        "There is no field for the ATTITUDE at which a gain was measured, and"
-        " therefore no way to record a gain that is only valid at one. The"
-        " registry has latitude, longitude and elevation_m -- the sensor's"
-        " position on the planet -- and nothing about its position in gravity.",
-        "There is no field distinguishing a DEVICE property (gain, gyro state)"
-        " from a SITE property (noise floor). They expire for different reasons"
-        " -- the gain when the hardware changes, the floor when the phone moves"
-        " -- and one field cannot carry both.",
-        "There is no way to record a REFUSAL. `calibrated: false` cannot"
-        " distinguish 'not measured yet' from 'measured and found unusable',"
-        " which are different states with different next actions.",
+        " missing `kind` member was never the gap: the entry was.)",
+        "CLOSED ($defs/calibrationRecord): `calibrated` was a bare boolean"
+        " (net/src/types.ts, schemas/node-frame.schema.json) whose description"
+        " already said 'Set by a recorded offline calibration, never inferred'"
+        " -- the intent was right and the type was too small. A boolean cannot"
+        " BE the record: it asserted 'calibrated' with nowhere for the gain,"
+        " the noise floor, the date, the confidence or who measured it. The"
+        " boolean is replaced by a calibration object the human transcribes"
+        " into the registry; the wire frame is unchanged.",
+        "CLOSED (calibration.device.accel_gain): the per-device gain -- the"
+        " single number that removes the 90 mg phantom offset -- has a field.",
+        "CLOSED (calibration.attitude): the ATTITUDE at which a gain was"
+        " measured is recorded (reference gravity vector + spread), so a gain"
+        " valid at only one attitude can say so. The registry had latitude,"
+        " longitude and elevation_m -- position on the planet -- and nothing"
+        " about position in gravity.",
+        "CLOSED (calibration.device | calibration.site): a DEVICE property"
+        " (gain, gyro) and a SITE property (noise floor) are separate objects."
+        " They expire for different reasons -- the gain when the hardware"
+        " changes, the floor when the phone moves -- and one field cannot"
+        " carry both.",
+        "CLOSED (calibration.status + refused[]): a REFUSAL is first-class."
+        " status 'refused' with the protocol's reasons is distinct from the"
+        " object's ABSENCE ('not measured yet') -- `calibrated: false` could"
+        " not distinguish the two, which are different states with different"
+        " next actions.",
+        "CLOSED (calibration.expiry): drift_mg_per_day and"
+        " recalibrate_after_days have a home. A calibration had a date but no"
+        " duration, so nothing could go stale visibly -- the same failure as"
+        " the bare boolean, one level further out.",
+        "STILL OPEN (different schema, different owner): the alert record"
+        " carries the calibration verdict on the magnitude's provenance stamp"
+        " (D5: provenance.calibrated, required-stated for model stamps). A"
+        " formal magnitude.uncalibrated field would be an alert-record v3"
+        " decision and is not taken here.",
     ]
 
 

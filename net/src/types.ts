@@ -246,6 +246,49 @@ export interface NodeFrame {
   };
 }
 
+/** One recorded offline calibration, as a human transcribed it from
+ * `node/noise/calibrate.py` into the registry. `$defs/calibrationRecord` in the
+ * frame schema is the normative twin. ABSENCE of the object is "not measured
+ * yet"; `refused` is "measured and unusable" — the distinction `calibrated:
+ * false` could not carry. Replaces the bare `calibrated` boolean (schema gap
+ * items 2–7): a boolean asserted "calibrated" with no evidence attached. */
+export interface NodeCalibration {
+  status: "calibrated" | "refused";
+  measured_at_utc: string;
+  /** A human act with a name attached — same rule as `registered_by`. */
+  measured_by: string;
+  confidence: "none" | "low" | "medium" | "high";
+  /** DEVICE properties — expire when the hardware changes. */
+  device?: {
+    accel_gain: number;
+    accel_gain_spread_frac?: number;
+    gyro_state?: string;
+    gyro_floor_dps?: number;
+  };
+  /** SITE properties — expire when the phone moves, which is why they are
+   * not in `device`. */
+  site?: {
+    noise_floor_mg: number;
+    site_floor_band?: string;
+  };
+  /** The attitude the gain was measured at. A gain measured at one attitude
+   * is unproven at any other; a near-zero spread is a single-attitude proof
+   * and the protocol caps confidence at `low` for exactly that reason. */
+  attitude?: {
+    reference_g: [number, number, number];
+    orientation_spread_deg: number;
+  };
+  /** A static gain is sufficient at any instant and does not stay sufficient:
+   * the residual it leaves IS the drift since the fit. */
+  expiry?: {
+    drift_mg_per_day?: number;
+    recalibrate_after_days?: number;
+  };
+  /** The protocol's refusal reasons, verbatim. Required when `refused`. */
+  refused?: string[];
+  notes?: string;
+}
+
 /** One entry in the node registry — config/nodes.json, which is data, not code,
  * exactly as config/sources.json is under O2. `$defs/nodeDescriptor` in the
  * frame schema is the normative twin of this interface. */
@@ -259,7 +302,7 @@ export interface NodeDescriptor {
   elevation_m?: number;
   registered_at_utc: string;
   registered_by?: string;
-  calibrated?: boolean;
+  calibration?: NodeCalibration;
   notes?: string;
 }
 

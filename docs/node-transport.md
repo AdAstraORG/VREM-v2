@@ -566,6 +566,9 @@ correct response to a retried POST is to move on, not to retry harder.
    The endpoint is fully functional and testable in this state; promotion to
    `observed` needs that file and whoever owns it. This is the one thing standing
    between the current code and a node actually contributing.
+   *(CLOSED: the file now ships — empty, so registering one remains a human,
+   calibration-claim act — with its envelope validated by
+   `schemas/node-registry.schema.json`.)*
 2. **No persistence.** Consistent with the rest of the NET (`net/README.md`:
    records live in memory; Phase 4's replay catalog decides the on-disk format).
    Node observations and the health log are in-memory. The health log's
@@ -582,6 +585,11 @@ correct response to a retried POST is to move on, not to retry harder.
    `$defs/nodeDescriptor` inside the frame schema so the two cannot drift, but the
    tidy mirror of `source-registry.schema.json` is a one-file follow-up for
    whoever owns `config/`.
+   *(CLOSED: `schemas/node-registry.schema.json` — the envelope is validated,
+   underscore keys are commentary by rule, and `nodes[]` still `$refs`
+   `$defs/nodeDescriptor` of the frame schema, so the no-drift property is
+   kept. The registry entry's calibration claim is now a `$defs/calibrationRecord`
+   object, not a bare boolean.)*
 5. **Frame-level signing is absent.** TLS plus a per-node bearer token is the
    authentication model for v1. Frame signatures only become necessary when a
    relay carries frames — and §1 rules relays out for exactly that reason.

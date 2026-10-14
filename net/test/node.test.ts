@@ -612,10 +612,23 @@ describe("the NET relays; it never fabricates", () => {
   it("honours calibrated only when the registry records it — a human act", () => {
     const { RecordStore } = require("../src/store.ts");
     const store = new RecordStore(cfg.region);
-    const nodes = new NodeIngest([registryEntry({ calibrated: true })], {
-      geo,
-      onRecords: (r) => r.forEach((x) => store.ingest(x.record)),
-    });
+    const nodes = new NodeIngest(
+      [
+        registryEntry({
+          calibration: {
+            status: "calibrated",
+            measured_at_utc: "2026-10-13T00:00:00Z",
+            measured_by: "node.test.ts",
+            confidence: "low",
+            device: { accel_gain: 0.918 },
+          },
+        }),
+      ],
+      {
+        geo,
+        onRecords: (r) => r.forEach((x) => store.ingest(x.record)),
+      },
+    );
     const d = detection();
     d.magnitude!.uncalibrated = false;
     nodes.ingest(100, liveFrame(NOW, { detections: [d] }), "secret-token", NOW);
@@ -623,6 +636,27 @@ describe("the NET relays; it never fabricates", () => {
     // still the tau-c method. No invented type strings.
     expect(store.all()[0].event.magnitude.type).toBe("tau-c");
     expect(store.all()[0].event.magnitude.provenance.calibrated).toBe(true);
+  });
+
+  it("a REFUSED calibration is not a calibrated one — measured and found unusable is not calibrated", () => {
+    const nodes = new NodeIngest(
+      [
+        registryEntry({
+          calibration: {
+            status: "refused",
+            measured_at_utc: "2026-10-13T00:00:00Z",
+            measured_by: "node.test.ts",
+            confidence: "none",
+            refused: ["gain spread too wide"],
+          },
+        }),
+      ],
+      { geo },
+    );
+    const d = detection();
+    d.magnitude!.uncalibrated = false; // the node claims it anyway
+    const out = nodes.ingest(100, liveFrame(NOW, { detections: [d] }), "secret-token", NOW);
+    expect(out.status).toBe(400);
   });
 
   it("requires uncalibrated to be stated, not omitted", () => {
@@ -737,6 +771,51 @@ describe("node-frame.schema.json is derived, not invented", () => {
     expect(frame.properties.clock.properties.source.enum).toEqual(["sntp", "https-date", "manual", "none"]);
     expect(frame.properties.clock.properties.source.enum).toContain(built.clock.source);
     expect(frame.properties.node.properties.site.properties.placement.enum).toContain(built.node.site.placement);
+  });
+
+  it("the registry schema $refs the frame's nodeDescriptor by its real $id and pointer", async () => {
+    const frame = await Bun.file(join(import.meta.dir, "..", "..", "schemas", "node-frame.schema.json")).json();
+    const registry = await Bun.file(join(import.meta.dir, "..", "..", "schemas", "node-registry.schema.json")).json();
+    // Closes schema gap item 1 — the envelope is validated — without
+    // restating the entry shape: a $ref to a guessed id would validate in a
+    // document that carries the definition and fail against the world.
+    expect(registry.$id).toBe("urn:vrem:schema:node-registry:1");
+    expect(registry.properties.nodes.items.$ref).toBe(`${frame.$id}#/$defs/nodeDescriptor`);
+  });
+
+  it("the committed config/nodes.json validates against its registry schema's envelope", async () => {
+    const registry = await Bun.file(join(import.meta.dir, "..", "..", "schemas", "node-registry.schema.json")).json();
+    const nodes = await Bun.file(join(import.meta.dir, "..", "..", "config", "nodes.json")).json();
+    expect(nodes.registry_version).toBe(registry.properties.registry_version.const);
+    expect(Array.isArray(nodes.nodes)).toBe(true);
+    // Underscore keys are commentary, not state: allowed by patternProperties,
+    // and a loader that ever reads one is reading a note.
+    for (const key of Object.keys(nodes)) {
+      if (key !== "registry_version" && key !== "nodes") expect(key.startsWith("_")).toBe(true);
+    }
+  });
+
+  it("the calibration record is evidence, not a flag — the bare boolean is gone", async () => {
+    const frame = await Bun.file(join(import.meta.dir, "..", "..", "schemas", "node-frame.schema.json")).json();
+    const cal = frame.$defs.calibrationRecord;
+    // The boolean could not carry what the honesty discipline requires. The
+    // record carries all of it, each piece required so it cannot be asserted
+    // half-empty:
+    expect(cal.required).toEqual(["status", "measured_at_utc", "measured_by", "confidence"]);
+    // calibrated-with-no-gain is not a calibration; refused-without-reasons
+    // is a rumour; and confidence 'none' pairs only with 'refused'.
+    const calibratedThen = cal.allOf.find((c: { if?: { properties?: { status?: { const?: string } } } }) => c.if?.properties?.status?.const === "calibrated")?.then;
+    const refusedThen = cal.allOf.find((c: { if?: { properties?: { status?: { const?: string } } } }) => c.if?.properties?.status?.const === "refused")?.then;
+    expect(calibratedThen.required).toContain("device");
+    expect(calibratedThen.properties.confidence.enum).toEqual(["low", "medium", "high"]);
+    expect(refusedThen.required).toEqual(["refused"]);
+    // Device and site expire for different reasons, so they are different
+    // objects (schema gap item 5).
+    expect(cal.properties.device.required).toEqual(["accel_gain"]);
+    expect(cal.properties.site.required).toEqual(["noise_floor_mg"]);
+    // And the descriptor carries the object, not the flag it replaced.
+    expect(frame.$defs.nodeDescriptor.properties.calibration).toBeDefined();
+    expect(frame.$defs.nodeDescriptor.properties.calibrated).toBeUndefined();
   });
 });
 

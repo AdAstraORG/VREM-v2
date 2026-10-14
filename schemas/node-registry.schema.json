@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:node-registry:1",
+  "title": "VREM community sensor node registry (v1)",
+  "description": "config/nodes.json validates against this. Registering a node is editing that file, not code (node-transport.md 3). This file closes schema gap item 1: until it existed, the registry file's own envelope was validated by nothing. The per-entry shape is NOT restated here - it $refs the frame schema's $defs.nodeDescriptor, so the registry and the frame cannot drift apart. Keys starting with an underscore are operator-facing commentary that travels with the file; every loader reads only registry_version and nodes and MUST ignore underscore keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "nodes"],
+  "properties": {
+    "registry_version": { "const": 1 },
+    "nodes": {
+      "type": "array",
+      "items": { "$ref": "urn:vrem:schema:node-frame:1#/$defs/nodeDescriptor" }
+    }
+  },
+  "patternProperties": {
+    "^_": {
+      "description": "Commentary, never state. An underscore key cannot carry a configuration value: loaders ignore the whole family, so a note that looks load-bearing is a note that is not."
+    }
+  }
+}

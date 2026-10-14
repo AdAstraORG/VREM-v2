@@ -255,9 +255,108 @@
         "elevation_m": { "type": "number" },
         "registered_at_utc": { "type": "string", "format": "date-time" },
         "registered_by": { "type": "string", "description": "Who accepted this node. 'Promotion to trusted is a human act with a name attached' is only true if the name is in the file." },
-        "calibrated": { "type": "boolean", "description": "Set by a recorded offline calibration, never inferred. Until then a node's magnitude stays uncalibrated (tools/onsite_eew.py's rule)." },
+        "calibration": {
+          "$ref": "#/$defs/calibrationRecord",
+          "description": "The recorded offline calibration behind any calibration claim, transcribed by a human from node/noise/calibrate.py's output. ABSENCE of this object is the 'not measured yet' state; there is no separate way to say it. Replaces the bare `calibrated` boolean (schema gap item 2): a boolean asserted 'calibrated' with nowhere for the gain, the floor, the date, the confidence or who measured it. The wire frame is unchanged - this object lives in the REGISTRY, a human act, never in a node's own POST."
+        },
         "notes": { "type": "string" }
       }
+    },
+    "calibrationRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "measured_at_utc", "measured_by", "confidence"],
+      "description": "One recorded calibration of one node. Mirror of node/noise/calibrate.py's Calibration.to_record(), which is the measurement this object exists to carry (docs/device-calibration.md). Shape follows that record: device and site properties live in separate objects because they EXPIRE for different reasons - the gain when the hardware changes, the floor when the phone moves.",
+      "properties": {
+        "status": {
+          "enum": ["calibrated", "refused"],
+          "description": "'calibrated': a gain was measured and is usable at its recorded attitude. 'refused': the protocol MEASURED the device and found it unusable, with reasons. Distinct from this object's ABSENCE, which means never measured - `calibrated: false` could not tell 'not yet' from 'no', which was schema gap item 6."
+        },
+        "measured_at_utc": { "type": "string", "format": "date-time" },
+        "measured_by": {
+          "type": "string",
+          "description": "Who ran the calibration and accepted it into the registry. A human act with a name attached - the same rule as registered_by, and the same rule that makes a node's own self-declared calibrated magnitude refused (net/src/node.ts)."
+        },
+        "confidence": {
+          "enum": ["none", "low", "medium", "high"],
+          "description": "The protocol's own confidence. 'none' pairs only with status 'refused' - a calibration claimed at confidence none is not a calibration."
+        },
+        "device": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["accel_gain"],
+          "description": "DEVICE properties - they expire when the hardware changes.",
+          "properties": {
+            "accel_gain": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The scalar that makes |accel| read G0 at rest - the number that removes the phantom offset. The archive phone needed ~0.918 (an +8.98% gain error). Schema gap item 3: this one number had nowhere to live."
+            },
+            "accel_gain_spread_frac": { "type": "number", "minimum": 0, "description": "Scatter of the gain across rest windows, as a fraction. The honesty of the gain, stated." },
+            "gyro_state": { "type": "string", "description": "The protocol's verdict on the gyroscope at rest (e.g. 'quiet', 'bimodal')." },
+            "gyro_floor_dps": { "type": "number", "minimum": 0, "description": "Gyroscope floor, deg/s, over the quietest window." }
+          }
+        },
+        "site": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["noise_floor_mg"],
+          "description": "SITE properties - they expire when the phone MOVES, not when the hardware changes, which is exactly why they cannot share one object with the gain (schema gap item 5).",
+          "properties": {
+            "noise_floor_mg": { "type": "number", "exclusiveMinimum": 0, "description": "Quietest-window broadband floor in milli-g. The median second is the operating figure; the quietest window is the floor." },
+            "site_floor_band": { "type": "string", "description": "The band the floor was measured over, e.g. '0-10 Hz'. A floor without its band is not a floor - the 3.83 mg number carried the wrong band label for a wave (VERIFY-NOISE.md correction C1)." }
+          }
+        },
+        "attitude": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reference_g", "orientation_spread_deg"],
+          "description": "The ATTITUDE the gain was measured at (schema gap item 4). A gain measured face-up is unproven face-down: one attitude yields one 3-vector against a scale-error model with three parameters, so the fit is exact by construction and proves nothing about a second attitude. reference_g is the unit gravity vector the accelerometer reports at rest.",
+          "properties": {
+            "reference_g": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "number" },
+              "description": "Unit gravity vector [x, y, z] at rest - the operating attitude, in g."
+            },
+            "orientation_spread_deg": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the rest windows wandered from one attitude. Near 0 the proof is single-attitude and the protocol caps confidence at low - the cap it refuses to lift without a second attitude (the two-attitude rest)."
+            }
+          }
+        },
+        "expiry": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A static correction is sufficient at any instant and does not stay sufficient (VERIFY-NOISE.md finding 4): the residual a static gain leaves IS the drift since the fit. Schema gap item 7 - a calibration had a date but no duration, so nothing could go stale visibly.",
+          "properties": {
+            "drift_mg_per_day": { "type": "number", "minimum": 0 },
+            "recalibrate_after_days": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "refused": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "The protocol's refusal reasons, verbatim. Required when status is 'refused' - a refusal without its reason is a rumour."
+        },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "calibrated" } } },
+          "then": {
+            "required": ["device", "attitude"],
+            "properties": { "confidence": { "enum": ["low", "medium", "high"] } }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "refused" } } },
+          "then": { "required": ["refused"] }
+        }
+      ]
     }
   }
 }

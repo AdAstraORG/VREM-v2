@@ -5,7 +5,7 @@
     "2. Put the token on the node as its bearer token. The NET never stores the token, only the sha256.",
     "3. Add an entry below with node_id, token_sha256, trust, role, and the node's real coordinates.",
     "4. The file is hot-reloaded by mtime. No restart.",
-    "Notes: the coordinates are self-declared and only as good as the token — there is no frame-level signing, deliberately, because relays are ruled out (see docs/node-transport.md decision 1). role comes from HERE, never from the payload: a forged frame cannot write role: confirm into the registry. Leave calibrated absent unless a local network has actually been fitted for that node; it is what permits m_uncalibrated to be read as calibrated, so setting it is a calibration claim, not a config choice."
+    "Notes: the coordinates are self-declared and only as good as the token — there is no frame-level signing, deliberately, because relays are ruled out (see docs/node-transport.md decision 1). role comes from HERE, never from the payload: a forged frame cannot write role: confirm into the registry. Leave calibration absent unless the offline protocol (node/noise/calibrate.py) has actually been run and a human has transcribed its record here; calibration.status 'calibrated' is what permits a node magnitude to be read as calibrated, so writing it is a calibration claim, not a config choice. 'refused' is for a device that was measured and found unusable — a different state from absent, which means never measured. This file validates against schemas/node-registry.schema.json; its envelope and entries are checked by net/test/node.test.ts."
   ],
   "_trust_levels": {
     "observed": "Registered, data admitted to the record store, cannot trigger alerts on its own.",

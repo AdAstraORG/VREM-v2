@@ -242,11 +242,13 @@ export class NodeIngest {
       return reject("malformed-frame", "too many detections");
     }
     // **A node may never self-declare a calibrated magnitude.** `uncalibrated:
-    // false` is only honoured when the registry records `calibrated: true`,
-    // which is a human act with a name attached — never the NET deciding a
-    // number looked convincing, and never the node asserting it.
+    // false` is only honoured when the registry records a `calibration` whose
+    // status is `calibrated`, which is a human act with a name attached — never
+    // the NET deciding a number looked convincing, and never the node asserting
+    // it. Absence of the object, or a `refused` status, is not calibrated.
+    const registryCalibrated = descriptor?.calibration?.status === "calibrated";
     const claimsCalibrated = (frame.detections ?? []).some((d) => d.magnitude && d.magnitude.uncalibrated === false);
-    if (claimsCalibrated && descriptor?.calibrated !== true) {
+    if (claimsCalibrated && !registryCalibrated) {
       this.healthLog.append(now, node_id, "rejected", "uncalibrated self-declaration refused");
       return reject("malformed-frame", "node may not self-declare a calibrated magnitude");
     }
@@ -568,7 +570,7 @@ export function detectionToRecord(
   if (!Number.isFinite(originMs)) return null;
   const site = frame.node.site;
   const magnitudeValue = d.magnitude?.value ?? 0;
-  const calibrated = rt.descriptor?.calibrated === true && d.magnitude?.uncalibrated === false;
+  const calibrated = rt.descriptor?.calibration?.status === "calibrated" && d.magnitude?.uncalibrated === false;
 
   const record: AlertRecord = {
     schema_version: 2,
