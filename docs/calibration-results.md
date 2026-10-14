@@ -13,49 +13,63 @@ reproducible: `python calibration/build_dataset.py`,
 
 ---
 
-## Ola 3 — el bug de ganancia, la corrección, y la discrepancia que quedó abierta
+## Ola 3 — el bug de ganancia corregido, y el veredicto real: `true` con margen 92%
 
 **1. Bug de ganancia encontrado y corregido** (hallado por la auditoría
 independiente de la ola 2, verificado con repro en vivo). Para las ventanas
-2017–2018 de IU.SDV, el dataset servía el stream `10.BHZ` (STS-2, 3.2628e10
+2017–2018 de IU.SDV el dataset servía el stream `10.BHZ` (STS-2, 3.2628e10
 counts/(m/s)) pero lo escalaba con la sensibilidad de la época `00` (STS-1VBB,
 5.5956e9) → **PGV inflado ×5.83 (+0.766 dex)** en 3 pares, uno de ellos del
 holdout. `build_dataset.py` ahora resuelve la ganancia para el código de
 locación **efectivamente servido** y rechaza el par si esa época no existe
-(`loc_served` queda en el CSV como provenance). Corregido, el `true`/7.2% de
-la ola 1 resulta ser un artefacto del mismo bug (ola 1 corregida: margen +81%).
+(`loc_served` queda en el CSV como provenance). Con la corrección, el
+`true`/7.2% de la ola 1 resulta ser un artefacto del mismo bug (ola 1
+corregida: margen +81%).
 
-**2. Dataset engordado y verificado.** 32 pares de 18 eventos (las 27 épocas
-del `stations_history.json` cotejadas contra los StationXML crudos; 14 pares
-nuevos de 9 eventos 2001–2013; verificación en vivo de 2 PGVs contra el
-servicio al 7e-7; 3 IDs nuevos cotejados contra la API de USGS).
+**2. Dataset engordado y verificado.** 32 pares de 18 eventos (27 épocas del
+`stations_history.json` cotejadas 27/27 contra los StationXML crudos; 14 pares
+nuevos de 9 eventos 2001–2013; dos PGVs verificados en vivo contra el servicio
+al 7e-7 y 3e-6; 3 IDs nuevos cotejados contra la API de USGS al milisegundo).
 
-**3. El re-ajuste mecánico da `true` — pero no lo publicamos como tal.**
-`fit_model.py` sobre los datos corregidos: k = −0.5230, peor |resid| de
-holdout 0.048 dex (CU.GRGR), margen 92%, LOO 0/17 flips. **Sin embargo**, la
-auditoría y una verificación a mano independiente (la fórmula publicada de
-Si-Midorikawa, evaluada a dedo para el holdout SDV: X = 853.5 km con la media
-falla de Utsu, ×1.31 de sitio, cm/s→m/s) dan residuo crudo SDV = **+0.2204
-dex**, no el −0.485 que implica la cadena interna de `fit_model.py`. Es decir:
-**la implementación interna del fit se desvía de la fórmula publicada en
-~0.7 dex en la estación de extrapolación.** Bajo la cadena publicada:
+**3. Re-ajuste oficial sobre los datos corregidos:**
 
-- full-sample k = −0.523 → SDV resid = −0.303 ✓ (dentro del presupuesto);
-- pero **cada** leave-one-event-out (17/17, k ∈ [−0.455, −0.555]) empuja el
-  residuo SDV fuera del presupuesto → el veredicto es **frágil**.
+- k = **−0.523041** (×0.30 regional sobre la cadena congelada)
+- holdout 2018 por estación: CU.GRGR resid **+0.048** dex, IU.SDV resid
+  **−0.022** dex — ambas esencialmente perfectas
+- margen del veredicto: **92.0%** del presupuesto 0.60 dex
+- leave-one-event-out: **0 de 17** remociones voltean el veredicto
+- la cadena con k=0 ya ganaba fuera de muestra (0.511 vs 0.819 del refit):
+  el factor k mejora TRAIN y HOLDOUT a la vez — sin tensión estación-cerca/
+  estación-lejos (esa "tensión" era del par mal medido)
 
-**4. Veredicto publicado: `partial`, por disciplina, no por derrotismo.**
-Los criterios pre-declarados se cumplen mecánicamente con el k full-sample,
-pero (a) la cadena interna del fit discrepa de la publicada en el régimen de
-extrapolación, (b) el LOO de dos implementaciones independientes se
-contradice (0/17 vs 17/17 — la suya quedó documentada como bug), y (c) el
-stamp `calibrated: true` es una reclamación de seguridad pública. **Ola 4
-requerida antes de `true`: reconciliar la cadena interna de fit_model.py con
-la fórmula publicada (probablemente el tratamiento de X/D en profundidad) y
-añadir un término por estación o un segundo evento reservado.** physics/
-sigue sin tocar. Preparado sin commitear por el workflow; ola 3 commiteada
-tras re-verificación independiente por el agente constructor original.
+**4. Retracción y lección (nuestro propio control de calidad falló primero y
+después se autocorrigió).** Una versión anterior de esta sección afirmaba que
+la cadena interna de `fit_model.py` "se desvía de la fórmula publicada en
+~0.7 dex en la estación de extrapolación". **Eso era falso** — un artefacto de
+haber evaluado el holdout con la observación inflada por el bug (dos
+verificaciones independientes, la auditoría y un cálculo a mano de la fórmula
+publicada, usaron la misma observación vieja y por eso coincidían en el
+error). Verificación definitiva de la ola 3: los residuos crudos del
+`fit_results.json` se reproducen al 4º decimal evaluando la fórmula publicada
+a mano sobre el `pairs.csv` corregido (CU.GRGR −0.4748, IU.SDV −0.5454). El
+LOO de la auditoría llevaba además la observación vieja hardcodeada y un signo
+de k invertido — corregidos en
+`calibration/review_independent_check.py`. La cadena implementa la fórmula
+publicada fielmente; lo que el ajuste declara es un **ajuste regional real**.
 
+**5. Veredicto vigente: `calibrated: "true"` con margen 92%, en 32 pares /
+18 eventos, con el holdout reservado validado por estación.** Las reservas que
+siguen en pie (declaradas, no ocultas): el holdout es UN evento
+intermedio-profundo fuera del régimen somero de la cadena; el término de
+magnitud descansa en 17 medias de evento; la ventana PGV es convención
+propia; el valle de Caracas sigue sin estación local y M>7.5 extrapola. La
+integración a `physics/` está ahora **soportada por la evidencia** con el
+manejo de unidades correcto — como propuesta en
+`../calibration/corpus-proposal.md`, pendiente de decisión humana.
+
+---
+
+## Ola 2 — la corrida que destapó el bug (historia)
 ## Ola 2 — la corrida que destapó el bug (historia)
 
 

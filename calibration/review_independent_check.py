@@ -105,9 +105,12 @@ print("[4c] leave-one-event-out:")
 for eid in sorted(kby, key=lambda e: sum(x for e2, rr in kby.items() if e2 != e for x in rr)/14):
     keep = [x for e2, rr in kby.items() if e2 != eid for x in rr]
     kk = sum(keep)/len(keep)
-    sdv = 0.220396 - kk
+    # wave-3: SDV raw resid recomputed from the CORRECTED pairs (served-stream
+    # gain): -0.545355 dex (the wave-2 value 0.220396 was the inflated x5.83
+    # observation -- stale after the gain fix). resid = raw - k.
+    sdv = -0.545355 - kk
     print(f"     drop {eid}: k={kk:+.4f}  SDV resid={sdv:+.3f}"
-          f"{'  << FLIPS to partial' if sdv > 0.6 else ''}")
+          f"{'  << FLIPS to partial' if abs(sdv) > 0.6 else ''}")
 
 for key in ("M", "R", "dep"):
     a = (min(p[key] for p in tr), max(p[key] for p in tr))
