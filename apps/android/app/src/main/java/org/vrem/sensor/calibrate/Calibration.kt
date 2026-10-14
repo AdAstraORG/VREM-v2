@@ -1,0 +1,126 @@
+package org.vrem.sensor.calibrate
+
+/**
+ * The calibration verdict — the Kotlin twin of `node/noise/calibrate.py`'s
+ * `Calibration` dataclass, plus the registry-shaped record builder.
+ *
+ * The output is not a number. It is a number **plus a confidence plus a list
+ * of refusals**, and `confidence == "none"` is a normal, expected result. A
+ * protocol that offers only *confident* or *silent* pushes every device
+ * toward false confidence.
+ *
+ * Refusals carry a stable machine-readable `code` (the same codes the golden
+ * vectors assert and an operator queue can filter on) plus a human sentence
+ * in Spanish. The codes map 1:1 to the Python module's refusal messages:
+ *
+ *   Python message prefix                        -> code
+ *   "no rest window of at least ..."             -> no-rest-window
+ *   "implied gain ... outside the plausible"     -> gain-implausible
+ *   "|accel| varied by ..."                      -> gain-unstable
+ *   "orientation-independence was NOT ..."       -> single-attitude
+ *   "the gain differs by ... between attitudes"  -> fixed-bias-signature
+ *   "gyro spent ... in its quiet state"          -> gyro-indeterminate
+ */
+data class Calibration(
+    val nodeId: String,
+    var measuredAt: Double? = null,
+    // -- device --
+    var accelGain: Double? = null,
+    var accelMagnitudeMean: Double? = null,
+    var accelGainSpreadFrac: Double? = null,
+    var gyroState: String = "unknown",          // quiet | loud | unknown
+    var gyroFloorDps: Double? = null,
+    // -- site --
+    var siteFloorMg: Double? = null,
+    // -- expiry --
+    var driftMgPerDay: Double? = null,
+    var recalibrateAfterDays: Double? = null,
+    // -- evidence --
+    var restSeconds: Double = 0.0,
+    var restWindows: Int = 0,
+    var orientationSpreadDeg: Double? = null,
+    var confidence: String = "none",            // none | low | medium | high
+    val refusals: MutableList<Refusal> = mutableListOf(),
+    /** What the device was resting on when the gain was fitted (unit gravity). */
+    var referenceG: DoubleArray? = null,
+) {
+    data class Refusal(val code: String, val message: String)
+
+    /** True only when a gain was actually measured and trusted. */
+    val usable: Boolean
+        get() = accelGain != null && confidence != "none"
+
+    /**
+     * The record as `schemas/node-frame.schema.json#/$defs/calibrationRecord`
+     * expects it — the object a human transcribes into `config/nodes.json`.
+     * Pure Kotlin (no org.json) so the JVM golden tests can assert on it.
+     *
+     * status: `calibrated` when the measurement is usable, `refused` when it
+     * is not. ABSENCE of the whole object means "never measured" and is
+     * encoded by the caller simply not writing one — a refused measurement is
+     * a record with status `refused`, which is a different state with a
+     * different next action.
+     */
+    fun toRecord(): Map<String, Any?> {
+        val device = mutableMapOf<String, Any?>()
+        accelGain?.let { device["accel_gain"] = it }
+        accelGainSpreadFrac?.let { device["accel_gain_spread_frac"] = it }
+        if (gyroState != "unknown") device["gyro_state"] = gyroState
+        gyroFloorDps?.let { device["gyro_floor_dps"] = it }
+
+        val site = mutableMapOf<String, Any?>()
+        siteFloorMg?.let { site["noise_floor_mg"] = it }
+        siteFloorMg?.let { site["site_floor_band"] = "1-8" }
+
+        val attitude = mutableMapOf<String, Any?>()
+        referenceG?.let { attitude["reference_g"] = it.toList() }
+        orientationSpreadDeg?.let { attitude["orientation_spread_deg"] = it }
+
+        val expiry = mutableMapOf<String, Any?>()
+        driftMgPerDay?.let { expiry["drift_mg_per_day"] = it }
+        recalibrateAfterDays?.let { expiry["recalibrate_after_days"] = it }
+
+        return mapOf(
+            // `status` states what happened: calibrated (measured, trusted) or
+            // refused (measured and unusable). "Never measured" is the record
+            // being absent entirely — there is no third way to say it.
+            "status" to if (usable) "calibrated" else "refused",
+            "measured_at_utc" to (measuredAt?.let { isoUtc(it) } ?: ""),
+            "measured_by" to "vrem-s-app (self-measurement; human acceptance happens at registration)",
+            "confidence" to confidence,
+            "device" to device,
+            "site" to site,
+            "attitude" to attitude,
+            "expiry" to expiry,
+            "refused" to refusals.map { "${it.code}: ${it.message}" },
+        )
+    }
+
+    companion object {
+        /** `YYYY-MM-DDTHH:MM:SSZ`, computed without java.time so the pure-JVM
+         *  golden tests and the Android app share one implementation. */
+        fun isoUtc(epochSeconds: Double): String {
+            val totalSec = Math.floor(epochSeconds).toLong()
+            val days = Math.floorDiv(totalSec, 86400L)
+            val secs = Math.floorMod(totalSec, 86400L)
+            val (y, m, d) = civilFromDays(days)
+            return "%04d-%02d-%02dT%02d:%02d:%02dZ".format(
+                y, m, d, secs / 3600, (secs % 3600) / 60, secs % 60,
+            )
+        }
+
+        /** Howard Hinnant's days→civil algorithm; no timezone, no locale. */
+        private fun civilFromDays(z0: Long): Triple<Int, Int, Int> {
+            val z = z0 + 719468
+            val era = Math.floorDiv(z, 146097L)
+            val doe = Math.floorMod(z, 146097L)
+            val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+            val y = yoe + era * 400
+            val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+            val mp = (5 * doy + 2) / 153
+            val d = doy - (153 * mp + 2) / 5 + 1
+            val m = if (mp < 10) mp + 3 else mp - 9
+            return Triple(((if (m <= 2) y + 1 else y)).toInt(), m.toInt(), d.toInt())
+        }
+    }
+}
