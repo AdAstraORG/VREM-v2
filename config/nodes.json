@@ -14,6 +14,21 @@
     "unregistered": "NOT VALID HERE. This is the quarantine state for a node absent from this file: retained with full provenance, never in the store. Use one of the three above."
   },
   "_roles": "One of anchor | confirm | verify | placeholder. Same vocabulary as source-descriptor.schema.json — do not invent a fifth.",
+  "_first_node": "The A9 Pro is registered as `observed` + `verify` with calibration ABSENT, and that is a measured decision rather than caution. Three calibration runs on 2026-10-14 (docs/node-app-calibration.md) all refused to yield a constant gain: at 23 deg of attitude separation |accel| varied 2.98%, and at 44 deg it varied 3.52%, both above the 1% that makes a scalar gain a constant. The variation scales with the separation, which is the fixed-bias signature — an offset vector that does not rotate with the device, roughly 17 mg — and a single scalar k can never correct it. That closes the AMPLITUDE route for this device. It does not touch DETECTION: the band-pass removes any static offset whatever its size, so the phone is a good detector and a poor amplitude reporter. Detection and amplitude are different claims; this registry entry makes the first and refuses the second.",
+  "_first_node_site": "Site: a domestic table in the owner's residence, Caracas. Coordinates are the phone's own last fused fix, read over adb (dumpsys location): 10.483015, -66.884773, +/-14 m, altitude 898.2 m, fix about 5 days stale at registration. They are self-declared by exactly the same standard as any hand-typed coordinate — no frame-level signing exists. The three calibration runs on 2026-10-14 all reported the same reference gravity (z = 0.99886, 0.99886, 0.99895), which cross-checks that the phone did not move between runs. The table material is still not written down — wood, glass and tile do not ring the same — but the site is INTENDED to be permanent, and that is what makes the floor number usable over time rather than a snapshot. If the phone ever moves house or changes table, re-run the protocol: a 2.15 mg floor measured on one table is not a claim about another.",
+  "_first_node_token": "The bearer token is NOT stored here and cannot be recovered from this file — only its sha256 is. It was shown once at registration and is needed by the Phase 2 app transport (PROMPT-App-Phase2.md step 1, the uploader). Until then the node cannot authenticate, because VREM-S Phase 1 has no transport to put it on.",
   "registry_version": 1,
-  "nodes": []
+  "nodes": [
+    {
+      "node_id": "hxy-a9pro-caracas-01",
+      "token_sha256": "408048103312e4a3be45d9bcf079fef3df1a9bfaf451ade5aa985f5f45309a09",
+      "trust": "observed",
+      "role": "verify",
+      "latitude": 10.483015,
+      "longitude": -66.884773,
+      "elevation_m": 898.2,
+      "registered_at_utc": "2026-10-14T23:11:43Z",
+      "registered_by": "the owner, on a three-run self-measurement recorded in docs/node-app-calibration.md"
+    }
+  ]
 }
