@@ -128,7 +128,14 @@ class GoldenParityTest {
         assertNotNull(device["accel_gain"])
         assertNotNull(attitude["reference_g"])
         assertNotNull(attitude["orientation_spread_deg"])
-        assertTrue("a calibrated record asserts nothing it refused", (rec["refused"] as List<*>).isEmpty())
+        // Since the drift-span refusal (bc00984's rule, mirrored here), even
+        // the full high rung carries one: five windows span five minutes, and
+        // "per day" needs a day. Calibrated-with-a-stated-limitation is now the
+        // COMMON shape, not the edge — which is exactly why the record's
+        // status semantics are a live question (see the three-state proposal).
+        val refused = rec["refused"] as List<*>
+        assertTrue("the drift-span refusal travels with the record",
+            refused.any { it.toString().startsWith("drift-span-refused:") })
     }
 
     @Test

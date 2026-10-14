@@ -355,9 +355,24 @@ class Calibrator(
         // the fit, so the drift rate IS the expiry date.
         if (good.size >= 3) {
             val tDays = good.map { (it.tStart - good[0].tStart) / 86400.0 }
-            val offs = good.map { (it.accelMean - G0) / G0 * 1000.0 }
             val span = tDays.last()
-            if (span > 0.0) {
+            if (span < DRIFT_MIN_SPAN_DAYS) {
+                // Refusal, not silence: absence with a stated reason is what
+                // this protocol does everywhere it cannot tell. The span is
+                // reported in the unit that makes it legible — a guided
+                // session is ~6 min, and "0.0 h" would read as a broken
+                // measurement rather than as the reason.
+                val hrs = span * 24.0
+                val spanS = if (hrs >= 1.0) "%.1f h".format(hrs) else "%.0f min".format(hrs * 60)
+                cal.refusals.add(
+                    Calibration.Refusal(
+                        "drift-span-refused",
+                        "no se midió una tasa de deriva en mg/día: las %d ventanas de reposo abarcan %s, menos del %d día que 'por día' necesita. Una pendiente ajustada sobre minutos y reportada por día es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento — un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
+                            .format(good.size, spanS, DRIFT_MIN_SPAN_DAYS.toInt()),
+                    ),
+                )
+            } else {
+                val offs = good.map { (it.accelMean - G0) / G0 * 1000.0 }
                 val mt = tDays.sum() / tDays.size
                 val mo = offs.sum() / offs.size
                 val den = tDays.sumOf { (it - mt) * (it - mt) }
@@ -452,6 +467,9 @@ class Calibrator(
         const val GYRO_QUIET_DPS = 1.0
         const val GYRO_QUIET_FRAC = 0.75
         const val GYRO_LOUD_FRAC = 0.10
+
+        /** The shortest span over which a slope may be REPORTED as mg/day. */
+        const val DRIFT_MIN_SPAN_DAYS = 1.0
 
         /** Below this attitude spread the protocol refuses orientation-independence. */
         const val ORIENTATION_MIN_SPREAD_DEG = 5.0
