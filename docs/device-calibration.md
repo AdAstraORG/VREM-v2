@@ -26,7 +26,7 @@ can be refused:
 | `gyro_state` (quiet / loud / unknown) | **device** | it changes state, which it does |
 | `site_floor_mg` | **site** | the phone moves |
 | `orientation_spread_deg` | **evidence** | — |
-| `recalibrate_after_days` | **expiry** | — |
+| `recalibrate_after_days` | **expiry** | only when the windows span ≥ 1 day |
 | `confidence`, and a list of `refused` reasons | — | — |
 
 Two design commitments follow from that table, and both are load-bearing:
@@ -268,6 +268,32 @@ windows show no drift (a device that does not move must not be given a fabricate
 expiry date) and when there are fewer than three windows (one point is not a
 trend).
 
+**And when the windows do not span a day** (`DRIFT_MIN_SPAN_DAYS = 1.0`), which is
+the case a guided session is *always* in. The least-squares slope is
+`(offset change) / (time change)`, so three rest windows inside one six-minute
+sitting divide by a denominator ~1/240th of the intended one and then multiply the
+answer back out by 240 when it is labelled per day. Found on a real A9 Pro,
+2026-10-14: three windows in one sitting published `drift_mg_per_day:
+-8624.017897811455` and `recalibrate_after_days: 0.000266684077549161` —
+*"recalibrate 23 seconds after you calibrated"*. Two runs the same day published
+an empty `expiry` instead, because their slope happened to land under the
+0.05 mg/day significance gate, so the protocol disagreed with itself depending on
+how long the operator sat there.
+
+A per-day rate is a claim about an interval; it cannot be earned over a shorter
+one. So below the floor the protocol publishes no rate and no expiry, and says so
+in `refused[]` rather than going quietly null:
+
+> a mg/day drift rate was NOT measured: the 3 rest windows span 4.0 h, less than
+> the 1 day that 'per day' needs. A slope fitted over minutes and reported per day
+> is an extrapolation, not a measurement, so no expiry date is offered — a phone
+> left in place overnight is what measures this, not a guided session
+
+This costs the app its expiry field: **a six-minute session cannot measure a daily
+drift rate, and after this change it says so instead of guessing.** Measuring it
+is an archive job (the 2.172 mg/day above spans ~4 days), which is also why
+`docs/node-app-plan.md` §"calibrate-once" reaches for a different answer.
+
 Note the asymmetry with `check()`: that watches for a **sudden** change in
 `|accel|` (1 % sustained for 30 s) and would take a month to notice 2.2 mg/day.
 The two are complements, not duplicates — `check()` catches a phone that was
@@ -470,7 +496,9 @@ condition that earns it*.
   rest is the measurement that settles it. It has not been done.
 - **The expiry is measured on one device, over four days.** 2.17 mg/day → 1.5
   days is this phone's rate, not a law. The *protocol* measures whatever rate it
-  finds; the *number* should not be copied to another device.
+  finds, over whatever span it is given — and refuses to publish one at all when
+  that span is under a day (§4). The *number* should not be copied to another
+  device.
 - **The expiry assumes the offset is the only thing drifting.** If the phone is
   moved, the attitude changes, and the attitude is not in the drift model — so
   `recalibrate_after_days` is a bound on aging, not on relocation.

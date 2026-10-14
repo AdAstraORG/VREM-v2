@@ -118,6 +118,34 @@ GYRO_LOUD_FRAC = 0.10
 #: invariant.
 ORIENTATION_MIN_SPREAD_DEG = 5.0
 
+#: The shortest span over which a slope may be REPORTED as mg per day.
+#:
+#: The drift rate is not a property of a calibration session. It is a property
+#: of the sensor over time, and accelerometer bias drift is driven mostly by
+#: ambient temperature -- the archive measured 3.25 mg/day over 94 h of a
+#: phone whose surroundings actually changed. A guided calibration session is
+#: about six minutes in one room: it contains no thermal excursion and so
+#: carries no daily-drift information, whatever its slope looks like.
+#:
+#: The failure is not that a short fit is noisier. It is that the least-squares
+#: slope is `(offset change) / (time change)`, so a session measured in minutes
+#: divides by a denominator ~1/240th of the intended one and then MULTIPLIES the
+#: answer back out by 240 when it is labelled per day. The result is not a
+#: noisy version of the right number, it is a different quantity wearing the
+#: right unit -- and extrapolating it to an expiry turns a day's error into
+#: "recalibrate 23 seconds from now". That was measured, not hypothesised: a
+#: real A9 Pro on 2026-10-14 reported -8624 mg/day and a 0.00027 day expiry
+#: from three rest windows in one sitting. Two runs the same day published an
+#: empty expiry instead, because their slope happened to land under the
+#: 0.05 mg/day significance gate -- the same input, silently disagreeing with
+#: itself depending on how long the operator sat there.
+#:
+#: One day is the floor and it is not tuned: it is the shortest span for which
+#: "per day" is not an extrapolation beyond the end of the data. A longer span
+#: would be defensible too, but a day is the interval the rate is quoted over,
+#: so it is the one claim that cannot be wrong by construction.
+DRIFT_MIN_SPAN_DAYS = 1.0
+
 
 @dataclass
 class Calibration:
@@ -140,6 +168,8 @@ class Calibration:
     #: How fast the offset moves, mg per day. A single static correction is
     #: sufficient at any instant; what it cannot do is stay sufficient, so the
     #: protocol measures its own expiry rather than implying it never has one.
+    #: `None` unless the windows span at least `DRIFT_MIN_SPAN_DAYS` -- a rate
+    #: in mg/day cannot be fitted to a session measured in minutes.
     drift_mg_per_day: float | None = None
     #: Days until the drift has moved the offset by the site floor, i.e. until
     #: the correction stops being better than the noise it is removing.
@@ -508,11 +538,35 @@ class Calibrator:
         # the fit, so the drift rate IS the expiry date. Measured independently
         # over the archive at 3.25 mg/day, which puts the correction out of
         # date in about a day -- worth saying, and invisible without this.
+        #
+        # But a per-day rate is only a measurement over a per-day span, and the
+        # span is the thing this has to earn. Three rest windows inside one
+        # guided session span minutes; the slope fitted to them is divided by
+        # minutes and *reported* per day, which is an extrapolation past the
+        # end of the data wearing a rate's units. See `DRIFT_MIN_SPAN_DAYS`.
+        # Below the floor the answer is NO expiry, and the refusal below says
+        # why -- absence with a stated reason, which is what this protocol does
+        # everywhere else it cannot tell.
         if len(good) >= 3:
             t_days = [(w[0] - good[0][0]) / 86400.0 for w in good]
-            offs = [(w[4] - G0) / G0 * 1000.0 for w in good]
             span = t_days[-1]
-            if span > 0.0:
+            if span < DRIFT_MIN_SPAN_DAYS:
+                # Report the span in the unit that makes it legible: a guided
+                # session is ~6 min and "0.0 h" would read as a broken
+                # measurement rather than as the reason for the refusal.
+                hrs = span * 24.0
+                span_s = (f"{hrs:.1f} h" if hrs >= 1.0
+                          else f"{hrs*60:.0f} min")
+                cal.refused.append(
+                    f"a mg/day drift rate was NOT measured: the {len(good)} "
+                    f"rest windows span {span_s}, less than the "
+                    f"{DRIFT_MIN_SPAN_DAYS:.0f} day that 'per day' needs. A "
+                    f"slope fitted over minutes and reported per day is an "
+                    f"extrapolation, not a measurement, so no expiry date is "
+                    f"offered -- a phone left in place overnight is what "
+                    f"measures this, not a guided session")
+            else:
+                offs = [(w[4] - G0) / G0 * 1000.0 for w in good]
                 mt, mo = sum(t_days) / len(t_days), sum(offs) / len(offs)
                 den = sum((t - mt) ** 2 for t in t_days)
                 if den > 0.0:
