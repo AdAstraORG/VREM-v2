@@ -371,6 +371,34 @@ The recommended sequence for a new node, in order:
    wherever the phone was then; if it moves, the floor is stale and the gain may
    be too.
 
+Step 2 — **the two-attitude rest** — is the one measurement this report's wave
+could not take for itself: the archive is single-attitude (all ten windows
+within 0.3° of one attitude across 94.4 h), so the orientation-independence
+claim stays capped at `low` until a human does this. It costs about seven
+minutes, mostly waiting:
+
+```bash
+# phone stays powered and streaming; ONE capture, move the phone twice mid-way:
+#   0:00  put it down flat, screen up, do not touch it
+#   1:30  pick it up, put it down at a clearly different angle (propped ~45-90°,
+#         or face down), do not touch it
+#   3:00  a third attitude if convenient
+#   4:30  hands off until the capture ends
+python node/noise/capture.py --seconds 420 --out node/noise/data/two-attitude.csv
+python node/noise/calibrate.py --csv node/noise/data/two-attitude.csv --windows
+```
+
+What to look for in the `--windows` table: ≥2 rest windows whose `tilt deg`
+genuinely differ (tens of degrees, not 0.3). If the per-window gains agree,
+orientation-independence is *earned* and the confidence cap lifts; if the
+fixed-bias signature appears instead, the scale-error model is wrong for this
+device and the record says so. Either outcome is a result — the refusal with a
+reason is worth as much as the pass. The record then has somewhere to go:
+`config/nodes.json`'s `calibration` object
+(`schemas/node-frame.schema.json#/$defs/calibrationRecord`), transcribed by a
+human — `attitude.reference_g` and `attitude.orientation_spread_deg` exist for
+exactly this measurement.
+
 A node that will never be moved — screwed to a shelf — can legitimately stop at
 step 1 and carry `confidence: low` forever. That is an honest description of
 what was measured, and it is what the archive's own node is doing.
