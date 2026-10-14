@@ -1,14 +1,36 @@
 # Calibration results — the `calibrated: false` era ends, with receipts
 
-**Status: ola 3 (2026-10-13 noche) — veredicto publicado `calibrated: "partial"`.**
-El dataset se corrigió (bug de ganancia) y se engordó (32 pares, 18 eventos),
-pero la revisión de la ola 3 destapó una discrepancia sin resolver entre la
-cadena interna de `fit_model.py` y la fórmula publicada de Si-Midorikawa en la
-estación de extrapolación — y mientras eso no se reconcilie, el stamp honesto
-es `partial`. Historia completa: ola 1 abajo (true/7.2%, fragil), ola 2
-(partial/−15.4%, con el bug de ganancia), ola 3 aquí. Cada número es
-reproducible: `python calibration/build_dataset.py`,
-`python calibration/fit_model.py`,
+**Status: ola 3 (2026-10-13 noche) — veredicto vigente `calibrated: "true"`,
+margen 92% (`calibration/fit_results.json`, `margin_pct: 91.96`).**
+
+> **Corrección de este encabezado (2026-10-14).** Antes decía `partial`, y
+> estaba bien que lo dijera: en el momento de escribirse, la revisión de la ola 3
+> había destapado una discrepancia entre la cadena interna de `fit_model.py` y la
+> fórmula publicada de Si-Midorikawa, y mientras no se reconciliara el stamp
+> honesto era `partial`. Esa discrepancia **resultó ser falsa** — un artefacto
+> de evaluar el holdout con la observación inflada por el bug de ganancia (ver
+> «la cadena NO tenía bug», más abajo). Retirada la discrepancia, la ola 3
+> terminó en `true`, y este encabezado nunca se actualizó: llegó a decir
+> `partial` mientras la línea 60 y `fit_results.json:339` decían `true`. El
+> artefacto de máquina y la línea 60 mandan.
+
+**Y el alcance del veredicto, que es lo que este encabezado debe dejar claro.**
+`true` describe **el modelo de atenuación PGV regional** ajustado contra 32
+pares del archivo, a 72–1093 km. **No** describe:
+
+- la rama PGA (el ajuste fue solo PGV);
+- el campo cercano < 30 km, que ningún dato venezolano constriñe;
+- el término de sitio del valle de Caracas;
+- **ni mucho menos las magnitudes de una sola estación**, y en particular las
+  de τ_c que producirá el teléfono. El ajuste nunca tocó τ_c ni MAG7tp3
+  («Dejar ausente», `calibration/corpus-proposal.md`). El scatter típico es de
+  ~0.5 dex (**×3.25 en PGV**) y el peor par de entrenamiento llega a −1.707
+  dex, sobre dos estaciones, una a 600–1100 km de las fuentes. Un `true` aquí
+  **no** es un aval para una magnitud estimada por un teléfono.
+
+Historia completa: ola 1 abajo (true/7.2%, frágil), ola 2 (partial/−15.4%, con
+el bug de ganancia), ola 3 aquí. Cada número es reproducible:
+`python calibration/build_dataset.py`, `python calibration/fit_model.py`,
 `python calibration/review_independent_check.py`.
 
 ---
