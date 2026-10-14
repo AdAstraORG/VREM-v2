@@ -92,6 +92,14 @@ export const DICT = {
   "feed.freshestLabel": ["Evento más reciente", "Most recent event"],
   "feed.frameLabel": ["Enlace", "Link"],
   "feed.countLabel": ["Eventos", "Events"],
+  "front.title": ["Frentes de onda y área sentida", "Wavefronts and felt area"],
+  "front.p": ["Frente de onda P (llega primero)", "P wavefront (arrives first)"],
+  "front.s": ["Frente de onda S (el fuerte va después)", "S wavefront (the strong shake follows)"],
+  "front.shake": ["Área donde se siente (MMI ≥ IV)", "Felt area (MMI ≥ IV)"],
+  "front.caveat": [
+    "Los frentes son arribos del modelo (iasp91 promedio): indican si la onda ya pasó o no, no el segundo exacto.",
+    "The rings are model arrivals (iasp91 average): they say whether the wave has passed, not the exact second.",
+  ],
   "detail.headingLabel": ["Detalle", "Detail"],
   "feed.freshestNone": ["ningún evento recibido", "no event received yet"],
   "feed.noEvents": [

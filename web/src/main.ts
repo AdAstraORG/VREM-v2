@@ -18,6 +18,7 @@
  *     datos".
  */
 
+import { frontsGeo } from "./fronts";
 import { MapView, type GeoCollection, type MapViewOptions } from "./map";
 import { DEFAULT_TIERS, mmiDescription, mmiRoman } from "../../physics/mmi";
 import { CLASS_STYLE, classifyMmi, legendRows } from "./intensity";
@@ -676,6 +677,26 @@ function renderLegend(): void {
   fresh.append(el("li", { class: "legend__row legend__row--history" }, t("fresh.history")));
   box.append(fresh);
 
+  // The wavefront layer, with the one caveat that makes it readable: the
+  // rings are model arrivals (iasp91 average), not measured ones.
+  box.append(el("h4", {}, t("front.title")));
+  const frontsUl = el("ul", { class: "legend" });
+  const frontRows: Array<[MessageKey, string, string]> = [
+    ["front.p", "#4f8ef7", "line"],
+    ["front.s", "#e05252", "line"],
+    ["front.shake", "#8fa3bd", "area"],
+  ];
+  for (const [key, color, shape] of frontRows) {
+    const li = el("li", { class: "legend__row" });
+    const sw = el("span", { class: `legend__swatch front-swatch front-swatch--${shape}` });
+    sw.style.background = color;
+    li.append(sw);
+    li.append(el("span", { class: "legend__band" }, t(key as MessageKey)));
+    frontsUl.append(li);
+  }
+  box.append(frontsUl);
+  box.append(p("muted", t("front.caveat")));
+
   box.append(el("h4", {}, t("base.title")));
   box.append(p("muted", t("base.source")));
   box.append(p("muted", t("base.offline")));
@@ -693,6 +714,16 @@ function paintMap(): void {
     markerClass: (record) => markerInputs(record).cls,
     markerMmi: (record) => markerInputs(record).mmi,
   });
+  paintFronts();
+}
+
+/** Wavefront rings (P blue, S red) and the predicted felt area, for every
+ *  event young enough. The radii come from the shared physics via
+ *  `fronts.ts`; painted at 1 Hz from the interval below, which is honest at
+ *  any zoom (the P front moves ~8 km per second) and cheap enough for a
+ *  phone that has to keep listening after an earthquake. */
+function paintFronts(): void {
+  mapView?.renderFronts(frontsGeo(orderedRecords(state), Date.now()));
 }
 
 /** Live predicted intensity at the viewer's point, for the detail panel.
@@ -1011,6 +1042,7 @@ async function bootInner(): Promise<void> {
   // earthquake; `Stream`'s 1 s watchdog already guarantees the *state* is
   // never stale even between these.
   setInterval(renderStatus, 1_000);
+  setInterval(paintFronts, 1_000);
   setInterval(() => {
     renderList();
     renderDetail();

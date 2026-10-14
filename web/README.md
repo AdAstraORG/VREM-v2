@@ -372,3 +372,14 @@ following it each time.
 rate limiting. Production needs a real reverse proxy in front of both this and
 the NET, which is also where the CORS question in the gap list gets settled
 properly.
+
+## Frentes de onda y área sentida (`src/fronts.ts`)
+
+Para cada evento fresco (< 5 min) el cliente dibuja los frentes P (azul) y S
+(rojo) — el radio donde cada onda llega *ahora mismo*, invertido por
+bisección de la tabla iasp91 (`physics/countdown.ts`) — y para cada evento
+de la última hora, el círculo de área sentida: el radio donde el modelo
+calibrado predice MMI IV, invertido de `predictAt` (la misma función que
+lee el panel de detalle: el mapa y el panel no pueden discrepar). Los
+anillos son arribos del MODELO (iasp91 promedio), no mediciones — la
+sacudida observada llega con los nodos de Phase 2.

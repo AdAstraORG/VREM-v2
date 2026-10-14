@@ -5,3 +5,5 @@ public/app.js.map
 public/vendor/
 node_modules/
 *.log
+# bun install lock (the package committed here is package-lock.json)
+bun.lock

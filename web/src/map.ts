@@ -36,6 +36,7 @@ import {
   ScaleControl,
   type GeoJSONSource,
 } from "maplibre-gl";
+import type { FrontsGeo } from "./fronts";
 import { CLASS_STYLE, markerSize, type IntensityClass } from "./intensity";
 import type { AlertRecord, DatumFreshness, Point, Translator } from "./types";
 import { HISTORY_AFTER_S } from "./model";
@@ -75,6 +76,7 @@ export interface MapViewOptions {
 
 const DISTANCE_SOURCE = "vrem-distance";
 const DISTANCE_LAYER = "vrem-distance-line";
+const FRONTS_SOURCE = "vrem-fronts";
 
 export class MapView {
   readonly map: MapLibreMap;
@@ -86,6 +88,7 @@ export class MapView {
   private pickMarker: Marker | null = null;
   private distanceMarker: Marker | null = null;
   private distanceLayerAdded = false;
+  private frontsAdded = false;
   private picking = false;
   private selectedId: string | null = null;
   private opts: MapViewOptions;
@@ -159,6 +162,7 @@ export class MapView {
     );
     this.map.on("style.load", () => {
       this.addDistanceLayer();
+      this.addFrontsLayers();
       this.addStateLabels();
       this.opts.onReady?.(this.map);
     });
@@ -189,6 +193,50 @@ export class MapView {
       },
     });
     this.distanceLayerAdded = true;
+  }
+
+  /** Wavefront rings (P blue, S red) and the predicted felt-area fill, one
+   *  feature per fresh event, written wholesale by `renderFronts`. The fill
+   *  goes in first so the rings draw on top of it. */
+  private addFrontsLayers(): void {
+    if (this.frontsAdded) return;
+    this.frontsAdded = true;
+    if (!this.map.getSource(FRONTS_SOURCE)) {
+      this.map.addSource(FRONTS_SOURCE, {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    this.map.addLayer({
+      id: "vrem-shake-fill",
+      type: "fill",
+      source: FRONTS_SOURCE,
+      filter: ["==", ["get", "kind"], "shake"],
+      paint: { "fill-color": "#8fa3bd", "fill-opacity": 0.22 },
+    });
+    this.map.addLayer({
+      id: "vrem-front-p",
+      type: "line",
+      source: FRONTS_SOURCE,
+      filter: ["==", ["get", "kind"], "p"],
+      paint: { "line-color": "#4f8ef7", "line-width": 2.5, "line-opacity": 0.85 },
+    });
+    this.map.addLayer({
+      id: "vrem-front-s",
+      type: "line",
+      source: FRONTS_SOURCE,
+      filter: ["==", ["get", "kind"], "s"],
+      paint: { "line-color": "#e05252", "line-width": 2.5, "line-opacity": 0.9 },
+    });
+  }
+
+  /** Wholesale repaint of the fronts layer. Called at ~1 Hz: the P front moves
+   *  ~8 km per second, so a second of granularity is honest at any zoom this
+   *  map allows, and the geometry cost stays bounded. */
+  renderFronts(collection: FrontsGeo): void {
+    if (!this.frontsAdded) return;
+    const src = this.map.getSource(FRONTS_SOURCE) as GeoJSONSource | undefined;
+    src?.setData(collection as never);
   }
 
   private addStateLabels(): void {
