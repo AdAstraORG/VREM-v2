@@ -50,3 +50,12 @@ desktop.ini
 node/daemon.json
 node/daemon-wal.jsonl
 node/*.jsonl
+
+# Audio prototype — generated binaries, untracked ON PURPOSE.
+# docs/audio-alerting.md 7.4: committing these would commit alert wording that
+# has not been reviewed yet, which is a safety surface. The WAVs re-render from
+# assets/audio/es-VE/lines.txt (which IS tracked — it is the reproducible part
+# and the thing under review). Ignoring them rather than merely leaving them
+# loose means `git status` stays honest and a broad stage cannot sweep them in.
+assets/**/*.wav
+assets/**/.rendered-as

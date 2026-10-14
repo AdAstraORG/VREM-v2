@@ -1,0 +1,55 @@
+# VREM audio alerting - es-VE countdown and announcements
+#
+# Rendered by tools/say.py (edge-tts), inherited from the gq-countdown-cn
+# estate. Voice: es-VE-SebastianNeural (Venezuelan Spanish, male).
+#
+#   C:\Python314\python.exe tools\say.py lines.txt out_dir \
+#       --voice es-VE-SebastianNeural --target-db -16.0
+#
+# ---------------------------------------------------------------------------
+# PART 1 - the spoken countdown
+#
+# The Chinese plugin splits a number into tens-prefix + unit + "second":
+#   30 -> 3x + x0 + second  =  三 十 秒
+#   20 -> 2x + x0 + second  =  二 十 秒
+# That economy (12 clips cover any ETA) is Chinese-specific. Spanish does not
+# decompose that way - "treinta segundos" is one phrase and cannot be assembled
+# from "trein" + "ta" + "segundos". So VREM stores WHOLE PHRASES per value.
+#
+# Only 30 / 20 / 10..1 are listed because those are the only values the long
+# countdown speaks. Every second in between is a ping (a sound effect, not
+# speech), and 0 is the arrival cue.
+# ---------------------------------------------------------------------------
+
+30     = treinta segundos
+20     = veinte segundos
+10     = diez
+9      = nueve
+8      = ocho
+7      = siete
+6      = seis
+5      = cinco
+4      = cuatro
+3      = tres
+2      = dos
+1      = uno
+arrive = llegó el sismo
+
+# ---------------------------------------------------------------------------
+# PART 2 - the announcements
+#
+# These map to GlobalQuake's four alert slots. Wording here is a PROPOSAL, not
+# a decision - it needs review by someone writing for a Venezuelan audience,
+# and it is the same text a real deployment would speak, so it is a safety
+# surface, not a string.
+#
+#   eew_warning  the headline alert: high certainty, strong shaking on land
+#   felt         shaking is expected at your location (starts the countdown)
+#   intensify    the first, milder alert, before the shaking threshold
+#   felt_strong  strong shaking expected at your location
+# ---------------------------------------------------------------------------
+
+eew_warning = alerta de sismo
+felt        = se esperan sacudidas
+intensify   = mantén la calma
+felt_strong = aléjate de las ventanas
