@@ -16,6 +16,14 @@
 #   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
+#   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
+#
+# The android suite is the only one with an EXTERNAL dependency: a JDK, the
+# Android SDK and the committed wrapper. When any of those is absent it prints
+# SKIPPED and the gate stays green, because a missing toolchain is not a
+# regression -- but it never prints OK, because a gate that reports success
+# without running anything is worse than one that reports nothing. The same
+# reasoning as the node floor's data dependency, stated for the same reason.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -75,6 +83,49 @@ py_suite() { # label floor runner...
 
 section() { printf '\n=== %s ===\n' "$1"; }
 
+# The Android parity suite. Unlike every other suite here it can be UNRUNNABLE
+# rather than failing, so it gets a third outcome: SKIPPED, stated out loud.
+#
+# `sh ./gradlew` rather than `./gradlew`: on Windows git records mode 100644 and
+# the exec bit is lost, so a direct invocation fails with "Permission denied" on
+# a checkout that is perfectly fine. The shell script is POSIX sh either way.
+android_suite() { # label min_tests
+  local dir="apps/android" out status xml tests fails errs
+  section "$1 (gradle)"
+  if [ ! -f "$dir/gradlew" ]; then
+    echo "no $dir/gradlew -- the wrapper is not committed"
+    summary+="  $1: SKIPPED (no gradle wrapper)"$'\n'
+    return
+  fi
+  if [ ! -f "$dir/local.properties" ] && [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+    echo "no $dir/local.properties and no ANDROID_HOME / ANDROID_SDK_ROOT"
+    summary+="  $1: SKIPPED (no Android SDK)"$'\n'
+    return
+  fi
+  if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1; then
+    echo "no java on PATH and no JAVA_HOME"
+    summary+="  $1: SKIPPED (no JDK)"$'\n'
+    return
+  fi
+  xml="$dir/app/build/test-results/testDebugUnitTest"
+  rm -rf "$xml"   # so a stale report cannot be read as this run's
+  out=$(cd "$dir" && sh ./gradlew :app:testDebugUnitTest --console=plain 2>&1)
+  status=$?
+  echo "$out" | tail -5
+  # Counted from the JUnit XML, not from the exit code: a build that reports
+  # zero tests and exits 0 is precisely the silent pass this guard exists for,
+  # and it is what a mis-scoped task filter produces.
+  tests=$(grep -h -o 'tests="[0-9]*"'    "$xml"/*.xml 2>/dev/null | grep -oE '[0-9]+' | awk '{s+=$1} END {print s+0}')
+  fails=$(grep -h -o 'failures="[0-9]*"' "$xml"/*.xml 2>/dev/null | grep -oE '[0-9]+' | awk '{s+=$1} END {print s+0}')
+  errs=$(grep -h -o 'errors="[0-9]*"'    "$xml"/*.xml 2>/dev/null | grep -oE '[0-9]+' | awk '{s+=$1} END {print s+0}')
+  if [ "$status" -eq 0 ] && [ "${tests:-0}" -ge "$2" ] && [ "${fails:-0}" -eq 0 ] && [ "${errs:-0}" -eq 0 ]; then
+    summary+="  $1: OK ($tests tests, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED ($tests tests, $fails failures, $errs errors, exit $status)"$'\n'
+    fail=1
+  fi
+}
+
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
@@ -86,6 +137,12 @@ rust_suite "physics" "physics rust twin" 13
 # to lower the floor.
 py_suite   "node suite" 393 node/run_all.py
 bun_suite  "web"      "web suite"         97
+# 4 = the golden-vector scenarios in the suite today. This is the pin between
+# the Kotlin port and the Python reference, so a DROPPING count means the pin
+# got looser -- a finding, not a floor to lower. Regenerating the vectors to
+# make a red test green unpins every published threshold (see
+# apps/android/README.md); the port moves, never the reference.
+android_suite "android parity" 4
 
 section "verdict"
 printf '%s' "$summary"
