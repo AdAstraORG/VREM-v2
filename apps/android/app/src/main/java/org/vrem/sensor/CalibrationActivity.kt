@@ -157,10 +157,13 @@ class CalibrationActivity : Activity(), SensorEventListener {
         lastCalibration = null
         calibrator = null
         accelTs.clear()
-        // The button must SURVIVE setUi: passing null there clears `onAction`
-        // and hides the view, which left this step with no way forward — the
-        // tick set isEnabled on a GONE button whose action was null. The gate
-        // is the stillness hold, so it stays disabled until tick() reveals it.
+        // setUi() only ever NULLS `onAction` (on the null-button-text path);
+        // it never assigns one. So the action has to be set here, and the
+        // button text must be non-null so setUi does not clear it or hide the
+        // view. Previously this passed null: the action was wiped and the
+        // button hidden, and the tick could only toggle isEnabled on a GONE
+        // button whose action was null -- no way out of this screen.
+        onAction = { enterRest(1) }
         setUi("Apoya el teléfono sobre una superficie estable",
             "Mide su calibración", "Empezar", false)
         setSecondary(null)
@@ -430,20 +433,24 @@ class CalibrationActivity : Activity(), SensorEventListener {
                         actionButton.isEnabled = ready
                         bigView.text = "Apoya el teléfono sobre una superficie estable"
                         detailView.text = if (ready) {
-                            "inclinación %.0f° · quieto. Puedes empezar.".format(tiltDeg)
-                        } else {
-                            "inclinación %.0f° · quieto %d/%d s — cualquier ángulo vale, lo que importa es que esté quieto".format(
-                                tiltDeg, held / 1000, stillRequiredMs / 1000,
-                            )
-                        }
+                        "inclinación %.0f° · quieto. Puedes empezar. (movimiento %.2f mg, puerta %.2f mg)"
+                            .format(tiltDeg, lastEnvG * 1000.0, floorGateG * 1000.0)
                     } else {
-                        stillSinceMs = 0
-                        progress.progress = 0
-                        actionButton.isVisible = false
-                        actionButton.isEnabled = false
-                        bigView.text = "Apoya el teléfono sobre una superficie estable"
-                        detailView.text = "se detecta movimiento — espera…"
+                        "inclinación %.0f° · quieto %d/%d s — cualquier ángulo vale, lo que importa es que esté quieto (movimiento %.2f mg, puerta %.2f mg)".format(
+                            tiltDeg, held / 1000, stillRequiredMs / 1000,
+                            lastEnvG * 1000.0, floorGateG * 1000.0,
+                        )
                     }
+                } else {
+                    stillSinceMs = 0
+                    progress.progress = 0
+                    actionButton.isVisible = false
+                    actionButton.isEnabled = false
+                    bigView.text = "Apoya el teléfono sobre una superficie estable"
+                    detailView.text = "se detecta movimiento — espera… (movimiento %.2f mg, puerta %.2f mg)".format(
+                        lastEnvG * 1000.0, floorGateG * 1000.0,
+                    )
+                }
                 }
                 Step.REST -> {
                     if (!still) {
