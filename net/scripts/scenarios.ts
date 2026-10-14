@@ -46,7 +46,7 @@ interface ScenarioFixture {
 
 interface MunicipioPoint { state: string; municipio: string; lat: number; lon: number; code: number }
 
-const MODEL_REF = "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)";
+const MODEL_REF = "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; docs/calibration-results.md)";
 
 function provenance(kind: "model", extra: Record<string, unknown> = {}) {
   // D5: a model stamp states its calibration. The Wu relation is NOT
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
         ...provenance("model"),
       };
     });
-    record.derived["ground_motion"] = { nearest_places: groundMotion, model: "wu-attenuation@1" };
+    record.derived["ground_motion"] = { nearest_places: groundMotion, model: "wu-attenuation@2-ve" };
 
     // 4. Stated confidence — the honest core of D3.
     const strongest = groundMotion[0];
