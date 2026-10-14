@@ -33,13 +33,13 @@ import type { AlertRecord, DatumFreshness, Point, SourceHealthView } from "./typ
  *  the reference `docs/data-model.md` uses for the same model, because it is
  *  the same model — `physics/shaking.ts`, Wu et al. as implemented by JMA 1999
  *  (see that file's header). */
-export const GROUND_MOTION_MODEL_REF = "wu-attenuation@1";
+export const GROUND_MOTION_MODEL_REF = "wu-attenuation@2-ve";
 
 export type ProvKind = "measured" | "source" | "model";
 
 export interface Provenance {
   kind: ProvKind;
-  /** `wu-attenuation@1`, a source id, or an instrument name. */
+  /** `wu-attenuation@2-ve`, a source id, or an instrument name. */
   ref: string;
   /** What produced the value, in one clause. */
   note?: string;
@@ -268,7 +268,7 @@ export function summariseSources(state: ClientState): {
  * `record.derived` is empty on everything the NET produces today
  * (`net/src/normalise.ts` writes `derived: {}`), so the client does the ground
  * motion itself using the shared model. That is the correct division for now
- * and it is stamped honestly: `kind: "model"`, `model_ref: "wu-attenuation@1"`,
+ * and it is stamped honestly: `kind: "model"`, `model_ref: "wu-attenuation@2-ve"`,
  * and the caveat that the model is not calibrated for Venezuela travels with
  * the number to the screen (`intensity.ts` / `main.ts`).
  *

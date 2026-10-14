@@ -284,14 +284,14 @@ describe("derived data keeps whatever provenance it carries", () => {
     r.derived = {
       predicted_pga_gal: {
         value: 8.4,
-        provenance: { kind: "model", model_ref: "wu-attenuation@1", age_ms: 42_000 },
+        provenance: { kind: "model", model_ref: "wu-attenuation@2-ve", age_ms: 42_000 },
       },
     };
     const [entry] = derivedEntries(r);
     expect(entry!.name).toBe("predicted_pga_gal");
     expect(entry!.value).toBe(8.4);
     expect(entry!.provenance.kind).toBe("model");
-    expect(entry!.provenance.ref).toBe("wu-attenuation@1");
+    expect(entry!.provenance.ref).toBe("wu-attenuation@2-ve");
     expect(entry!.provenance.inherited).toBe(true);
   });
 
