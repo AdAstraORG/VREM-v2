@@ -147,6 +147,62 @@ never grounds an alert on its own. Alert wording for detections
 (*magnitud estimada, no calibrada*) is Phase 2 presentation, driven by this
 field — not by string-matching a type.
 
+## D6 — `calibration.status` and its reason list may not contradict
+
+**Decision.** The calibration record's reason list is split in two, and `status`
+becomes strictly derived:
+
+- **`status` is binary and derived.** `calibrated` iff a gain was measured and is
+  usable at its recorded attitude (`confidence` ∈ low/medium/high); `refused`
+  otherwise (`confidence: none`). The two are exact complements — nothing else
+  moves `status`.
+- **`refused[]` belongs to `refused` only.** Non-empty and required when
+  `status: "refused"`; **absent** when `status: "calibrated"`.
+- **`caveats[]` is new.** The reasons that qualify a *usable* calibration without
+  invalidating it. May appear on either status.
+
+Mapping from the codes the protocol emits today:
+
+| `caveats[]` — the gain stands, its scope is stated | `refused[]` — the gain was not taken |
+|---|---|
+| `single-attitude` (caps confidence at `low`) | `no-rest-window` |
+| `gyro-indeterminate` (the gyro only; never touches the gain) | `gain-implausible` |
+| `drift-span-too-short` (no expiry was measurable) | `gain-unstable` |
+| | `fixed-bias-signature` |
+
+**Why.** The app emitted `status: "calibrated"` on a record carrying a non-empty
+`refused` array — and it was not wrong, which is the problem. One list was doing
+two jobs: the reasons a calibration was **not taken**, and the reasons it was
+taken but **scoped**. A consumer reading only `status` saw a clean bill of health;
+one reading only `refused` saw a failure; both read the same record. That is the
+false-confidence failure this module exists to prevent, moved one level up. The
+registry reads `calibration.status` to decide whether a node's amplitudes may be
+read as calibrated, so the ambiguity is not cosmetic.
+
+`bc00984` sharpened it rather than settling it. A six-minute session now appends
+`drift-span-too-short` — a statement that no expiry could be *measured* — while
+the gain it just measured is perfectly usable and `status` reads `calibrated`.
+The two halves of that record disagree about whether anything was refused.
+
+**Enforcement.** The schema is tightened so it cannot regress:
+`if status == "calibrated"` → `refused` must be **absent**, `confidence` ∈
+[low, medium, high], `device` + `attitude` required; `if status == "refused"` →
+`refused` required.
+
+**Found with it — a schema bug.** `expiry.drift_mg_per_day` carries `minimum: 0`,
+but the producer emits a **signed** slope (the A9 Pro run produced −8624 mg/day).
+The schema rejects a value the producer produces. The bound goes; the sign is the
+measurement.
+
+**Consequences.** Three halves, serial, and the reference moves first:
+`schemas/node-frame.schema.json` (ownership resolved to the orchestrator for this
+change), then `node/noise/calibrate.py` (A3 — the reference), then
+`apps/android/app/src/main/java/org/vrem/sensor/calibrate/Calibration.kt` with
+regenerated golden vectors (App). Vectors are `calibrate.py`'s output, so the port
+cannot move before it. **Nothing in this decision changes what is measured** —
+only which list a reason lands in, and therefore what `status` is allowed to
+claim.
+
 ---
 
 # Part B — Open decisions (delegated)
