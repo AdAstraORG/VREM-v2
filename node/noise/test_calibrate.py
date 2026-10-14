@@ -44,6 +44,7 @@ import calibrate as C  # noqa: E402
 import synthetic as S  # noqa: E402
 
 FS = 20.0
+DAY = 86400.0
 G0 = S.G0
 FLOOR = S.SITE_FLOOR_MS2          # 3.83 mg in m/s^2
 
@@ -300,7 +301,6 @@ def test_one_attitude_is_not_enough():
 def test_expiry():
     section("the calibration measures its own expiry date")
 
-    DAY = 86400.0
     # three windows two days apart, the device's gain creeping 0.1% per day.
     # The shake sits immediately BEFORE each time jump so the jump lands on a
     # fresh rest window rather than stretching one across two days.
@@ -349,6 +349,96 @@ def test_expiry():
     check("one window yields no drift rate, rather than a guessed one",
           one.drift_mg_per_day is None and one.recalibrate_after_days is None,
           "a single point is not a trend")
+
+
+def test_expiry_refuses_a_span_it_cannot_support():
+    section("a per-day rate is refused on a span measured in minutes")
+
+    # Reproduced from the field, 2026-10-14: a real A9 Pro, three rest windows
+    # inside one guided sitting, published -8624 mg/day and an expiry of
+    # 0.00027 days -- "recalibrate 23 seconds after you calibrated". The gain
+    # creeping here is deliberately similar in *rate* to the archive's 3.25
+    # mg/day, so the only thing wrong with the old answer was the interval it
+    # was divided by: minutes, labelled as days.
+    MIN = 60.0
+    sitting = (
+        shift(rest_window(gain=0.9180, seconds=60.0, seed=330), 0.0)
+        + shift(shake_window(seconds=12.0, seed=331), 60.0)
+        + shift(rest_window(gain=0.91793, seconds=60.0, seed=332), 2 * MIN)
+        + shift(shake_window(seconds=12.0, seed=333), 2 * MIN + 60.0)
+        + shift(rest_window(gain=0.91786, seconds=60.0, seed=334), 4 * MIN)
+    )
+    s, c = run(sitting)
+    check("the six-minute sitting does produce three rest windows",
+          s.rest_windows == 3, f"({s.rest_windows} windows)")
+    wins = c.windows()
+    span_s = max(w["t_start"] for w in wins) - min(w["t_start"] for w in wins)
+    check("...and those windows really do span minutes, not a day",
+          0 < span_s < C.DRIFT_MIN_SPAN_DAYS * DAY,
+          f"(first to last window is {span_s/60:.1f} min; the floor is "
+          f"{C.DRIFT_MIN_SPAN_DAYS:.0f} day)")
+    check("NO drift rate is published from a span of minutes",
+          s.drift_mg_per_day is None, f"({s.drift_mg_per_day})")
+    check("...and therefore no expiry date",
+          s.recalibrate_after_days is None, f"({s.recalibrate_after_days})")
+    check("...and the record carries neither",
+          s.to_record()["expiry"]["drift_mg_per_day"] is None
+          and s.to_record()["expiry"]["recalibrate_after_days"] is None)
+    check("the refusal is explicit, not a silent null",
+          any("mg/day drift rate was NOT measured" in r for r in s.refused),
+          f"({[r[:60] for r in s.refused]})")
+    check("...and it says how short the span was and what was needed",
+          any(f"{span_s/60:.0f} min, less than the 1 day" in r
+              and "overnight" in r for r in s.refused),
+          f"(the reason -- {span_s/60:.0f} min -- and what would measure it)")
+    check("...and refusing the expiry does not spoil the gain",
+          s.accel_gain is not None and s.usable,
+          f"(gain {s.accel_gain}, confidence {s.confidence}) -- the expiry "
+          f"is a separate claim from the calibration")
+
+    # the threshold itself: the same device, the same creep, one day apart.
+    # Just under the floor refuses and just over it publishes -- so the gate
+    # is the span, not the size of the answer.
+    def creeping_over(days, seed):
+        step = 0.00007 * days
+        return (shift(rest_window(gain=0.9180, seconds=60.0, seed=seed), 0.0)
+                + shift(shake_window(seconds=12.0, seed=seed + 1), 60.0)
+                + shift(rest_window(gain=0.9180 - step, seconds=60.0,
+                                    seed=seed + 2), days * DAY)
+                + shift(shake_window(seconds=12.0, seed=seed + 3),
+                        days * DAY + 60.0)
+                + shift(rest_window(gain=0.9180 - 2 * step, seconds=60.0,
+                                    seed=seed + 4), 2 * days * DAY))
+
+    under, _ = run(creeping_over(0.45, 340))
+    check("a span of 21 h is still under a day, and still refuses",
+          under.drift_mg_per_day is None
+          and under.recalibrate_after_days is None
+          and any("was NOT measured" in r for r in under.refused),
+          f"(windows 0 to {0.45*DAY:.0f}s)")
+
+    over, _ = run(creeping_over(0.55, 350))
+    check("...and a span of 26 h crosses the floor and publishes",
+          over.drift_mg_per_day is not None
+          and abs(over.drift_mg_per_day) > 0.05,
+          f"(windows 0 to {1.1*DAY:.0f}s -> "
+          f"{over.drift_mg_per_day:.3f} mg/day)")
+    check("...with no refusal once the span supports it",
+          not any("mg/day drift rate" in r for r in over.refused),
+          f"({over.refused})")
+
+    # Fewer than three windows is a different, already-documented absence
+    # ("one point is not a trend"), and it stays silent: the protocol did not
+    # decline a claim here, there was never a trend to decline.
+    two, _ = run(concat(
+        shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=360), 0.0),
+        shift(shake_window(seconds=12.0, seed=361), 60.0),
+        shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=362), 5 * DAY),
+    ))
+    check("two windows across five days publish no rate and raise no refusal",
+          two.drift_mg_per_day is None
+          and not any("mg/day" in r for r in two.refused),
+          f"({two.rest_windows} windows -- one point is not a trend)")
 
 
 def test_bias_signature():
@@ -689,6 +779,7 @@ def main() -> int:
     test_orientation_independence()
     test_one_attitude_is_not_enough()
     test_expiry()
+    test_expiry_refuses_a_span_it_cannot_support()
     test_bias_signature()
     test_confidence_ladder()
     test_cannot_tell()
