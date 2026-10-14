@@ -4,11 +4,21 @@
 
     python apps/android/golden/gen_golden.py          # from the repo root
 
-Emits apps/android/app/src/test/resources/golden/scenarios.json: for each
-deterministic scenario, the exact sample sequence and the exact verdict the
-reference implementation (`node/noise/calibrate.py`) produces on it. The Kotlin
-test (`GoldenParityTest.kt`) feeds the same samples to the port and asserts the
-same verdict to within float tolerance.
+Writes into apps/android/app/src/test/resources/golden/, three files per run and
+one per scenario, none of them JSON -- the JVM unit tests must not depend on
+org.json, which android.jar stubs out:
+
+    index.properties                    scenarios=<name>,check_scenarios=<name>
+    <name>.samples.csv                  t,ax,ay,az,lx,ly,lz,gx,gy,gz
+    <name>.expected.properties          the verdict, key=value (empty = null)
+    <name>.check.csv                    t,ax,ay,az,calibrated_mean
+    <name>.check.expected.properties    fired,off_pct,held_s
+
+The expected values ARE the reference implementation's
+(`node/noise/calibrate.py`): for each deterministic scenario, the exact sample
+sequence and the exact verdict it produces. The Kotlin test
+(`GoldenParityTest.kt`) feeds the same samples to the port and asserts the same
+verdict to within float tolerance.
 
 The contract: if this generator's expected values and the Kotlin port ever
 disagree, one of the two implementations has drifted — and the port's numbers
