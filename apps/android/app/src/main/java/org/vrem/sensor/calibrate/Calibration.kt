@@ -41,6 +41,10 @@ data class Calibration(
     var orientationSpreadDeg: Double? = null,
     var confidence: String = "none",            // none | low | medium | high
     val refusals: MutableList<Refusal> = mutableListOf(),
+    /** Reasons that QUALIFY a usable calibration without invalidating it
+     *  (D6): the gain stands, its scope is stated. May appear on either
+     *  status; `refused[]` appears only on refused records. */
+    val caveats: MutableList<Refusal> = mutableListOf(),
     /** What the device was resting on when the gain was fitted (unit gravity). */
     var referenceG: DoubleArray? = null,
 ) {
@@ -80,10 +84,12 @@ data class Calibration(
         driftMgPerDay?.let { expiry["drift_mg_per_day"] = it }
         recalibrateAfterDays?.let { expiry["recalibrate_after_days"] = it }
 
-        return mapOf(
-            // `status` states what happened: calibrated (measured, trusted) or
-            // refused (measured and unusable). "Never measured" is the record
-            // being absent entirely — there is no third way to say it.
+        // D6 (docs/phase1-decisions.md): status is binary and derived;
+        // `refused[]` belongs to refused records ONLY — a calibrated record
+        // never carries a refusal, because a consumer reading only `status`
+        // and one reading only `refused[]` must not see different verdicts.
+        // The scoping reasons travel in `caveats[]` instead.
+        val rec = linkedMapOf<String, Any?>(
             "status" to if (usable) "calibrated" else "refused",
             "measured_at_utc" to (measuredAt?.let { isoUtc(it) } ?: ""),
             "measured_by" to "vrem-s-app (self-measurement; human acceptance happens at registration)",
@@ -92,8 +98,10 @@ data class Calibration(
             "site" to site,
             "attitude" to attitude,
             "expiry" to expiry,
-            "refused" to refusals.map { "${it.code}: ${it.message}" },
         )
+        if (!usable) rec["refused"] = refusals.map { "${it.code}: ${it.message}" }
+        if (caveats.isNotEmpty()) rec["caveats"] = caveats.map { "${it.code}: ${it.message}" }
+        return rec
     }
 
     companion object {

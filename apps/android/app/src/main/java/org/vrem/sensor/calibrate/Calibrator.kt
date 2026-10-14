@@ -329,7 +329,7 @@ class Calibrator(
                 quietFrac >= GYRO_QUIET_FRAC -> "quiet"
                 quietFrac <= GYRO_LOUD_FRAC -> "loud"
                 else -> {
-                    cal.refusals.add(
+                    cal.caveats.add(
                         Calibration.Refusal(
                             "gyro-indeterminate",
                             "el giroscopio pasó el %.0f%% del tiempo en su estado silencioso — ni silencioso (necesita %.0f%%) ni ruidoso (necesita %.0f%% o menos), así que no se ofrece conclusión alguna del giroscopio"
@@ -364,9 +364,9 @@ class Calibrator(
                 // measurement rather than as the reason.
                 val hrs = span * 24.0
                 val spanS = if (hrs >= 1.0) "%.1f h".format(hrs) else "%.0f min".format(hrs * 60)
-                cal.refusals.add(
+                cal.caveats.add(
                     Calibration.Refusal(
-                        "drift-span-refused",
+                        "drift-span-too-short",
                         "no se midió una tasa de deriva en mg/día: las %d ventanas de reposo abarcan %s, menos del %d día que 'por día' necesita. Una pendiente ajustada sobre minutos y reportada por día es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento — un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
                             .format(good.size, spanS, DRIFT_MIN_SPAN_DAYS.toInt()),
                     ),
@@ -417,7 +417,7 @@ class Calibrator(
             } else {
                 "las %d ventanas de reposo estuvieron dentro de %.1f° de una misma actitud".format(good.size, osd)
             }
-            cal.refusals.add(
+            cal.caveats.add(
                 Calibration.Refusal(
                     "single-attitude",
                     "la independencia de orientación NO fue demostrada: $why. La ganancia vale SOLO para esta actitud. Un error de escala y un sesgo fijo se ven idénticos en una actitud — levantar el teléfono y apoyarlo de otro modo es lo que los separa, y aquí no ocurrió",

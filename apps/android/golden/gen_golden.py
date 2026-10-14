@@ -146,7 +146,7 @@ def refusal_codes(py_cal):
         ("orientation-independence was NOT", "single-attitude"),
         ("the gain differs by", "fixed-bias-signature"),
         ("gyro spent", "gyro-indeterminate"),
-        ("a mg/day drift rate was NOT measured", "drift-span-refused"),
+        ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
     ]
     codes = []
     for msg in py_cal.refused:
