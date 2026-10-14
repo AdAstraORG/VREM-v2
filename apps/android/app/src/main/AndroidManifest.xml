@@ -1,8 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Asked for explicitly on the consent screen, and declinable: without it
+         the node still runs, it just loses continuity during idle hours. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:allowBackup="true"
@@ -21,5 +26,22 @@
             android:name=".CalibrationActivity"
             android:exported="false"
             android:label="Calibración" />
+        <activity
+            android:name=".ConsentActivity"
+            android:exported="false"
+            android:label="Nodo VREM-S" />
+        <activity
+            android:name=".CalibrationExportActivity"
+            android:exported="false"
+            android:label="Registro de calibración" />
+
+        <!-- The node daemon. foregroundServiceType is required from API 34, and
+             "connectedDevice" is the honest one: this service exists because it
+             is uploading to a NET, not because it is doing work in the
+             foreground on the user's behalf. -->
+        <service
+            android:name=".NodeService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

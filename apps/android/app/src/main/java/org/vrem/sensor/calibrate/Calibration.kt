@@ -122,5 +122,34 @@ data class Calibration(
             val m = if (mp < 10) mp + 3 else mp - 9
             return Triple(((if (m <= 2) y + 1 else y)).toInt(), m.toInt(), d.toInt())
         }
+
+        /**
+         * The inverse of [isoUtc]: `YYYY-MM-DDTHH:MM:SSZ` → epoch seconds.
+         *
+         * `null` on anything it does not recognise, rather than a guess. A
+         * frame's `window` bounds are computed from the node's own stamps, so
+         * a stamp it cannot read is a bug worth seeing rather than a window
+         * silently clamped to the epoch.
+         */
+        fun parseIsoUtc(s: String): Double? {
+            if (s.length != 20 || s[4] != '-' || s[7] != '-' || s[10] != 'T' ||
+                s[13] != ':' || s[16] != ':' || s[19] != 'Z'
+            ) return null
+            val y = s.substring(0, 4).toIntOrNull() ?: return null
+            val mo = s.substring(5, 7).toIntOrNull() ?: return null
+            val d = s.substring(8, 10).toIntOrNull() ?: return null
+            val h = s.substring(11, 13).toIntOrNull() ?: return null
+            val mi = s.substring(14, 16).toIntOrNull() ?: return null
+            val se = s.substring(17, 19).toIntOrNull() ?: return null
+            if (mo !in 1..12 || d !in 1..31 || h !in 0..23 || mi !in 0..59 || se !in 0..60) return null
+            val yAdj = (if (mo <= 2) y - 1 else y).toLong()
+            val era = Math.floorDiv(yAdj, 400L)
+            val yoe = yAdj - era * 400
+            val mp = (if (mo > 2) mo - 3 else mo + 9).toLong()
+            val doy = (153 * mp + 2) / 5 + d - 1
+            val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+            val days = era * 146097L + doe - 719468L
+            return days * 86400.0 + h * 3600 + mi * 60 + se
+        }
     }
 }

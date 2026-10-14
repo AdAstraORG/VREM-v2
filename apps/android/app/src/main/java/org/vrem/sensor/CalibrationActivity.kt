@@ -321,18 +321,29 @@ class CalibrationActivity : Activity(), SensorEventListener {
     }
 
     private fun copyRecord(cal: Calibration) {
-        val json = JSONObject(cal.toRecord().mapValues { it.value }).toString(2)
-        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("calibration", json))
+        // The registry shape, not the raw record: `config/nodes.json` wants the
+        // object under a `calibration` key, and pasting the bare record into an
+        // entry gets it wrong in a way the schema will catch only later.
+        val json = org.vrem.sensor.node.CalibrationExporter.registryEntry(
+            cal.toRecord(),
+            measuredBy = null,
+        )
+        copyToClipboard("calibration", json)
         detailView.text = detailView.text.toString() + "\n\n(registro copiado — envíalo al operador)"
     }
 
     private fun saveRecord(cal: Calibration) {
+        val json = org.vrem.sensor.node.Json.encodePretty(cal.toRecord())
         getSharedPreferences("calibration", MODE_PRIVATE)
             .edit()
-            .putString("record", JSONObject(cal.toRecord().mapValues { it.value }).toString())
+            .putString("record", json)
             .putLong("saved_at_ms", System.currentTimeMillis())
             .apply()
+        // ... and into the node's own store, so the export screen has it and
+        // the drift alarm has a fitted mean to watch after a restart.
+        val ns = org.vrem.sensor.node.NodeSettings(this)
+        ns.calibrationRecordJson = json
+        cal.accelMagnitudeMean?.let { if (it > 0) ns.calibratedMean = it }
     }
 
     // -- sensors -----------------------------------------------------------
