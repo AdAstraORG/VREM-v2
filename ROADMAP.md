@@ -98,15 +98,16 @@ stream directly. See `docs/sensor-inventory.md`.
       physics with taper to the published relation below 72 km
       (`docs/calibration-results.md`, `calibration/corpus-proposal.md`).
       Follow-up: station term + second reserved intermediate-depth event.
-- [ ] **Build the sensor-node → VREM-NET transport (flagged, unowned).**
-      `docs/legacy-plan.md` LP5 / `docs/legacy-fit.md` §5.1: VREM-S is
-      LAN-only, and the P2P relay carries alert *delivery*, not sensor
-      *ingest*. This is **new work, not a port**, and Phase 2 is entirely
-      about sensor nodes — it needs an owner before anything else here moves.
-      Design seed: nodes buffer locally and upload on reconnect; the NET stays
-      authoritative (`store.py` pattern).
-- [ ] Promote the **phone accelerometer** to a first-class sensor node — it is
-      our only real-time-capable instrument today (prior art: MyShake).
+- [ ] **Build the sensor-node → VREM-NET transport.**
+      **Owner: A2** (`wt-transport`). The contract (`docs/node-transport.md`) is
+      the first deliverable — frame format, identity, clock drift, rate limits,
+      buffering semantics. See [`PROMPT-A2-transport.md`](../PROMPT-A2-transport.md).
+- [ ] **Promote the phone accelerometer to a first-class sensor node.**
+      **Owner: App** (`wt-app`). Extend the existing Kotlin app `VREM-S`
+      (`D:\dev\VREM\VREM-S\`) to do guided calibration (Phase 1, no transport
+      needed) and later decimate + POST directly to VREM-NET (Phase 2, builds
+      against A2's contract). Eliminates the PC daemon. Plan:
+      [`docs/node-app-plan.md`](./docs/node-app-plan.md).
 - [ ] **Wake the dormant Mérida cluster** — ~14 citizen stations are registered
       around the Andes but publishing nothing. Reconnecting hardware beats
       buying it.
