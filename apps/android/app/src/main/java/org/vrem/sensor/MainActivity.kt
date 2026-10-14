@@ -56,11 +56,16 @@ class MainActivity : Activity(), SensorEventListener {
             text = "Iniciar retransmision"
             setOnClickListener { if (running) stopBroadcast() else startBroadcast() }
         }
+        val calibrateButton = Button(this).apply {
+            text = "Calibrar dispositivo"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, CalibrationActivity::class.java)) }
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(endpointText)
         root.addView(statusText)
         root.addView(toggleButton)
+        root.addView(calibrateButton)
         setContentView(root)
         updateEndpoint()
     }
