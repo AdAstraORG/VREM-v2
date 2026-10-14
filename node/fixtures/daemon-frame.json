@@ -1,0 +1,80 @@
+{
+  "clock": {
+    "offset_estimate_ms": -2100,
+    "source": "none",
+    "synced": false,
+    "uptime_s": 86400
+  },
+  "delivery": "live",
+  "detections": [
+    {
+      "classification": "leve",
+      "detection_id": "vrem-ve-test01-1791932400000",
+      "magnitude": {
+        "provenance": {
+          "age_ms": 2000,
+          "calibrated": false,
+          "kind": "model",
+          "model_ref": "wu-kanamori-single-station@1"
+        },
+        "uncalibrated": true,
+        "value": 4.2
+      },
+      "method": "onsite-eew-single-station",
+      "origin_time_utc": "2026-10-13T23:00:00Z",
+      "p_snr": 5.2,
+      "provenance": {
+        "kind": "measured",
+        "source_ref": "vrem-ve-test01"
+      },
+      "tau_c_s": 12.5
+    }
+  ],
+  "frame_id": "00000000-0000-4000-8000-000000000000",
+  "health": {
+    "buffered_observations": 0,
+    "last_upload_utc": "2026-10-13T18:59:00Z"
+  },
+  "node": {
+    "consent": {
+      "granted": true,
+      "granted_at_utc": "2026-10-01T00:00:00Z",
+      "policy_version": 1,
+      "scope": "sensing"
+    },
+    "hardware": {
+      "model": "Test Pixel",
+      "sensors": [
+        "accelerometer"
+      ]
+    },
+    "node_id": "vrem-ve-test01",
+    "site": {
+      "latitude": 8.5936,
+      "longitude": -71.1473,
+      "placement": "table"
+    },
+    "software": {
+      "name": "vrem-node-daemon",
+      "version": "0.1.0"
+    }
+  },
+  "observations": [
+    {
+      "peak_g": 0.012345,
+      "provenance": {
+        "kind": "measured",
+        "source_ref": "vrem-ve-test01"
+      },
+      "samples": 20,
+      "sensor": "linear_acceleration",
+      "t_utc": "2026-10-13T19:00:00Z"
+    }
+  ],
+  "schema_version": 1,
+  "sent_at_utc": "2026-10-13T23:00:01Z",
+  "window": {
+    "end_utc": "2026-10-13T23:00:00Z",
+    "start_utc": "2026-10-13T22:59:58Z"
+  }
+}

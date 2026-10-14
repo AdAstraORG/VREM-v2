@@ -1,0 +1,14 @@
+{
+  "_comment": "node/daemon.py's config — copy to node/daemon.json (gitignored: it carries the bearer token) and fill in. The NET stores only sha256(token); the token itself lives here and on the node. Registering the node in config/nodes.json is a separate, human act (docs/node-transport.md 3) — until then every frame lands in unregistered quarantine, which is retained with full provenance and never reaches the record store. The daemon refuses to start unless consent.granted is true.",
+  "node_id": "vrem-ve-000000",
+  "token": "PASTE-THE-TOKEN-HERE (generate: python -c \"import secrets; print(secrets.token_urlsafe(32))\")",
+  "net_url": "http://YOUR-NET-HOST:8787",
+  "post_interval_s": 60,
+  "rate_hint_hz": 20.0,
+  "wal_path": "node/daemon-wal.jsonl",
+  "device": { "model": "Pixel 6a", "sensors": ["accelerometer"] },
+  "site": { "latitude": 8.5936, "longitude": -71.1473, "placement": "floor", "label": "casa, Merida" },
+  "clock": { "source": "none", "synced": false },
+  "consent": { "granted": false, "scope": "sensing", "granted_at_utc": "2026-10-13T00:00:00Z", "policy_version": 1 },
+  "device_ws": { "host": "192.168.100.13", "port": 8765 }
+}

@@ -32,6 +32,10 @@ SUITES = [
      "noise/test_calibrate.py"),
     ("noise fixtures  (generator self-check: exact RMS and peak)",
      "noise/fixtures/synthetic.py"),
+    # The transport: device -> VREM-NET, the system's only real-time path.
+    # Its HTTP tests run against a real local stdlib server, so the wire a
+    # phone in Mérida meets is the wire under test.
+    ("node daemon     (device -> VREM-NET transport)", "test_daemon.py"),
 ]
 
 

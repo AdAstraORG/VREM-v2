@@ -17,17 +17,20 @@ node/
   shake_filter.py        phone accelerometer DC-offset correction   (the PGA)
   onsite_eew.py          Wu & Kanamori single-station EEW picker    (the only real EEW)
   slagg/                 FDSN SeedLink v3+v4 aggregator             (the waveforms)
+  daemon.py              the node: device -> VREM-NET               (the real-time path)
 
   test_shake_filter.py   33 assertions — 6 scenarios + a re-parameterisation check
   test_onsite_eew.py     38 assertions — the legacy 16, plus what the port added
   test_slagg.py         134 assertions — offline, no network
-  run_all.py             runs the three suites, non-zero exit on failure
+  test_daemon.py         54 assertions — frame shape, WAL, uploader, end-to-end
+  run_all.py             runs the suites, non-zero exit on failure
 ```
 
 ```sh
-python node/run_all.py          # 205 assertions, ~5 s, no network
+python node/run_all.py          # 393 assertions, ~10 s, no network
 python node/shake_filter.py     # prints the measured window it is using
 python node/onsite_eew.py       # synthetic self-demo, no network
+python node/daemon.py --config node/daemon.json   # needs a config (see daemon.example.json)
 python -m node.slagg --list     # the upstream catalog
 ```
 
@@ -182,19 +185,65 @@ ASCII-handshake/binary-data interleaving hazard. **No network required.**
 
 ---
 
+## 4. `daemon.py` — the node, at last
+
+The first wave left a hole in this README: *"the node daemon — it is built
+against docs/node-transport.md, which does not exist in this branch."* The
+contract landed, and so did the client. `daemon.py` is the piece
+`docs/node-transport.md` exists for: **nodes we control, pushing directly, are
+the only real-time path in the system** — every public archive is dark or
+~1 h behind (Step 0, `sensor-inventory.md`).
+
+What it is, in one line: `capture.py`'s stdlib RFC6455 client → `ShakeFilter` +
+`OnSitePicker` → 1 Hz peak-hold decimation → a local JSONL WAL → batched
+`POST /ingest/node`. Extended, never restarted: every algorithm here is one the
+suites above already test.
+
+The decisions that matter, each enforced in code:
+
+- **The peak is taken over the full-rate stream, before decimating.** A 0.4 g
+  spike between two stored seconds still shows up. `samples` records how many
+  full-rate frames each summary stands for, so "we decimated" is auditable.
+- **No observations during the filter's 2 s warmup** — emitting `peak_g: 0`
+  would assert "no shaking" where the truth is "not measuring yet". The
+  partial second where warmup flips states its real (small) `samples` count.
+- **The picker's magnitude rides the frame stamped `uncalibrated: true`,
+  provenance `kind: model, model_ref: wu-kanamori-single-station@1,
+  calibrated: false` — stated, not omitted** (provenance v2 / D5). The NET
+  refuses a node that self-declares calibrated; only the registry can flip it.
+- **The window claims what the data covers**, not when the daemon happened to
+  reconnect — so a frame that aged during an outage reads as `backfill` by
+  arithmetic, not by laundering the timestamps. A backfill never makes a
+  silent node look alive.
+- **The WAL is the recovery story.** Frames persist before the first POST,
+  drain oldest-first, and leave only on a `200` or a `409 duplicate` (which
+  is success-shaped: the NET already has it). A torn last line from a kill -9
+  loses one frame and is logged, never hidden.
+- **Every §8 refusal gets the action the contract names**: `live-frame-too-old`
+  → resend the SAME `frame_id` as backfill; `429` → honour `Retry-After`;
+  `revoked` → STOP (pause with a loud log, not exit — a restart loop would
+  hammer a withdrawn registration); expired history → dropped and logged.
+- **Consent is checked before the process starts.** `consent.granted: true` in
+  the config or the daemon does not run — the frame schema's only accepted
+  value, enforced a layer earlier than the NET's rejection.
+
+Run it:
+
+```sh
+cp node/daemon.example.json node/daemon.json   # gitignored: carries the token
+# fill in net_url, the device's ws:// host:port, the site, and consent
+python node/daemon.py --config node/daemon.json
+```
+
+Until the node is registered in `config/nodes.json` (a human act), every frame
+lands in `unregistered` quarantine — retained with full provenance, visible in
+`/node/health`, never in the record store. That is the honest default, and it
+is how to watch the daemon work before anyone vouches for it.
+
+---
+
 ## What is deliberately *not* here
 
-- **The node daemon.** It is built against `docs/node-transport.md` and
-  `schemas/node-frame.schema.json`, which belong to A2. That contract does not
-  exist in this branch, and inventing one would be worse than shipping
-  without it. When it lands, the daemon is: an RFC6455 client (stdlib, ~95
-  lines — the legacy `websockets` optional dependency is deliberately not
-  taken), `ShakeFilter` → local WAL buffer → batched upload, and
-  upload-on-reconnect. The buffer design is `vrem_ingest/store.py`'s: a
-  **separate raw DB** from the dashboard DB (550 MB/day vs 8.6 MB/day),
-  WAL + batched 2 s commits so a 20 Hz stream is not an fsync loop, and
-  outage reconstruction from an append-only health log. **Backfill is tagged
-  backfill — silent ≠ quiet.**
 - **The alert channels.** `vrem_ingest/alert.py`'s six delivery adapters
   (Log, Desktop, Sound, Webhook, Email, ntfy) belong to VREM-NET, not to a
   node. `legacy-fit.md` §2.2: *a node may buffer and upload; it may not decide

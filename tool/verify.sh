@@ -10,10 +10,11 @@
 #
 # Suites (counts are the floor from 2026-10-13, not a ceiling — more tests
 # landing is good; a count DROPPING is a finding):
-#   net      bun   >= 90   (spine + node ingest)
+#   net      bun   >= 90   (spine + node ingest + schema derivation)
 #   physics  bun   >= 44   (mmi/shaking/countdown vs the corpus + golden)
 #   physics  rust  >= 13   (seismology.rs twin, standalone rustc --test)
-#   node     py    >= 205  (ShakeFilter 33 + on-site EEW 38 + slagg 134)
+#   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
+#                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 
 set -u
@@ -77,12 +78,13 @@ section() { printf '\n=== %s ===\n' "$1"; }
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
-# 339 = the three legacy suites (205) + noise detect (35) + noise calibrate (99).
-# The two noise suites gain 2 assertions each once node/noise/data/ is present,
-# because their real-data sections stop skipping -- so this floor assumes A1's
-# committed sample is checked out. If the floor fails by exactly 4, that is what
-# happened, and the fix is to check out the data, not to lower the floor.
-py_suite   "node suite" 339 node/run_all.py
+# 393 = the three legacy suites (205) + noise detect (35) + noise calibrate
+# (99) + the node daemon (54). The two noise suites gain 2 assertions each once
+# node/noise/data/ is present, because their real-data sections stop skipping --
+# so this floor assumes A1's committed sample is checked out. If the floor fails
+# by exactly 4, that is what happened, and the fix is to check out the data, not
+# to lower the floor.
+py_suite   "node suite" 393 node/run_all.py
 bun_suite  "web"      "web suite"         97
 
 section "verdict"

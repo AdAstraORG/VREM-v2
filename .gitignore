@@ -45,3 +45,8 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Node daemon runtime files — the daemon config carries the bearer token
+node/daemon.json
+node/daemon-wal.jsonl
+node/*.jsonl

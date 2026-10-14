@@ -817,6 +817,22 @@ describe("node-frame.schema.json is derived, not invented", () => {
     expect(frame.$defs.nodeDescriptor.properties.calibration).toBeDefined();
     expect(frame.$defs.nodeDescriptor.properties.calibrated).toBeUndefined();
   });
+
+  it("the node daemon's committed fixture IS this NET's dialect", async () => {
+    // node/test_daemon.py pins its frame builder to this fixture byte-for-byte;
+    // this half pins the NET to accept it. Either side that drifts breaks a
+    // test instead of a phone in Mérida — the same compile-time-drift guard
+    // the web client gets from importing net's types.
+    const frame = await Bun.file(join(import.meta.dir, "..", "..", "node", "fixtures", "daemon-frame.json")).json();
+    const v = validateFrame(frame);
+    expect("frame" in v).toBe(true);
+    if ("frame" in v) {
+      expect(v.frame.node.node_id).toBe("vrem-ve-test01");
+      expect(v.frame.observations[0].provenance.source_ref).toBe("vrem-ve-test01");
+      expect(v.frame.detections[0].magnitude.uncalibrated).toBe(true);
+      expect(v.frame.detections[0].magnitude.provenance.calibrated).toBe(false);
+    }
+  });
 });
 
 // --- 9. the route, over real HTTP ------------------------------------------------
@@ -993,9 +1009,20 @@ describe("POST /ingest/node over real HTTP", () => {
     // Regression guard for a real bug: tick() existed but was never wired into
     // the health interval, so in production a node that went silent forever was
     // never noticed — the exact failure the silence rule exists to prevent.
-    // `silentAfterS` is 300 s and the interval is 30 s; post one frame, wait out
-    // the silence, then read health again with no further POST.
-    await post(liveFrame(Date.now()));
+    // `silentAfterS` is 300 s in production and 2 s here; post one frame, wait
+    // out the silence, then read health again with no further POST. The frame
+    // is FRESH — window end 1 s old, not liveFrame's 2 s convention — because
+    // a frame born exactly on the silence boundary goes stale under the first
+    // tick that lands between the POST and the read, and "live" below would
+    // then measure tick phase, not the code.
+    const at = Date.now();
+    const end = new Date(at - 1_000).toISOString();
+    await post(
+      liveFrame(at, {
+        window: { start_utc: new Date(at - 3_000).toISOString(), end_utc: end },
+        observations: [obs(end)],
+      }),
+    );
     const before = (await (await fetch(`http://127.0.0.1:${PORT}/node/health`)).json()) as { nodes: { state: string }[] };
     const node = before.nodes.find((n) => n.state !== "connecting");
     expect(node?.state).toBe("live");
