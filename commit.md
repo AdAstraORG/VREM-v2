@@ -145,6 +145,38 @@ silence — which is how a desktop-only fix shipped marked for the web as well.
 
 ---
 
+## Merges
+
+A `--no-ff` merge **writes a fresh message**, so it is judged like any other
+commit — the same type set, the same 72-character ASCII summary, the same
+trailers when it carries entries.
+
+`merge` is not a type, and `Merge branch 'agent/x'` carries no information a
+reader does not already have from the parents. The message *is* the release
+note, so a wave merge says what the wave was:
+
+```text
+chore(app): merge the phase-1 guided calibration flow into main
+
+Brings agent/app onto main. VREM-S becomes apps/android/ as a fresh import
+from the estate -- the source repo is an unrelated project, so its history is
+deliberately not merged. Phase 1 only: Phase 2 stays blocked on the contract.
+```
+
+`chore(<scope>):` is the usual choice, because a merge that only brings
+already-described commits together is maintenance, not a new user-visible
+behaviour — the entries belong to the commits being merged, not to the merge.
+
+`git merge -F <file>` is the moment to get it right: the hook judges the
+message before the merge commit exists, so a rejected message costs an edit
+rather than a history rewrite.
+
+> `MERGE_HEAD` was exempt from the hook until 2026-10-14, which is why
+> `merge(<scope>):` commits exist in the history. They are left as they are —
+> the gate judges messages, not the past. See `.githooks/commit-msg`.
+
+---
+
 ## Fixing a rejected message
 
 A commit message cannot be edited after it is pushed, so the repair is a

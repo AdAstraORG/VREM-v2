@@ -8,11 +8,25 @@
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 
-# Mid-rebase, mid-merge, mid-cherry-pick: the message being replayed was
+# Mid-rebase, mid-cherry-pick, mid-revert: the message being replayed was
 # already judged when it was first written, and a `reword` is precisely how a
 # rejected message gets repaired — failing here would make that impossible.
+#
+# MERGE_HEAD is deliberately NOT in this list. A merge message is written
+# fresh: nothing judged it before, and `git merge -F <file>` is the natural
+# moment to judge it. Leaving MERGE_HEAD exempt meant merge messages were the
+# one class that never met the gate, and the history shows it — `c8bdb55
+# merge(node): ...` is on main and is rejected by tool/check/commits.sh when
+# checked directly. `merge(<scope>):` is not a compliant type; it simply was
+# never read. A --no-ff merge of a wave is a commit like any other and its
+# message is the release note, so it writes a real subject (`chore(app): ...`
+# for the App merge) and carries the same trailers a normal commit would.
+#
+# History is not rewritten over the commits that predate this: the gate judges
+# messages, not the past, and a rewrite here would cost what the last one did
+# (see TASKS.md, "Concurrent commits").
 git_dir="$(git rev-parse --git-dir)"
-for state in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+for state in rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD; do
   [ -e "$git_dir/$state" ] && exit 0
 done
 
