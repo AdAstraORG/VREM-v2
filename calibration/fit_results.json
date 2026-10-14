@@ -1,12 +1,13 @@
 {
-  "generated_utc": "2026-10-13T22:44:34+00:00",
+  "generated_utc": "2026-10-14T01:45:58+00:00",
   "script": "VREM/calibration/fit_model.py",
+  "wave": 2,
   "inputs": {
     "pairs_csv": "D:\\AdAstraORG\\VREM\\calibration\\data\\pairs.csv",
     "catalog_csv": "D:\\AdAstraORG\\VREM\\calibration\\data\\catalog.csv",
-    "n_pairs_total": 18,
-    "n_train_pairs": 16,
-    "n_train_events": 8,
+    "n_pairs_total": 32,
+    "n_train_pairs": 30,
+    "n_train_events": 17,
     "n_holdout_pairs": 2,
     "holdout_event_id": "us1000gez7",
     "stations": [
@@ -27,38 +28,284 @@
       "form": "log10 PGV[m/s] = a + b*M - c*log10(R_hypo)",
       "solver": "numpy.linalg.lstsq",
       "params": {
-        "a": -1.293992,
-        "b": 0.489019,
-        "c": 1.992553
+        "a": -2.251209,
+        "b": 0.854743,
+        "c": 2.562948
       },
       "train": {
-        "n": 16,
-        "rms_log10": 0.362383,
-        "residual_factor": 2.3035
+        "n": 30,
+        "rms_log10": 0.457402,
+        "residual_factor": 2.8668
       },
-      "holdout_rms_log10": 0.818991
+      "holdout_rms_log10": 0.354848
     },
     "si-midorikawa-adjustment": {
       "form": "chain: log10 PGV600[cm/s] = 0.58*M + 0.0038*D - 1.29 - log10(X + 0.0028*10^(0.5M)) - 0.002X; X = R_hypo - 10^(0.5M-1.85)/2; site x1.31; single fitted factor k in log10",
       "params": {
-        "k_log10": -0.336563,
-        "factor": 0.46072,
+        "k_log10": -0.523041,
+        "factor": 0.299888,
         "note": "factor multiplies the raw chain output in m/s; absorbs the cm/s->m/s step (-2 dex) plus regional bias"
       },
       "train_raw": {
-        "n": 16,
-        "rms_log10": 0.588871
+        "n": 30,
+        "rms_log10": 0.73213
       },
       "train_calibrated": {
-        "n": 16,
-        "rms_log10": 0.483213,
-        "residual_factor": 3.0424
+        "n": 30,
+        "rms_log10": 0.512292,
+        "residual_factor": 3.2531
       },
-      "holdout_raw_rms_log10": 0.37013,
-      "holdout_calibrated_rms_log10": 0.405776
+      "holdout_raw_rms_log10": 0.511288,
+      "holdout_calibrated_rms_log10": 0.037595
     }
   },
   "winner": "si-midorikawa-adjustment",
+  "margin_pct": 91.96,
+  "margin_context": {
+    "definition": "(0.60 - worst winner holdout |resid|) / 0.60 * 100; signed (negative = budget exceeded); wave 1: 7.2%",
+    "budget_dex": 0.6,
+    "worst_holdout_abs_resid_log10": 0.0483,
+    "worst_station": "CU.GRGR",
+    "winner": "si-midorikawa-adjustment"
+  },
+  "leave_one_event_out": {
+    "method": "for each training event: refit BOTH forms without that event's pairs, re-select the winner (lower holdout RMS, ties -> train RMS) and re-apply the mechanical verdict criteria; the reserved us1000gez7 is never removed",
+    "baseline_verdict": "true",
+    "events_tested": 17,
+    "n_flips": 0,
+    "robust": true,
+    "flipping_events": [],
+    "per_event": [
+      {
+        "excluded_event": "us10007ggp",
+        "n_train_pairs": 28,
+        "k_log10": -0.554586,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.514986,
+        "holdout_rms_log10": 0.056806,
+        "worst_abs_resid_log10": 0.0798,
+        "margin_pct": 86.7,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us1000gfc8",
+        "n_train_pairs": 28,
+        "k_log10": -0.517072,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.52606,
+        "holdout_rms_log10": 0.035975,
+        "worst_abs_resid_log10": 0.0423,
+        "margin_pct": 92.95,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us2000bivm",
+        "n_train_pairs": 28,
+        "k_log10": -0.513298,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.528554,
+        "holdout_rms_log10": 0.035434,
+        "worst_abs_resid_log10": 0.0385,
+        "margin_pct": 93.58,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us6000rcnw",
+        "n_train_pairs": 28,
+        "k_log10": -0.533774,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.493375,
+        "holdout_rms_log10": 0.04251,
+        "worst_abs_resid_log10": 0.059,
+        "margin_pct": 90.17,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us6000rcqw",
+        "n_train_pairs": 28,
+        "k_log10": -0.538521,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.484857,
+        "holdout_rms_log10": 0.045328,
+        "worst_abs_resid_log10": 0.0637,
+        "margin_pct": 89.38,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us6000t7zc",
+        "n_train_pairs": 28,
+        "k_log10": -0.527127,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.51051,
+        "holdout_rms_log10": 0.039193,
+        "worst_abs_resid_log10": 0.0523,
+        "margin_pct": 91.28,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us6000t7zp",
+        "n_train_pairs": 28,
+        "k_log10": -0.522492,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.527108,
+        "holdout_rms_log10": 0.03741,
+        "worst_abs_resid_log10": 0.0477,
+        "margin_pct": 92.05,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "us7000mu1p",
+        "n_train_pairs": 28,
+        "k_log10": -0.529317,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.526789,
+        "holdout_rms_log10": 0.040195,
+        "worst_abs_resid_log10": 0.0545,
+        "margin_pct": 90.91,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usb000kbhi",
+        "n_train_pairs": 28,
+        "k_log10": -0.53958,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.522735,
+        "holdout_rms_log10": 0.046,
+        "worst_abs_resid_log10": 0.0648,
+        "margin_pct": 89.2,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000av16",
+        "n_train_pairs": 29,
+        "k_log10": -0.529634,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.519796,
+        "holdout_rms_log10": 0.040348,
+        "worst_abs_resid_log10": 0.0549,
+        "margin_pct": 90.86,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000d9un",
+        "n_train_pairs": 29,
+        "k_log10": -0.515009,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.519189,
+        "holdout_rms_log10": 0.035631,
+        "worst_abs_resid_log10": 0.0402,
+        "margin_pct": 93.3,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000eu2n",
+        "n_train_pairs": 29,
+        "k_log10": -0.529594,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.519812,
+        "holdout_rms_log10": 0.040328,
+        "worst_abs_resid_log10": 0.0548,
+        "margin_pct": 90.86,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000eu32",
+        "n_train_pairs": 29,
+        "k_log10": -0.528045,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.520328,
+        "holdout_rms_log10": 0.039601,
+        "worst_abs_resid_log10": 0.0533,
+        "margin_pct": 91.12,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000gb74",
+        "n_train_pairs": 28,
+        "k_log10": -0.522182,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.516266,
+        "holdout_rms_log10": 0.037308,
+        "worst_abs_resid_log10": 0.0474,
+        "margin_pct": 92.1,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000gwtx",
+        "n_train_pairs": 28,
+        "k_log10": -0.455222,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.413803,
+        "holdout_rms_log10": 0.065217,
+        "worst_abs_resid_log10": 0.0901,
+        "margin_pct": 84.98,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000h1fu",
+        "n_train_pairs": 28,
+        "k_log10": -0.538511,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.526336,
+        "holdout_rms_log10": 0.045322,
+        "worst_abs_resid_log10": 0.0637,
+        "margin_pct": 89.38,
+        "verdict": "true",
+        "flips_verdict": false
+      },
+      {
+        "excluded_event": "usp000h65y",
+        "n_train_pairs": 28,
+        "k_log10": -0.497365,
+        "winner": "si-midorikawa-adjustment",
+        "train_rms_log10": 0.518074,
+        "holdout_rms_log10": 0.037503,
+        "worst_abs_resid_log10": 0.048,
+        "margin_pct": 92.0,
+        "verdict": "true",
+        "flips_verdict": false
+      }
+    ]
+  },
+  "wave1_comparison": {
+    "wave1": {
+      "dataset": "data/pairs_wave1.csv (18 pairs / 9 events; 16 train + 2 holdout)",
+      "k_log10": -0.336563,
+      "winner": "si-midorikawa-adjustment",
+      "verdict_calibrated": "true",
+      "worst_holdout_abs_resid_log10": 0.557,
+      "margin_pct": 7.2
+    },
+    "wave2": {
+      "dataset": "data/pairs.csv (32 pairs / 18 events; 30 train + 2 holdout)",
+      "k_log10": -0.523041,
+      "winner": "si-midorikawa-adjustment",
+      "verdict_calibrated": "true",
+      "worst_holdout_abs_resid_log10": 0.0483,
+      "margin_pct": 91.96
+    },
+    "k_shift_dex": -0.186478,
+    "delta_margin_pct": 84.76,
+    "margin_improved": true,
+    "same_winner": true,
+    "same_verdict": true,
+    "source_note": "wave-1 numbers from the fit_results.json produced from data/pairs_wave1.csv (preserved as fit_results_wave1.json before this run overwrote fit_results.json)"
+  },
   "holdout2018": {
     "event_id": "us1000gez7",
     "M": 7.3,
@@ -68,23 +315,23 @@
         "station": "CU.GRGR",
         "r_hypo_km": 250.785,
         "observed_pgv_ms": 0.0219241,
-        "wu_refit_pred_ms": 0.003126851,
-        "wu_refit_resid_log10": 0.845815,
+        "wu_refit_pred_ms": 0.006904436,
+        "wu_refit_resid_log10": 0.501794,
         "sm_raw_pred_ms": 0.065419018,
-        "sm_calibrated_pred_ms": 0.030139871,
+        "sm_calibrated_pred_ms": 0.01961839,
         "sm_raw_resid_log10": -0.474782,
-        "sm_calibrated_resid_log10": -0.13822
+        "sm_calibrated_resid_log10": 0.048258
       },
       {
         "station": "IU.SDV",
         "r_hypo_km": 885.014,
-        "observed_pgv_ms": 0.00156728,
-        "wu_refit_pred_ms": 0.000253448,
-        "wu_refit_resid_log10": 0.791258,
+        "observed_pgv_ms": 0.000268779,
+        "wu_refit_pred_ms": 0.000272605,
+        "wu_refit_resid_log10": -0.006138,
         "sm_raw_pred_ms": 0.000943519,
-        "sm_calibrated_pred_ms": 0.000434698,
-        "sm_raw_resid_log10": 0.220396,
-        "sm_calibrated_resid_log10": 0.556959
+        "sm_calibrated_pred_ms": 0.00028295,
+        "sm_raw_resid_log10": -0.545355,
+        "sm_calibrated_resid_log10": -0.022315
       }
     ]
   },
@@ -92,17 +339,17 @@
     "calibrated": "true",
     "winner": "si-midorikawa-adjustment",
     "reasons": [
-      "16 training pairs (>= 12)",
-      "holdout |resid| max 0.557 dex <= 0.6 at all 2 stations (93% of the budget - note the margin)",
-      "holdout RMS 0.406 <= 2 x train RMS 0.483 (ratio 0.84)"
+      "30 training pairs (>= 12)",
+      "holdout |resid| max 0.048 dex <= 0.6 at all 2 stations -> margin 92.0% of the budget left",
+      "holdout RMS 0.038 <= 2 x train RMS 0.512 (ratio 0.07)"
     ],
     "caveats": [
-      "sample: 16 training pairs from only 8 events x 2 stations; the magnitude term rests on 8 event means, not 16 independent observations",
+      "sample: 30 training pairs from 17 events x 2 stations; the magnitude term rests on 17 event means, not 30 independent observations",
       "PGV is the max |v| of a fixed origin-30s..+180s window with demean only (build_dataset.py) - self-consistent for calibration, not a standard strong-motion PGV convention",
       "holdout is a single intermediate-depth event (146.82 km) - outside the shallow-crustal regime both relations were built for",
       "winner is selected by holdout RMS, so scoring the winner on the same holdout is mildly circular; treat the verdict as optimistic until more events are reserved",
       "single event+station per holdout row: no error bars beyond the residual bands reported here",
-      "the fitted k (x0.461) corrects the raw chain's systematic training bias (raw RMS 0.589 dex) but does not reduce event-to-event scatter: on the holdout, calibrated RMS 0.406 dex vs raw 0.370 dex - k helps the close station (CU.GRGR) and costs at the far one (IU.SDV)"
+      "the fitted k (x0.300) improves both train (0.732 -> 0.512 dex) and holdout (0.511 -> 0.038 dex) RMS"
     ],
     "x_floor_triggered": "never"
   },
@@ -114,8 +361,8 @@
       "r_hypo_km": 630.48,
       "role": "train",
       "observed_log10_pgv": -3.063548,
-      "wu_pred_log10": -3.204847,
-      "sm_cal_pred_log10": -3.085656
+      "wu_pred_log10": -3.01605,
+      "sm_cal_pred_log10": -3.272134
     },
     {
       "event_id": "us6000t7zp",
@@ -124,8 +371,8 @@
       "r_hypo_km": 419.828,
       "role": "train",
       "observed_log10_pgv": -2.889478,
-      "wu_pred_log10": -2.852962,
-      "sm_cal_pred_log10": -2.479053
+      "wu_pred_log10": -2.563434,
+      "sm_cal_pred_log10": -2.665531
     },
     {
       "event_id": "us1000gez7",
@@ -134,8 +381,8 @@
       "r_hypo_km": 250.785,
       "role": "holdout",
       "observed_log10_pgv": -1.659078,
-      "wu_pred_log10": -2.504893,
-      "sm_cal_pred_log10": -1.520859
+      "wu_pred_log10": -2.160872,
+      "sm_cal_pred_log10": -1.707337
     },
     {
       "event_id": "us1000gez7",
@@ -143,9 +390,9 @@
       "M": 7.3,
       "r_hypo_km": 885.014,
       "role": "holdout",
-      "observed_log10_pgv": -2.804853,
-      "wu_pred_log10": -3.596112,
-      "sm_cal_pred_log10": -3.361812
+      "observed_log10_pgv": -3.570605,
+      "wu_pred_log10": -3.564467,
+      "sm_cal_pred_log10": -3.54829
     },
     {
       "event_id": "us6000t7zc",
@@ -154,8 +401,8 @@
       "r_hypo_km": 777.822,
       "role": "train",
       "observed_log10_pgv": -3.271943,
-      "wu_pred_log10": -3.533291,
-      "sm_cal_pred_log10": -3.676001
+      "wu_pred_log10": -3.506237,
+      "sm_cal_pred_log10": -3.862479
     },
     {
       "event_id": "us6000t7zc",
@@ -164,8 +411,28 @@
       "r_hypo_km": 281.652,
       "role": "train",
       "observed_log10_pgv": -2.887693,
-      "wu_pred_log10": -2.654242,
-      "sm_cal_pred_log10": -2.225085
+      "wu_pred_log10": -2.375548,
+      "sm_cal_pred_log10": -2.411564
+    },
+    {
+      "event_id": "usp000h1fu",
+      "station": "CU.GRGR",
+      "M": 6.4,
+      "r_hypo_km": 701.895,
+      "role": "train",
+      "observed_log10_pgv": -4.02671,
+      "wu_pred_log10": -4.075703,
+      "sm_cal_pred_log10": -4.154044
+    },
+    {
+      "event_id": "usp000h1fu",
+      "station": "IU.SDV",
+      "M": 6.4,
+      "r_hypo_km": 359.658,
+      "role": "train",
+      "observed_log10_pgv": -2.869325,
+      "wu_pred_log10": -3.331468,
+      "sm_cal_pred_log10": -3.175152
     },
     {
       "event_id": "us6000rcqw",
@@ -174,8 +441,8 @@
       "r_hypo_km": 1017.893,
       "role": "train",
       "observed_log10_pgv": -4.021374,
-      "wu_pred_log10": -4.206182,
-      "sm_cal_pred_log10": -4.82305
+      "wu_pred_log10": -4.574914,
+      "sm_cal_pred_log10": -5.009528
     },
     {
       "event_id": "us6000rcqw",
@@ -184,8 +451,8 @@
       "r_hypo_km": 118.048,
       "role": "train",
       "observed_log10_pgv": -2.808742,
-      "wu_pred_log10": -2.341862,
-      "sm_cal_pred_log10": -2.067557
+      "wu_pred_log10": -2.176908,
+      "sm_cal_pred_log10": -2.254035
     },
     {
       "event_id": "us6000rcnw",
@@ -194,8 +461,8 @@
       "r_hypo_km": 1037.792,
       "role": "train",
       "observed_log10_pgv": -4.276617,
-      "wu_pred_log10": -4.271837,
-      "sm_cal_pred_log10": -4.950751
+      "wu_pred_log10": -4.681938,
+      "sm_cal_pred_log10": -5.137229
     },
     {
       "event_id": "us6000rcnw",
@@ -204,8 +471,38 @@
       "r_hypo_km": 112.886,
       "role": "train",
       "observed_log10_pgv": -2.865116,
-      "wu_pred_log10": -2.352072,
-      "sm_cal_pred_log10": -2.118568
+      "wu_pred_log10": -2.212614,
+      "sm_cal_pred_log10": -2.305046
+    },
+    {
+      "event_id": "usp000eu2n",
+      "station": "IU.SDV",
+      "M": 6.1,
+      "r_hypo_km": 998.784,
+      "role": "train",
+      "observed_log10_pgv": -4.74544,
+      "wu_pred_log10": -4.724768,
+      "sm_cal_pred_log10": -4.935475
+    },
+    {
+      "event_id": "usb000kbhi",
+      "station": "CU.GRGR",
+      "M": 6.0,
+      "r_hypo_km": 166.693,
+      "role": "train",
+      "observed_log10_pgv": -2.043088,
+      "wu_pred_log10": -2.817411,
+      "sm_cal_pred_log10": -2.506297
+    },
+    {
+      "event_id": "usb000kbhi",
+      "station": "IU.SDV",
+      "M": 6.0,
+      "r_hypo_km": 940.61,
+      "role": "train",
+      "observed_log10_pgv": -4.815013,
+      "wu_pred_log10": -4.743447,
+      "sm_cal_pred_log10": -4.814901
     },
     {
       "event_id": "us7000mu1p",
@@ -214,8 +511,8 @@
       "r_hypo_km": 210.35,
       "role": "train",
       "observed_log10_pgv": -2.347893,
-      "wu_pred_log10": -2.988467,
-      "sm_cal_pred_log10": -2.457317
+      "wu_pred_log10": -3.076333,
+      "sm_cal_pred_log10": -2.643795
     },
     {
       "event_id": "us7000mu1p",
@@ -224,8 +521,8 @@
       "r_hypo_km": 896.989,
       "role": "train",
       "observed_log10_pgv": -4.773895,
-      "wu_pred_log10": -4.243466,
-      "sm_cal_pred_log10": -4.467262
+      "wu_pred_log10": -4.690592,
+      "sm_cal_pred_log10": -4.65374
     },
     {
       "event_id": "us10007ggp",
@@ -234,8 +531,8 @@
       "r_hypo_km": 150.758,
       "role": "train",
       "observed_log10_pgv": -2.288933,
-      "wu_pred_log10": -2.749122,
-      "sm_cal_pred_log10": -2.422764
+      "wu_pred_log10": -2.791046,
+      "sm_cal_pred_log10": -2.609242
     },
     {
       "event_id": "us10007ggp",
@@ -244,8 +541,8 @@
       "r_hypo_km": 1092.793,
       "role": "train",
       "observed_log10_pgv": -4.800174,
-      "wu_pred_log10": -4.463231,
-      "sm_cal_pred_log10": -5.176664
+      "wu_pred_log10": -4.995841,
+      "sm_cal_pred_log10": -5.363142
     },
     {
       "event_id": "us1000gfc8",
@@ -254,8 +551,8 @@
       "r_hypo_km": 240.415,
       "role": "train",
       "observed_log10_pgv": -2.615217,
-      "wu_pred_log10": -3.201877,
-      "sm_cal_pred_log10": -2.579303
+      "wu_pred_log10": -3.395982,
+      "sm_cal_pred_log10": -2.765781
     },
     {
       "event_id": "us1000gfc8",
@@ -263,9 +560,99 @@
       "M": 5.8,
       "r_hypo_km": 873.768,
       "role": "train",
-      "observed_log10_pgv": -4.14933,
-      "wu_pred_log10": -4.318573,
-      "sm_cal_pred_log10": -4.410917
+      "observed_log10_pgv": -4.915081,
+      "wu_pred_log10": -4.832346,
+      "sm_cal_pred_log10": -4.597395
+    },
+    {
+      "event_id": "usp000d9un",
+      "station": "IU.SDV",
+      "M": 5.8,
+      "r_hypo_km": 1020.249,
+      "role": "train",
+      "observed_log10_pgv": -5.415026,
+      "wu_pred_log10": -5.004858,
+      "sm_cal_pred_log10": -5.18211
+    },
+    {
+      "event_id": "usp000gb74",
+      "station": "CU.GRGR",
+      "M": 5.8,
+      "r_hypo_km": 246.993,
+      "role": "train",
+      "observed_log10_pgv": -3.537261,
+      "wu_pred_log10": -3.426027,
+      "sm_cal_pred_log10": -3.072405
+    },
+    {
+      "event_id": "usp000gb74",
+      "station": "IU.SDV",
+      "M": 5.8,
+      "r_hypo_km": 1128.673,
+      "role": "train",
+      "observed_log10_pgv": -5.059512,
+      "wu_pred_log10": -5.117274,
+      "sm_cal_pred_log10": -5.500338
+    },
+    {
+      "event_id": "usp000av16",
+      "station": "IU.SDV",
+      "M": 5.6,
+      "r_hypo_km": 93.186,
+      "role": "train",
+      "observed_log10_pgv": -2.26524,
+      "wu_pred_log10": -2.511993,
+      "sm_cal_pred_log10": -2.45646
+    },
+    {
+      "event_id": "usp000h65y",
+      "station": "CU.GRGR",
+      "M": 5.6,
+      "r_hypo_km": 272.612,
+      "role": "train",
+      "observed_log10_pgv": -3.945471,
+      "wu_pred_log10": -3.706825,
+      "sm_cal_pred_log10": -3.38454
+    },
+    {
+      "event_id": "usp000h65y",
+      "station": "IU.SDV",
+      "M": 5.6,
+      "r_hypo_km": 803.925,
+      "role": "train",
+      "observed_log10_pgv": -5.077662,
+      "wu_pred_log10": -4.910566,
+      "sm_cal_pred_log10": -4.919687
+    },
+    {
+      "event_id": "usp000eu32",
+      "station": "IU.SDV",
+      "M": 5.5,
+      "r_hypo_km": 997.104,
+      "role": "train",
+      "observed_log10_pgv": -5.147018,
+      "wu_pred_log10": -5.23574,
+      "sm_cal_pred_log10": -5.292129
+    },
+    {
+      "event_id": "usp000gwtx",
+      "station": "CU.GRGR",
+      "M": 5.5,
+      "r_hypo_km": 622.529,
+      "role": "train",
+      "observed_log10_pgv": -4.704336,
+      "wu_pred_log10": -4.711409,
+      "sm_cal_pred_log10": -4.512188
+    },
+    {
+      "event_id": "usp000gwtx",
+      "station": "IU.SDV",
+      "M": 5.5,
+      "r_hypo_km": 423.519,
+      "role": "train",
+      "observed_log10_pgv": -5.652863,
+      "wu_pred_log10": -4.282662,
+      "sm_cal_pred_log10": -3.946092
     },
     {
       "event_id": "us2000bivm",
@@ -274,8 +661,8 @@
       "r_hypo_km": 86.775,
       "role": "train",
       "observed_log10_pgv": -2.629001,
-      "wu_pred_log10": -2.466745,
-      "sm_cal_pred_log10": -2.231691
+      "wu_pred_log10": -2.518128,
+      "sm_cal_pred_log10": -2.418169
     },
     {
       "event_id": "us2000bivm",
@@ -283,9 +670,9 @@
       "M": 5.5,
       "r_hypo_km": 1080.884,
       "role": "train",
-      "observed_log10_pgv": -4.809181,
-      "wu_pred_log10": -4.649356,
-      "sm_cal_pred_log10": -5.326495
+      "observed_log10_pgv": -5.574932,
+      "wu_pred_log10": -5.325542,
+      "sm_cal_pred_log10": -5.512973
     }
   ]
 }

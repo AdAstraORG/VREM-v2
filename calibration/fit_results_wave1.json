@@ -1,0 +1,291 @@
+{
+  "generated_utc": "2026-10-13T22:44:34+00:00",
+  "script": "VREM/calibration/fit_model.py",
+  "inputs": {
+    "pairs_csv": "D:\\AdAstraORG\\VREM\\calibration\\data\\pairs.csv",
+    "catalog_csv": "D:\\AdAstraORG\\VREM\\calibration\\data\\catalog.csv",
+    "n_pairs_total": 18,
+    "n_train_pairs": 16,
+    "n_train_events": 8,
+    "n_holdout_pairs": 2,
+    "holdout_event_id": "us1000gez7",
+    "stations": [
+      "CU.GRGR",
+      "IU.SDV"
+    ],
+    "target": "log10(PGV [m/s]), fixed origin-30s..+180s window"
+  },
+  "verdict_criteria": {
+    "min_train_pairs": 12,
+    "true_max_abs_resid_log10": 0.6,
+    "partial_max_abs_resid_log10": 1.0,
+    "true_max_holdout_over_train_rms": 2.0,
+    "winner_rule": "lower holdout RMS; ties break on training RMS"
+  },
+  "models": {
+    "wu-refit": {
+      "form": "log10 PGV[m/s] = a + b*M - c*log10(R_hypo)",
+      "solver": "numpy.linalg.lstsq",
+      "params": {
+        "a": -1.293992,
+        "b": 0.489019,
+        "c": 1.992553
+      },
+      "train": {
+        "n": 16,
+        "rms_log10": 0.362383,
+        "residual_factor": 2.3035
+      },
+      "holdout_rms_log10": 0.818991
+    },
+    "si-midorikawa-adjustment": {
+      "form": "chain: log10 PGV600[cm/s] = 0.58*M + 0.0038*D - 1.29 - log10(X + 0.0028*10^(0.5M)) - 0.002X; X = R_hypo - 10^(0.5M-1.85)/2; site x1.31; single fitted factor k in log10",
+      "params": {
+        "k_log10": -0.336563,
+        "factor": 0.46072,
+        "note": "factor multiplies the raw chain output in m/s; absorbs the cm/s->m/s step (-2 dex) plus regional bias"
+      },
+      "train_raw": {
+        "n": 16,
+        "rms_log10": 0.588871
+      },
+      "train_calibrated": {
+        "n": 16,
+        "rms_log10": 0.483213,
+        "residual_factor": 3.0424
+      },
+      "holdout_raw_rms_log10": 0.37013,
+      "holdout_calibrated_rms_log10": 0.405776
+    }
+  },
+  "winner": "si-midorikawa-adjustment",
+  "holdout2018": {
+    "event_id": "us1000gez7",
+    "M": 7.3,
+    "depth_km": 146.82,
+    "stations": [
+      {
+        "station": "CU.GRGR",
+        "r_hypo_km": 250.785,
+        "observed_pgv_ms": 0.0219241,
+        "wu_refit_pred_ms": 0.003126851,
+        "wu_refit_resid_log10": 0.845815,
+        "sm_raw_pred_ms": 0.065419018,
+        "sm_calibrated_pred_ms": 0.030139871,
+        "sm_raw_resid_log10": -0.474782,
+        "sm_calibrated_resid_log10": -0.13822
+      },
+      {
+        "station": "IU.SDV",
+        "r_hypo_km": 885.014,
+        "observed_pgv_ms": 0.00156728,
+        "wu_refit_pred_ms": 0.000253448,
+        "wu_refit_resid_log10": 0.791258,
+        "sm_raw_pred_ms": 0.000943519,
+        "sm_calibrated_pred_ms": 0.000434698,
+        "sm_raw_resid_log10": 0.220396,
+        "sm_calibrated_resid_log10": 0.556959
+      }
+    ]
+  },
+  "verdict": {
+    "calibrated": "true",
+    "winner": "si-midorikawa-adjustment",
+    "reasons": [
+      "16 training pairs (>= 12)",
+      "holdout |resid| max 0.557 dex <= 0.6 at all 2 stations (93% of the budget - note the margin)",
+      "holdout RMS 0.406 <= 2 x train RMS 0.483 (ratio 0.84)"
+    ],
+    "caveats": [
+      "sample: 16 training pairs from only 8 events x 2 stations; the magnitude term rests on 8 event means, not 16 independent observations",
+      "PGV is the max |v| of a fixed origin-30s..+180s window with demean only (build_dataset.py) - self-consistent for calibration, not a standard strong-motion PGV convention",
+      "holdout is a single intermediate-depth event (146.82 km) - outside the shallow-crustal regime both relations were built for",
+      "winner is selected by holdout RMS, so scoring the winner on the same holdout is mildly circular; treat the verdict as optimistic until more events are reserved",
+      "single event+station per holdout row: no error bars beyond the residual bands reported here",
+      "the fitted k (x0.461) corrects the raw chain's systematic training bias (raw RMS 0.589 dex) but does not reduce event-to-event scatter: on the holdout, calibrated RMS 0.406 dex vs raw 0.370 dex - k helps the close station (CU.GRGR) and costs at the far one (IU.SDV)"
+    ],
+    "x_floor_triggered": "never"
+  },
+  "pairs_detail": [
+    {
+      "event_id": "us6000t7zp",
+      "station": "CU.GRGR",
+      "M": 7.5,
+      "r_hypo_km": 630.48,
+      "role": "train",
+      "observed_log10_pgv": -3.063548,
+      "wu_pred_log10": -3.204847,
+      "sm_cal_pred_log10": -3.085656
+    },
+    {
+      "event_id": "us6000t7zp",
+      "station": "IU.SDV",
+      "M": 7.5,
+      "r_hypo_km": 419.828,
+      "role": "train",
+      "observed_log10_pgv": -2.889478,
+      "wu_pred_log10": -2.852962,
+      "sm_cal_pred_log10": -2.479053
+    },
+    {
+      "event_id": "us1000gez7",
+      "station": "CU.GRGR",
+      "M": 7.3,
+      "r_hypo_km": 250.785,
+      "role": "holdout",
+      "observed_log10_pgv": -1.659078,
+      "wu_pred_log10": -2.504893,
+      "sm_cal_pred_log10": -1.520859
+    },
+    {
+      "event_id": "us1000gez7",
+      "station": "IU.SDV",
+      "M": 7.3,
+      "r_hypo_km": 885.014,
+      "role": "holdout",
+      "observed_log10_pgv": -2.804853,
+      "wu_pred_log10": -3.596112,
+      "sm_cal_pred_log10": -3.361812
+    },
+    {
+      "event_id": "us6000t7zc",
+      "station": "CU.GRGR",
+      "M": 7.2,
+      "r_hypo_km": 777.822,
+      "role": "train",
+      "observed_log10_pgv": -3.271943,
+      "wu_pred_log10": -3.533291,
+      "sm_cal_pred_log10": -3.676001
+    },
+    {
+      "event_id": "us6000t7zc",
+      "station": "IU.SDV",
+      "M": 7.2,
+      "r_hypo_km": 281.652,
+      "role": "train",
+      "observed_log10_pgv": -2.887693,
+      "wu_pred_log10": -2.654242,
+      "sm_cal_pred_log10": -2.225085
+    },
+    {
+      "event_id": "us6000rcqw",
+      "station": "CU.GRGR",
+      "M": 6.3,
+      "r_hypo_km": 1017.893,
+      "role": "train",
+      "observed_log10_pgv": -4.021374,
+      "wu_pred_log10": -4.206182,
+      "sm_cal_pred_log10": -4.82305
+    },
+    {
+      "event_id": "us6000rcqw",
+      "station": "IU.SDV",
+      "M": 6.3,
+      "r_hypo_km": 118.048,
+      "role": "train",
+      "observed_log10_pgv": -2.808742,
+      "wu_pred_log10": -2.341862,
+      "sm_cal_pred_log10": -2.067557
+    },
+    {
+      "event_id": "us6000rcnw",
+      "station": "CU.GRGR",
+      "M": 6.2,
+      "r_hypo_km": 1037.792,
+      "role": "train",
+      "observed_log10_pgv": -4.276617,
+      "wu_pred_log10": -4.271837,
+      "sm_cal_pred_log10": -4.950751
+    },
+    {
+      "event_id": "us6000rcnw",
+      "station": "IU.SDV",
+      "M": 6.2,
+      "r_hypo_km": 112.886,
+      "role": "train",
+      "observed_log10_pgv": -2.865116,
+      "wu_pred_log10": -2.352072,
+      "sm_cal_pred_log10": -2.118568
+    },
+    {
+      "event_id": "us7000mu1p",
+      "station": "CU.GRGR",
+      "M": 6.0,
+      "r_hypo_km": 210.35,
+      "role": "train",
+      "observed_log10_pgv": -2.347893,
+      "wu_pred_log10": -2.988467,
+      "sm_cal_pred_log10": -2.457317
+    },
+    {
+      "event_id": "us7000mu1p",
+      "station": "IU.SDV",
+      "M": 6.0,
+      "r_hypo_km": 896.989,
+      "role": "train",
+      "observed_log10_pgv": -4.773895,
+      "wu_pred_log10": -4.243466,
+      "sm_cal_pred_log10": -4.467262
+    },
+    {
+      "event_id": "us10007ggp",
+      "station": "CU.GRGR",
+      "M": 5.9,
+      "r_hypo_km": 150.758,
+      "role": "train",
+      "observed_log10_pgv": -2.288933,
+      "wu_pred_log10": -2.749122,
+      "sm_cal_pred_log10": -2.422764
+    },
+    {
+      "event_id": "us10007ggp",
+      "station": "IU.SDV",
+      "M": 5.9,
+      "r_hypo_km": 1092.793,
+      "role": "train",
+      "observed_log10_pgv": -4.800174,
+      "wu_pred_log10": -4.463231,
+      "sm_cal_pred_log10": -5.176664
+    },
+    {
+      "event_id": "us1000gfc8",
+      "station": "CU.GRGR",
+      "M": 5.8,
+      "r_hypo_km": 240.415,
+      "role": "train",
+      "observed_log10_pgv": -2.615217,
+      "wu_pred_log10": -3.201877,
+      "sm_cal_pred_log10": -2.579303
+    },
+    {
+      "event_id": "us1000gfc8",
+      "station": "IU.SDV",
+      "M": 5.8,
+      "r_hypo_km": 873.768,
+      "role": "train",
+      "observed_log10_pgv": -4.14933,
+      "wu_pred_log10": -4.318573,
+      "sm_cal_pred_log10": -4.410917
+    },
+    {
+      "event_id": "us2000bivm",
+      "station": "CU.GRGR",
+      "M": 5.5,
+      "r_hypo_km": 86.775,
+      "role": "train",
+      "observed_log10_pgv": -2.629001,
+      "wu_pred_log10": -2.466745,
+      "sm_cal_pred_log10": -2.231691
+    },
+    {
+      "event_id": "us2000bivm",
+      "station": "IU.SDV",
+      "M": 5.5,
+      "r_hypo_km": 1080.884,
+      "role": "train",
+      "observed_log10_pgv": -4.809181,
+      "wu_pred_log10": -4.649356,
+      "sm_cal_pred_log10": -5.326495
+    }
+  ]
+}

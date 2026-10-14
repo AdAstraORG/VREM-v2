@@ -1,14 +1,199 @@
 # Calibration results — the `calibrated: false` era ends, with receipts
 
-**Status:** executed 2026-10-13, per `calibration-plan.md`. The fit ran, the
-independent audit ran, and the verdict is **`calibrated: "true"`** — winner
-`si-midorikawa-adjustment` — **APPROBADO con reservas explícitas**. Nothing in
-`physics/` has been touched yet; the concrete payoff is proposed, not applied,
-in `../calibration/corpus-proposal.md`. Every number below is reproducible from
-the repo: `python calibration/fit_model.py` and
+**Status: ola 3 (2026-10-13 noche) — veredicto publicado `calibrated: "partial"`.**
+El dataset se corrigió (bug de ganancia) y se engordó (32 pares, 18 eventos),
+pero la revisión de la ola 3 destapó una discrepancia sin resolver entre la
+cadena interna de `fit_model.py` y la fórmula publicada de Si-Midorikawa en la
+estación de extrapolación — y mientras eso no se reconcilie, el stamp honesto
+es `partial`. Historia completa: ola 1 abajo (true/7.2%, fragil), ola 2
+(partial/−15.4%, con el bug de ganancia), ola 3 aquí. Cada número es
+reproducible: `python calibration/build_dataset.py`,
+`python calibration/fit_model.py`,
 `python calibration/review_independent_check.py`.
 
 ---
+
+## Ola 3 — el bug de ganancia, la corrección, y la discrepancia que quedó abierta
+
+**1. Bug de ganancia encontrado y corregido** (hallado por la auditoría
+independiente de la ola 2, verificado con repro en vivo). Para las ventanas
+2017–2018 de IU.SDV, el dataset servía el stream `10.BHZ` (STS-2, 3.2628e10
+counts/(m/s)) pero lo escalaba con la sensibilidad de la época `00` (STS-1VBB,
+5.5956e9) → **PGV inflado ×5.83 (+0.766 dex)** en 3 pares, uno de ellos del
+holdout. `build_dataset.py` ahora resuelve la ganancia para el código de
+locación **efectivamente servido** y rechaza el par si esa época no existe
+(`loc_served` queda en el CSV como provenance). Corregido, el `true`/7.2% de
+la ola 1 resulta ser un artefacto del mismo bug (ola 1 corregida: margen +81%).
+
+**2. Dataset engordado y verificado.** 32 pares de 18 eventos (las 27 épocas
+del `stations_history.json` cotejadas contra los StationXML crudos; 14 pares
+nuevos de 9 eventos 2001–2013; verificación en vivo de 2 PGVs contra el
+servicio al 7e-7; 3 IDs nuevos cotejados contra la API de USGS).
+
+**3. El re-ajuste mecánico da `true` — pero no lo publicamos como tal.**
+`fit_model.py` sobre los datos corregidos: k = −0.5230, peor |resid| de
+holdout 0.048 dex (CU.GRGR), margen 92%, LOO 0/17 flips. **Sin embargo**, la
+auditoría y una verificación a mano independiente (la fórmula publicada de
+Si-Midorikawa, evaluada a dedo para el holdout SDV: X = 853.5 km con la media
+falla de Utsu, ×1.31 de sitio, cm/s→m/s) dan residuo crudo SDV = **+0.2204
+dex**, no el −0.485 que implica la cadena interna de `fit_model.py`. Es decir:
+**la implementación interna del fit se desvía de la fórmula publicada en
+~0.7 dex en la estación de extrapolación.** Bajo la cadena publicada:
+
+- full-sample k = −0.523 → SDV resid = −0.303 ✓ (dentro del presupuesto);
+- pero **cada** leave-one-event-out (17/17, k ∈ [−0.455, −0.555]) empuja el
+  residuo SDV fuera del presupuesto → el veredicto es **frágil**.
+
+**4. Veredicto publicado: `partial`, por disciplina, no por derrotismo.**
+Los criterios pre-declarados se cumplen mecánicamente con el k full-sample,
+pero (a) la cadena interna del fit discrepa de la publicada en el régimen de
+extrapolación, (b) el LOO de dos implementaciones independientes se
+contradice (0/17 vs 17/17 — la suya quedó documentada como bug), y (c) el
+stamp `calibrated: true` es una reclamación de seguridad pública. **Ola 4
+requerida antes de `true`: reconciliar la cadena interna de fit_model.py con
+la fórmula publicada (probablemente el tratamiento de X/D en profundidad) y
+añadir un término por estación o un segundo evento reservado.** physics/
+sigue sin tocar. Preparado sin commitear por el workflow; ola 3 commiteada
+tras re-verificación independiente por el agente constructor original.
+
+## Ola 2 — la corrida que destapó el bug (historia)
+
+
+**Ola 2 update (2026-10-14): the 32-pair refit below supersedes the verdict
+above.** The published verdict is now `calibrated: "partial"` (margin
+−15.4 %), and the independent review demonstrates that the drop is a gain
+artifact of 3 pairs, not new evidence. The ola-1 text further down is
+preserved as history, untouched.
+
+---
+
+## Ola 2 (sensibilidades históricas)
+
+**Ejecutada 2026-10-13/14 sobre el mismo protocolo de la ola 1** — mismas dos
+formas, mismo holdout reservado us1000gez7 (nunca participa del ajuste),
+misma criteristica mecánica. Reproducible con
+`python calibration/fit_model.py` y auditada con
+`python calibration/_review_ola2/audit_offline.py` (offline) y
+`python calibration/_review_ola2/audit_live.py` (contra-chequeo vivo contra
+EarthScope, 5 peticiones espaciadas 1.5 s). Ambas auditorías se corrieron en
+la sesión de este reporte: `audit_offline.py` reproduce `fit_results.json`
+exactamente (k, residuos, margen, veredicto; copia de reproducción:
+`_review_ola2/fit_results_reproduced.json`).
+
+**Dataset extendido: 18 → 32 pares.** +14 pares de 9 eventos nuevos
+(2001–2013) que la ola 1 saltó por falta de época de sensibilidad. La ola 2
+los midió con las **sensibilidades históricas** de
+`calibration/data/stations_history.json` (épocas descargadas de EarthScope
+por `calibration/fetch_stations_history.py`; las 27 épocas BHZ del history
+matchean el StationXML cacheado, Chequeo 1 de la auditoría). 4 de los 9
+eventos nuevos solo aportan par en IU.SDV. NOTA de conteo: la ola 1
+describía el catálogo de trabajo como 17 eventos; el conteo directo de
+`calibration/data/catalog.csv` en esta sesión da **18 filas** (M 5.5–7.5,
+2001–2026), y las 18 están en `pairs.csv` (17 de entrenamiento + el
+holdout). La discrepancia de conteo queda declarada, no resuelta.
+
+**Forma ganadora: `si-midorikawa-adjustment`, otra vez** — holdout RMS
+calibrado 0.490 < wu-refit 0.670 dex, y la cadena **cruda sin k** sigue
+ganando (0.370):
+
+| | wu-refit | si-midorikawa (cruda, k=0) | si-midorikawa (calibrada) |
+|---|---|---|---|
+| parámetros ajustados | a=−2.122131, b=0.783078, c=2.427935 | — | **k = −0.471991 dex → factor ×0.337295** (`fit_results.json:45-46`) |
+| train RMS (30 pares) | 0.474 dex | 0.709 dex | 0.529 dex |
+| holdout RMS (2 pares) | 0.670 dex | 0.370 dex | **0.490 dex** |
+
+**Holdout 2018 Carúpano (M 7.3, prof. 146.8 km), estación por estación**
+(`fit_results.json:309-336`):
+
+| Estación | R_hypo km | resid calibrado (dex) | factor |
+|---|---|---|---|
+| CU.GRGR | 250.8 | −0.0028 | ×1.007 sobre |
+| IU.SDV | 885.0 | **+0.6924** | **×4.9 debajo** |
+
+Leave-one-event-out (17 eventos de entrenamiento, ambos re-ajustes por
+evento): **0 flips** de veredicto — `partial` en los 17
+(`fit_results.json:71-283`).
+
+**El margen publicado NO mejoró: +7.2 % → −15.4 %.** `fit_results.json:304`
+registra `'margin_improved': false`; k pasa de −0.336563 (ola 1) a −0.471991,
+shift **−0.1354 dex** (Δ margen −22.6 puntos). El peor residuo de holdout
+(0.692 dex, en IU.SDV) excede el presupuesto de 0.6 dex y el veredicto
+mecánico cae a **`calibrated: "partial"`** (`fit_results.json:339-343`), tras
+ser reproducido por la revisión independiente. Este documento lo publica así:
+**el estado actual publicado de la calibración es `partial`, no el `true` de
+la ola 1.**
+
+### El empeoramiento es un artefacto demostrado — el bug de ganancia, no la evidencia nueva
+
+La auditoría (`_review_ola2/`) encontró que **3 pares de IU.SDV 2017–2018
+están mal-ganados en `pairs.csv`**: `build_dataset.py` aplica la sensibilidad
+de la época `loc 00` (STS-1VBB, 5.5956e9 counts/(m/s)) — la convención de la
+ola 1, declarada a propósito en `build_dataset.py:40-45` — a ventanas que el
+servicio sirve del stream `10.BHZ` de 40 sps (STS-2, ganancia propia
+3.2628e10). Con la ganancia chica, el PGV publicado de esos 3 pares está
+**inflado ×5.83 (+0.77 dex)**. Los 3 pares: **us2000bivm (2017-11-05),
+us1000gez7 (el holdout, 2018-08-21) y us1000gfc8 (2018-08-22)**, siempre
+IU.SDV; los otros 29 pares resuelven limpio (Chequeo 2 de `audit_offline.py`).
+
+`audit_live.py` lo confirmó contra el servicio vivo: para us1000gfc8,
+`loc=00` no devuelve nada (HTTP 204) y `loc=10` sirve 8400 muestras a 40 sps;
+dividir esas cuentas por 5.5956e9 reproduce `pairs.csv` al 4·10⁻⁷ relativo
+(bug confirmado); dividirlas por 3.2628e10 da el valor corregido. Las épocas
+históricas 2001–2013 reproducen bien — el bug es solo de la era 2015–2020 de
+IU.SDV servida desde `10.BHZ`.
+
+**Contrafactual auditado, in-memory, misma criteristica** (`audit_offline.py`
+Chequeo 5, corrido en esta sesión; el veredicto de la fila 2 verificado
+aparte en la misma sesión):
+
+| dataset | k (dex) | peor holdout \|resid\| | margen | veredicto |
+|---|---|---|---|---|
+| ola 1 publicada (18 pares) | −0.3366 | 0.557 dex | +7.2 % | true |
+| **ola 1 con los 3 pares corregidos** | −0.4323 | 0.113 dex | **+81.2 %** | true (RMS ratio 0.18) |
+| ola 2 publicada (32 pares) | −0.4720 | 0.692 dex | −15.4 % | partial |
+| **ola 2 con los 3 pares corregidos** | **−0.5230** | **0.048 dex** | **+92.0 %** | **true** (hoRMS 0.038) |
+
+Lectura: **el dataset engordado SÍ robustece la calibración** — a ganancia
+limpia, el margen sube de +81.2 % (ola 1) a +92.0 % (ola 2) y k converge de
+−0.4720 a **−0.5230**. Lo que degrada el veredicto publicado (7.2 % →
+−15.4 %) es el **bug de ganancia de `build_dataset.py` sobre los 3 pares
+2017–2018 de IU.SDV**, no la evidencia nueva. El propio holdout estaba
+contaminado: la "×3.6 debajo" que la ola 1 reportó en IU.SDV (×4.9 en la ola
+2) era el PGV inflado por el bug, no física — corregido, ambas estaciones del
+holdout quedan dentro de ×1.12 (la lejana IU.SDV, ×1.05). Los contrafactuals
+escépticos apuntan al mismo diagnóstico: sin el par LOO-dominante
+usp000gwtx-IU.SDV el margen publicado es −5.3 %, y sin los 9 pares pre-2014
+de IU.SDV, −5.2 % — el dataset nuevo no es el problema.
+
+**Estado honesto:** veredicto publicado `partial` (−15.4 %); corrección
+demostrada pero **NO aplicada** al dataset — corregir `build_dataset.py`,
+regenerar `pairs.csv` y re-ajustar es la ola 2.1 pendiente. La propuesta de
+cobro a `physics/` (`../calibration/corpus-proposal.md`) quedó actualizada en
+clave conservadora: nada cruza mientras el número publicado esté contaminado.
+
+### Las ciegas que siguen (con 32 pares, siguen ciegas)
+
+- **El valle de Caracas sigue sin estación.** Ningún path termina en el valle
+  ni muestrea su amplificación de suelo blando; el ×1.31 de la cadena sigue
+  siendo un promedio japonés de roca de ingeniería a superficie, no un término
+  de sitio de Caracas. Calibrar atenuación no lo cambia.
+- **Sobre M 7.5 seguimos extrapolando sin datos.** El mayor evento ajustado es
+  M 7.5 y la región M ≥ 7 sigue apoyada en pocas medias de evento.
+- **Cariaco 1997 sigue fuera por construcción.** SDV calla en 1997; constreñir
+  ese evento exige ajustar catálogos de intensidad sentida (macrosísmicos
+  FUNVISIS / DYFI) — otro dataset, no intentado aquí.
+- Nuevo y declarado: **3 pares de eventos casi-simultáneos dentro del
+  dataset** (Chequeo 3 de la auditoría: us6000t7zp/t7zc a 0.01 h;
+  us6000rcqw/rcnw a 5.5 h y 20 km; usp000eu2n/eu32 a 5.2 h y 7 km). No son
+  eventos independientes: el n efectivo es menor que 17 y los residuos de esos
+  pares están correlacionados.
+
+---
+
+> **Historia — a partir de aquí, la ola 1 se conserva textual.** El
+> `calibrated: "true"` y el margen +7.2 % que se describen abajo fueron el
+> estado publicado el 2026-10-13; la sección de ola 2 de arriba los sustituye
+> como estado actual. Nada del texto original fue editado.
 
 ## 1. What was fitted, and on what
 
@@ -198,10 +383,19 @@ reservas explícitas**. What the evidence actually sustains:
 
 ---
 
-*Artefacts of record: `calibration/fit_results.json` (the fit),
+*Artefacts of record (ola 1): `calibration/fit_results.json` (the fit),
 `calibration/data/pairs.csv` (the measurements),
 `calibration/review_independent_check.py` (the audit),
 `calibration/build_dataset.py` + `calibration/data/stations.json` (the
 observable). Proposal for the physics payoff:
 `calibration/corpus-proposal.md`. Plan this executes:
 `docs/calibration-plan.md`.*
+
+*Artefacts of record (ola 2): `calibration/fit_results.json` (the 32-pair
+fit; the wave-1 fit is preserved as `calibration/fit_results_wave1.json`) +
+`calibration/data/pairs.csv` alongside the preserved
+`calibration/data/pairs_wave1.csv`; `calibration/data/stations_history.json`
++ `calibration/fetch_stations_history.py` (épocas históricas de sensibilidad);
+`calibration/_review_ola2/audit_offline.py`, `audit_live.py` y
+`fit_results_reproduced.json` (la revisión independiente y el contrafactual
+de corrección de ganancia).*
