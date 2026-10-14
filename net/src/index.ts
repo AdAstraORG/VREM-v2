@@ -304,6 +304,12 @@ async function handleNodeIngest(req: Request, now: number): Promise<Response> {
 
 // Health ticks even without successful polls: staleness is a property of the
 // clock as much as of the source.
+//
+// The interval is a seam for the same reason VREM_NODE_SILENT_AFTER_S is: the
+// silence test needs to observe a tick WITHOUT waiting out the production
+// cadence. Production keeps 30 s — five missed posts of slack against a 60 s
+// node — and nothing else in the NET keys off it.
+const HEALTH_INTERVAL_MS = Number(process.env["VREM_HEALTH_INTERVAL_MS"] ?? 30_000);
 setInterval(() => {
   const now = Date.now();
   for (const h of healths.values()) h.tick(now);
@@ -313,7 +319,7 @@ setInterval(() => {
   nodes.tick(now);
   broadcast({ type: "health", data: healthViews(now) });
   broadcastNodeHealth();
-}, 30_000);
+}, HEALTH_INTERVAL_MS);
 
 // --- replay mode: one saved feed through the exact live path, then serve ---
 const replayIdx = process.argv.indexOf("--replay");

@@ -747,7 +747,13 @@ describe("node-frame.schema.json is derived, not invented", () => {
  * spine on a spare port and talk to it with fetch — the same code path a phone
  * in Mérida takes. */
 describe("POST /ingest/node over real HTTP", () => {
-  const PORT = 8791;
+  // Asked from the OS per run, not fixed: a fixed port is the whole class of
+  // cross-run hazards this describe has had — a leftover listener answering
+  // every request (false green), a previous run's socket still draining
+  // (false red at startup), two suites colliding. Port 0 removes the class:
+  // each run gets its own port, and a stale VREM-NET from a crashed run sits
+  // on ITS port, unable to impersonate this run's code.
+  let PORT = 0;
   let proc: ReturnType<typeof Bun.spawn> | null = null;
 
   /** True when something is already listening on the port. */
@@ -761,18 +767,23 @@ describe("POST /ingest/node over real HTTP", () => {
     }
   }
 
+  /** Claim a free port from the OS and give it back unused. A listener closed
+   * with zero accepted connections has no TIME_WAIT to sit through, so the
+   * port is immediately reusable by the child. */
+  async function freePort(): Promise<number> {
+    const probe = Bun.serve({ port: 0, fetch: () => new Response("port probe") });
+    const port = probe.port;
+    probe.stop(true);
+    return port;
+  }
+
   async function start() {
-    // A leftover listener would answer every request below and turn this whole
-    // suite into a false green — the previous run's server, not this run's
-    // code, would be under test. But a previous run's server can still be in the
-    // middle of dying when this one starts, and that is a race, not a mistake:
-    // give the port a few seconds to clear before deciding it is occupied.
-    for (let i = 0; i < 30 && (await portBusy()); i++) await Bun.sleep(200);
+    PORT = await freePort();
+    // Belt over suspenders: the port was free a microsecond ago. If something
+    // took it in between, say so and stop — hanging here for seconds would be
+    // waiting out a collision that will not clear.
     if (await portBusy()) {
-      throw new Error(
-        `port ${PORT} is still in use after 6 s — a stale VREM-NET is listening. ` +
-          `Kill whatever holds :${PORT} before running the suite.`,
-      );
+      throw new Error(`freshly allocated port ${PORT} is somehow occupied — rerun the suite`);
     }
     // `bun src/index.ts`, NOT `bun run src/index.ts`. The `run` form is a
     // wrapper that spawns the real server as a grandchild, and killing the
@@ -788,6 +799,12 @@ describe("POST /ingest/node over real HTTP", () => {
         // The production default (300 s) is the right one against a 60 s post
         // interval; asserting on it would mean a five-minute test.
         VREM_NODE_SILENT_AFTER_S: "2",
+        // Shrink the health interval with it: the silence test below must catch
+        // a tick in a bounded window, and against the production 30 s interval
+        // that window's margin was 4 s — the flake VERIFY-NOISE.md recorded
+        // (one red in six runs). At 500 ms the window holds ~5 ticks and the
+        // whole test costs 4.5 s instead of 34 s.
+        VREM_HEALTH_INTERVAL_MS: "500",
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -834,7 +851,12 @@ describe("POST /ingest/node over real HTTP", () => {
       proc.kill();
       killByPid(proc.pid);
     }
-    for (let i = 0; i < 60 && (await portBusy()); i++) {
+    // Patient on purpose: under load Windows can take seconds to tear the
+    // socket down after the tree kill, and this loop is the one place the
+    // suite may NOT report the machine. (The one-red-in-six flake of
+    // VERIFY-NOISE.md was this suite asserting on timing.) Fifteen seconds of
+    // patience costs nothing when the kill worked in 100 ms.
+    for (let i = 0; i < 150 && (await portBusy()); i++) {
       if (proc) killByPid(proc.pid);
       await Bun.sleep(100);
     }
@@ -899,9 +921,12 @@ describe("POST /ingest/node over real HTTP", () => {
     const node = before.nodes.find((n) => n.state !== "connecting");
     expect(node?.state).toBe("live");
 
-    // Age the node past the (shrunken) threshold and let the spine's own 30 s
-    // interval run — with NO further POST from this test.
-    await Bun.sleep(34_000);
+    // Age the node past the (shrunken) threshold and let the spine's own
+    // (shrunken) interval run — with NO further POST from this test. The 2 s
+    // silence threshold and the 500 ms interval mean the window after this
+    // sleep holds ~5 ticks; the tick that notices the silence is the clock's
+    // work, not another arrival's.
+    await Bun.sleep(4_500);
     const after = (await (await fetch(`http://127.0.0.1:${PORT}/node/health`)).json()) as {
       nodes: { state: string; open_outage: boolean }[];
     };
@@ -915,7 +940,7 @@ describe("POST /ingest/node over real HTTP", () => {
     };
     expect(cov.coverage["coverage"]).toBe("unknown");
     expect(cov.coverage).not.toHaveProperty("quiet");
-  }, 60_000);
+  }, 20_000);
 
   it("the identity card advertises the ingest route", async () => {
     const card = (await (await fetch(`http://127.0.0.1:${PORT}/`)).json()) as { endpoints: string[] };
