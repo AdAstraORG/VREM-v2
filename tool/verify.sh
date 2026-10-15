@@ -17,6 +17,8 @@
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 #   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
+#   schema   py    >= 10   (the records this repo ships + the reference's own
+#                          output + every schema's $refs, vs node-frame.schema)
 #
 # The android suite is the only one with an EXTERNAL dependency: a JDK, the
 # Android SDK and the committed wrapper. When any of those is absent it prints
@@ -24,6 +26,12 @@
 # regression -- but it never prints OK, because a gate that reports success
 # without running anything is worse than one that reports nothing. The same
 # reasoning as the node floor's data dependency, stated for the same reason.
+#
+# The schema suite is the second with an external dependency (`jsonschema`) and
+# the only one that validates INSTANCES rather than running code. It exists
+# because main @ bdce83d was ALL GREEN while shipping three calibration records
+# its own schema rejects -- no suite had ever validated one. It gets the same
+# SKIPPED-never-OK treatment, and for the same reason.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -82,6 +90,43 @@ py_suite() { # label floor runner...
 }
 
 section() { printf '\n=== %s ===\n' "$1"; }
+
+# The schema suite -- the arbiter for "accepted by $defs/calibrationRecord".
+#
+# It validates the calibration records this repository ships, the node daemon's
+# committed frame, the reference's own live to_record() output, and every
+# $ref in schemas/. It needs `jsonschema`, which the stdlib does not carry, so
+# it probes for an interpreter that has it: VREM_PY, then python3, then python.
+# Absent everywhere, it prints SKIPPED and stays green -- but never OK.
+schema_suite() { # label floor
+  local py out status pass
+  section "$1 (jsonschema)"
+  py=""
+  for cand in "${VREM_PY:-}" python3 python; do
+    [ -n "$cand" ] || continue
+    if command -v "$cand" >/dev/null 2>&1 && \
+       "$cand" -c 'import jsonschema' >/dev/null 2>&1; then
+      py="$cand"; break
+    fi
+  done
+  if [ -z "$py" ]; then
+    echo "no interpreter carrying jsonschema (tried VREM_PY, python3, python)"
+    echo "fix: python -m pip install jsonschema   -- or set VREM_PY to one that has it"
+    summary+="  $1: SKIPPED (no jsonschema)"$'\n'
+    return
+  fi
+  echo "interpreter: $py"
+  out=$(PYTHONDONTWRITEBYTECODE=1 "$py" tool/check/schema_records.py 2>&1)
+  status=$?
+  echo "$out" | tail -14
+  pass=$(echo "$out" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | head -1)
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass passed, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} passed < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
 
 # The Android parity suite. Unlike every other suite here it can be UNRUNNABLE
 # rather than failing, so it gets a third outcome: SKIPPED, stated out loud.
@@ -143,6 +188,12 @@ bun_suite  "web"      "web suite"         97
 # make a red test green unpins every published threshold (see
 # apps/android/README.md); the port moves, never the reference.
 android_suite "android parity" 4
+# 10 = 1 $ref-resolution check across schemas/ + 3 shipped calibration records +
+# the daemon fixture + the reference's live to_record() + the diagnostic dump's
+# survival + 3 caveats-contract checks. The three records and the contract are
+# the ones that must never drop: they are what "a record its own schema rejects
+# turns the gate red" is made of.
+schema_suite "schema records" 10
 
 section "verdict"
 printf '%s' "$summary"
