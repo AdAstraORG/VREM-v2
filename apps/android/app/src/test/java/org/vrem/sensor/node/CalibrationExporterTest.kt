@@ -209,11 +209,15 @@ class CalibrationExporterTest {
 
     @Test
     fun `every D6 reason code the protocol can emit has a Spanish label`() {
+        // Points at the SHARED source now, not at an exporter-private map: the
+        // verdict screen reads these labels too, and a test against a copy would
+        // pass while the two surfaces drifted.
         assertEquals(
-            "the label map must cover exactly the seven codes -- an eighth entry is " +
-                "a code nobody renders, a missing one is a reason nobody can name",
+            "the shared label source must cover exactly the seven codes -- an " +
+                "eighth entry is a code nobody renders, a missing one is a reason " +
+                "nobody can name",
             allSevenCodes.toSet(),
-            CalibrationExporter.REASON_CODES,
+            ReasonLabels.CODES,
         )
     }
 

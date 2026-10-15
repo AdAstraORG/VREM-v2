@@ -21,6 +21,7 @@ import org.vrem.sensor.calibrate.Biquad
 import org.vrem.sensor.calibrate.Calibration
 import org.vrem.sensor.calibrate.Calibrator
 import org.vrem.sensor.calibrate.Envelope
+import org.vrem.sensor.node.ReasonLabels
 import kotlin.math.acos
 import kotlin.math.sqrt
 
@@ -311,10 +312,25 @@ class CalibrationActivity : Activity(), SensorEventListener {
         sb.append("actitudes vistas: ").append(cal.orientationSpreadDeg?.let { "%.0f°".format(it) } ?: "—")
             .append(" · ventanas de reposo: ").append(cal.restWindows).append('\n')
         cal.recalibrateAfterDays?.let { sb.append("recalibrar en ~").append("%.1f días".format(it)).append('\n') }
-        if (cal.refusals.isNotEmpty()) {
+        // D6: BOTH lists, or neither. This listed refusals only, so on a record
+        // that also carried a `drift-span-too-short` caveat the caveat vanished
+        // from the first screen a volunteer reads -- and the fallback below then
+        // claimed "la ganancia valió para cada actitud probada" on a record
+        // whose own `single-attitude` caveat says the opposite. Rendered the
+        // producer's raw prose, too: it arrives in English for refusals and
+        // Spanish for caveats, so this was already bilingual.
+        // Codes and Spanish labels come from `ReasonLabels`, the same source the
+        // export screen reads, so the two surfaces cannot drift apart.
+        val bullets = ReasonLabels.bullets(
+            cal.refusals.map { it.code },
+            cal.caveats.map { it.code },
+        )
+        if (bullets.isNotEmpty()) {
             sb.append('\n').append("Se registra, pero no se afirma:")
-            cal.refusals.forEach { sb.append("\n• ").append(it.message) }
-        } else if (cal.usable) {
+            bullets.forEach { sb.append('\n').append(it) }
+        } else {
+            // Only when there are genuinely no reasons. A calibrated record may
+            // carry caveats, so `usable` alone is not licence to call it clean.
             sb.append("\nSin objeciones: la ganancia valió para cada actitud probada.")
         }
         return sb.toString()
