@@ -148,11 +148,16 @@ def refusal_codes(py_cal):
         ("gyro spent", "gyro-indeterminate"),
         ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
     ]
-    # D6: the reference splits its reasons - refusals and caveats. The vectors
-    # carry the UNION (the Kotlin parity test asserts the split routing against
-    # the D6 table) plus the caveat codes separately.
+    # D6: `refusal_codes` is EXCLUSIVELY the reference's refused column.
+    # Caveats map through the same table into `caveat_codes` (separate key,
+    # always written, empty when none). An earlier draft put the UNION here
+    # under a comment claiming the parity test asserted the split routing --
+    # Space Bunny's audit showed that assertion vacuous: a union cannot catch
+    # a calibrated record carrying a refusal code, which is exactly the D6
+    # violation the split exists to make visible. Refused column here;
+    # caveat column in caveat_codes; the consumer asserts them separately.
     codes = []
-    for msg in list(py_cal.refused) + list(py_cal.caveats):
+    for msg in py_cal.refused:
         for prefix, code in mapping:
             if msg.startswith(prefix) or prefix in msg:
                 codes.append(code)
@@ -163,7 +168,8 @@ def refusal_codes(py_cal):
 
 
 def caveat_codes(py_cal):
-    """Codes for the reference's caveat list alone (D6's scoping reasons)."""
+    """Codes for the reference's caveat list alone (D6's scoping reasons).
+    Empty list, never an absent key: the consumer asserts both columns."""
     return refusal_codes(type("C", (), {"refused": [], "caveats": py_cal.caveats})())
 
 

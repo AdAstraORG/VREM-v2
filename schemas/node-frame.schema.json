@@ -364,8 +364,7 @@
         {
           "if": { "properties": { "status": { "const": "refused" } } },
           "then": {
-        "required": ["refused"],
-        "not": { "required": ["caveats"] }
+        "required": ["refused"]
       }
         }
       ]

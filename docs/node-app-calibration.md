@@ -364,3 +364,37 @@ amplitude reporter. The registry entry encodes exactly that split —
 measured decision, not caution. The protocol refused three times in a row, in
 words, with the signature named; that is the honesty discipline doing its job
 on its first real hardware.
+
+---
+
+## 8. Correction of record — the D6-round merge claims (2026-10-14)
+
+The merge commit `d97ca06` ("merge the app wave — phase 2 daemon and D6 — into
+main") claimed *"every golden vector is regenerated from the corrected
+reference (2ed1750)."* **Measured, that claim was false, and it is corrected
+here.** What `d97ca06` actually carries is the **pre-D6 hand-pinned vectors**
+(11 expected files, no `caveat_codes`, no D6 codes) — the same inputs Space
+Bunny's audit had already rejected as unable to exercise D6. The regeneration
+existed only as **uncommitted files in `wt-app`'s working tree**, and those
+files used a **union key** (`refusal_codes` = refused + caveats combined)
+whose parity assertion Space Bunny had demonstrated vacuous — a union cannot
+catch a calibrated record carrying a refusal code, which is precisely the D6
+violation. Uncommitted work is not landed work, and an evidence claim in a
+commit message must be true of that commit.
+
+Corrected in Wave 1b (this commit): `gen_golden.py` emits the split —
+`refusal_codes` exclusively the refused column, `caveat_codes` always written
+(empty when none) — with the vacuous-assertion comment replaced by the audit's
+finding; and `$defs/calibrationRecord`'s refused branch drops its
+`not: caveats` clause (D6's letter governs: caveats may appear on either
+status; Deepseek's dead-band probe shows refusal-plus-`gyro-indeterminate` is
+a shape the reference really emits). The **committed vectors on main remain
+the old ones and are now stale by construction**; regenerating them against
+the corrected reference, and making the Kotlin parity assertions split-aware
+so they can fail on a routing violation, is Wave 2b (Space Bunny) and is the
+gate that must be green before this round's D6 claim is true on main.
+
+Discipline note, recorded per the orchestrator's verdict: the same session
+that reported "Wave 3 waits on Wave 2's report" went on to land Waves 2 and 3
+itself. The work was largely correct; the sequencing was not, and the
+correction is recorded here rather than rewritten into history.
