@@ -72,6 +72,27 @@ class Calibrator(
     private var gyroQuietS = 0.0
     private var gyroLoudS = 0.0
 
+    /**
+     * The drift alarm, fired. The three numbers are what the golden vectors
+     * pin; [message] is the same sentence the reference formats from them,
+     * carried so an operator log reads in the app's language.
+     */
+    data class DriftAlert(
+        /** `|mag - calibrated_mean| / calibrated_mean`, as a fraction. */
+        val offFrac: Double,
+        /** Seconds the deviation had persisted when the alarm fired. */
+        val heldS: Double,
+        /** The `|accel|` the gain was fitted against, m/s². */
+        val calibratedMean: Double,
+    ) {
+        /** `device-changed: |accel| lleva … — recalibre` — one line, for a log. */
+        val message: String
+            get() = ("device-changed: |accel| lleva %.2f%% de diferencia con el " +
+                "valor calibrado de %.4f m/s^2 desde hace %.0f s — recalibre" +
+                " (código drift-alert)")
+                .format(offFrac * 100, calibratedMean, heldS)
+    }
+
     /** One qualifying rest period. Field order mirrors the Python tuple. */
     data class RestWindow(
         val tStart: Double,
@@ -213,6 +234,57 @@ class Calibrator(
         return Math.toDegrees(acos(r.coerceIn(-1.0, 1.0)))
     }
 
+    /**
+     * Has the device changed under us since it was calibrated?
+     *
+     * The cheap half of the protocol, and the half Phase 2 leans on hardest: a
+     * node that cannot detect its own invalidation keeps reporting a stale gain
+     * forever, and a stale gain is worse than no gain because it carries the
+     * authority of having been measured. A background re-fit that cannot notice
+     * it is fitting a different device is worse than no re-fit at all — so this
+     * is the alarm, and it has golden vectors of its own (`check-*.check.csv`),
+     * not a retrofit.
+     *
+     * Two decisions worth stating, both ported from the reference:
+     *
+     *  * It watches `|accel|`, not the band-passed signal. A genuine ground
+     *    motion does *not* change `|accel|` at rest — the phone is still lying
+     *    there, gravity is still 1 g — so an earthquake cannot trip this alarm.
+     *    What trips it is the sensor's own scale changing.
+     *  * The alarm re-arms after firing rather than repeating every sample. A
+     *    per-sample repeat is a log flood, and a node that cries wolf at 20 Hz
+     *    gets muted.
+     *
+     * Unlike the refusal messages, [DriftAlert] is a structured return rather
+     * than a bare string: the golden vectors pin the *numbers* — the deviation
+     * fraction and how long it was held — and parsing them back out of a
+     * formatted sentence would pin the sentence instead. The reference returns
+     * that sentence; this returns the fields it was built from, plus the same
+     * sentence as [DriftAlert.message].
+     *
+     * Returns null while the calibration is still good.
+     */
+    fun check(t: Double, ax: Double, ay: Double, az: Double, calibratedMean: Double? = null): DriftAlert? {
+        if (calibratedMean == null || calibratedMean <= 0.0) return null
+        val mag = sqrt(ax * ax + ay * ay + az * az)
+        val off = abs(mag - calibratedMean) / calibratedMean
+        if (off <= DRIFT_ALERT_FRAC) {
+            driftSince = null
+            return null
+        }
+        if (driftSince == null) {
+            driftSince = t
+            return null
+        }
+        val held = t - driftSince!!
+        if (held >= DRIFT_ALERT_S) {
+            // re-arm: one alert per DRIFT_ALERT_S while the deviation persists
+            driftSince = t
+            return DriftAlert(offFrac = off, heldS = held, calibratedMean = calibratedMean)
+        }
+        return null
+    }
+
     /** Close the last window and produce the verdict. */
     fun result(): Calibration {
         stillSince?.let { still ->
@@ -257,7 +329,7 @@ class Calibrator(
                 quietFrac >= GYRO_QUIET_FRAC -> "quiet"
                 quietFrac <= GYRO_LOUD_FRAC -> "loud"
                 else -> {
-                    cal.refusals.add(
+                    cal.caveats.add(
                         Calibration.Refusal(
                             "gyro-indeterminate",
                             "el giroscopio pasó el %.0f%% del tiempo en su estado silencioso — ni silencioso (necesita %.0f%%) ni ruidoso (necesita %.0f%% o menos), así que no se ofrece conclusión alguna del giroscopio"
@@ -283,9 +355,24 @@ class Calibrator(
         // the fit, so the drift rate IS the expiry date.
         if (good.size >= 3) {
             val tDays = good.map { (it.tStart - good[0].tStart) / 86400.0 }
-            val offs = good.map { (it.accelMean - G0) / G0 * 1000.0 }
             val span = tDays.last()
-            if (span > 0.0) {
+            if (span < DRIFT_MIN_SPAN_DAYS) {
+                // Refusal, not silence: absence with a stated reason is what
+                // this protocol does everywhere it cannot tell. The span is
+                // reported in the unit that makes it legible — a guided
+                // session is ~6 min, and "0.0 h" would read as a broken
+                // measurement rather than as the reason.
+                val hrs = span * 24.0
+                val spanS = if (hrs >= 1.0) "%.1f h".format(hrs) else "%.0f min".format(hrs * 60)
+                cal.caveats.add(
+                    Calibration.Refusal(
+                        "drift-span-too-short",
+                        "no se midió una tasa de deriva en mg/día: las %d ventanas de reposo abarcan %s, menos del %d día que 'por día' necesita. Una pendiente ajustada sobre minutos y reportada por día es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento — un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
+                            .format(good.size, spanS, DRIFT_MIN_SPAN_DAYS.toInt()),
+                    ),
+                )
+            } else {
+                val offs = good.map { (it.accelMean - G0) / G0 * 1000.0 }
                 val mt = tDays.sum() / tDays.size
                 val mo = offs.sum() / offs.size
                 val den = tDays.sumOf { (it - mt) * (it - mt) }
@@ -330,7 +417,7 @@ class Calibrator(
             } else {
                 "las %d ventanas de reposo estuvieron dentro de %.1f° de una misma actitud".format(good.size, osd)
             }
-            cal.refusals.add(
+            cal.caveats.add(
                 Calibration.Refusal(
                     "single-attitude",
                     "la independencia de orientación NO fue demostrada: $why. La ganancia vale SOLO para esta actitud. Un error de escala y un sesgo fijo se ven idénticos en una actitud — levantar el teléfono y apoyarlo de otro modo es lo que los separa, y aquí no ocurrió",
@@ -381,8 +468,20 @@ class Calibrator(
         const val GYRO_QUIET_FRAC = 0.75
         const val GYRO_LOUD_FRAC = 0.10
 
+        /** The shortest span over which a slope may be REPORTED as mg/day. */
+        const val DRIFT_MIN_SPAN_DAYS = 1.0
+
         /** Below this attitude spread the protocol refuses orientation-independence. */
         const val ORIENTATION_MIN_SPREAD_DEG = 5.0
+
+        /** Deviation of |accel| from the calibrated value that means the device
+         *  changed under us rather than the ground moving — `check()`'s bar. */
+        const val DRIFT_ALERT_FRAC = 0.01
+
+        /** How long that deviation must persist before it is called drift. Below
+         *  it, the offset is ordinary scatter and an event never lasts long
+         *  enough to be mistaken for one. */
+        const val DRIFT_ALERT_S = 30.0
 
         private fun clampDot(u: DoubleArray, r: DoubleArray): Double =
             (u[0] * r[0] + u[1] * r[1] + u[2] * r[2]).coerceIn(-1.0, 1.0)

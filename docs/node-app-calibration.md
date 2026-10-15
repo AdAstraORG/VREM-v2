@@ -1,9 +1,9 @@
 # Node app calibration — Phase 1 design and test record
 
 **Workstream:** App (TASKS.md N7) · **Branch:** `agent/app` · **Date:** 2026-10-14.
-**Scope:** Phase 1 only — guided onboarding + calibration, no transport.
-Phase 2 (daemon-in-app) is blocked on A2's transport contract and is **not**
-started here.
+**Scope:** Phase 1 (guided onboarding + calibration) and Phase 2 (daemon-in-app
+uploading to VREM-NET, built against `docs/node-transport.md`). The on-device run
+is still open — see §6.
 
 ---
 
@@ -72,16 +72,159 @@ Decisions worth recording:
   20 lines of civil-days arithmetic so the JVM tests share it without
   `java.time` formatting surprises.
 
-## 3. Test record
+## 3. Test record — Phase 1
+
+Phase 1 delivered the guided flow and the calibration port. Its test record is
+kept here as it stood; §5 is the current one, and it supersedes this table.
 
 | Check | Result |
 |---|---|
-| Golden-vector parity, 7 scenarios (seeded, deterministic) | **pass** — gain, |accel| mean, spread, gyro state+floor, site floor, drift, recalibrate-after-days, orientation spread, confidence, window count, refusal codes |
+| Golden-vector parity, 7 scenarios (seeded, deterministic) | **pass** — gain, \|accel\| mean, spread, gyro state+floor, site floor, drift, recalibrate-after-days, orientation spread, confidence, window count, refusal codes |
 | Scenario coverage | single-attitude low · two-attitude medium · never-rest refusal · fixed-bias signature refusal · 4-day drift expiry (1.41 mg/day) · gyro bimodality dead-band refusal · five-attitude high |
 | Record shape (`calibrated` ⇒ device+attitude+confidence; `refused` ⇒ reasons) | **pass** |
 | ISO-UTC stamp (`isoUtc`) incl. leap day | **pass** |
 | `:app:testDebugUnitTest` | **BUILD SUCCESSFUL — 4/4** |
 | `:app:assembleDebug` | **BUILD SUCCESSFUL — 947 KB APK** |
+
+**Vectors are regenerated only as a recorded decision.** The expected values are
+the Python module's output; if port and reference disagree, the port moves.
+`apps/android/README.md` §"Regenerating" says the same thing where the keystroke
+lives, and Phase 2's `check()` vectors follow the same rule (§5).
+
+## 4. Phase 2 — the daemon in the phone
+
+Phase 2 was blocked on A2's contract. The contract exists
+(`docs/node-transport.md`, 612 lines, all seven questions answered) and the port
+below is built against it. Nothing here redesigns the transport.
+
+### 4.1 The port, file by file
+
+| Python reference | Kotlin | What it does |
+|---|---|---|
+| `shake_filter.ShakeFilter` | `node/ShakeFilter.kt` | Per-axis DC-offset tracker. Without it a motionless phone's +0.092 g offset becomes a permanent low-level "earthquake" in `peak_g`. |
+| `daemon.Decimator` | `node/Decimator.kt` | Full-rate in, 1 Hz peak-hold out. |
+| `daemon.build_frame` / `detection_to_frame` / `classify_delivery` | `node/NodeFrame.kt` | One POST body, `node-frame.schema.json` v1 exactly. |
+| `daemon.FrameWal` | `node/FrameWal.kt` | Append-only queue, oldest-first, success-shaped removal. |
+| `daemon.Uploader.decide` | `node/UploadDecision.kt` | The whole of transport §8, as a decision table. |
+| `daemon.NodeDaemon` (loop) | `node/NodeRuntime.kt` | The daemon proper. No `android.*` anywhere in it. |
+| — (new) | `node/Json.kt` | A deterministic JSON codec; see §4.4. |
+| — (Android shell) | `NodeService.kt`, `ConsentActivity.kt`, `NodeSettings.kt`, `HttpNodeTransport.kt` | Sensors, battery, notification, the consent screen, the POST. |
+| — (Phase 3) | `node/CalibrationExporter.kt`, `CalibrationExportActivity.kt` | Getting the record to a human. |
+
+### 4.2 The decisions that were ported, not reinvented
+
+- **Peak-hold over the FULL-RATE stream, then decimate.** The peak is taken at
+  the sensor's rate and only then reduced to 1 Hz, so a 0.4 g spike between two
+  stored seconds survives. `DecimatorTest` feeds a single 0.4 g sample into a
+  20 Hz second and asserts `peak_g > 0.3`; an averaging decimator reads it as
+  0.02 g and the event simply stops having happened.
+- **No observations during the 2 s baseline warmup.** `ShakeFilter.observe`
+  reports 0.0 g while warming, and the decimator emits **nothing** for those
+  seconds. A `peak_g: 0` row would assert a quiet the node cannot know — the
+  same error as the spike, with the opposite sign.
+- **The partial warm-flip second states its real coverage.** The observation
+  carries `samples: N`, the number of warm samples that actually fell in that
+  second. The gap is never padded.
+- **The window covers what the data covers, not when we reconnected.** A window
+  closes on its first-to-last observation, so a runtime resuming after an
+  outage produces a frame whose `delivery` is `backfill` **by arithmetic** —
+  `NodeRuntimeTest` asserts it, and asserts the window was not stretched to the
+  reconnection moment. A backfill never makes a silent node look alive.
+- **The WAL is the recovery story.** Persisted before the first POST, drained
+  oldest-first, and a frame leaves only on `200` or `409 duplicate`.
+  `only success-shaped answers take a frame out` enumerates every
+  status × reason pair and asserts no other answer can empty the queue.
+- **Every §8 refusal gets the action the contract names.** `live-frame-too-old`
+  re-sends **the same `frame_id`** as backfill (asserted: the id must survive
+  the reclassification or the NET sees two frames where there is one); `429`
+  honours `Retry-After`, defaulting to 30 s rather than inventing a shorter
+  wait; `revoked` pauses with a loud reason and never becomes a restart loop.
+- **The magnitude rides stamped `uncalibrated: true`** with
+  `model / wu-kanamori-single-station@1 / calibrated: false`. Stated, not
+  omitted (D5). Phase 2 does not run A3's picker, so `detections` is empty and
+  `detections[]` stays optional — the stamping rule is implemented and tested
+  in `NodeFrame` so it cannot be added later un-stated.
+
+### 4.3 The 120 s live bound caps the post interval
+
+`max_clock_skew_s` is 120 s. A frame's `sent_at_utc` lags its `window.end_utc`
+by the post interval plus the round-trip; cross 120 s and the NET reclassifies
+the frame as `backfill`, which **stops it counting toward liveness**. The node
+would look perfectly healthy while being invisible.
+
+So `NodeFrame.MAX_POST_INTERVAL_S = 90`, and `clampPostInterval()` is applied
+where the setting enters the runtime — not where it is displayed. A value
+written by an older build, or a battery-aware rule that asks for 600 s, still
+cannot cross the bound. `TransportBehaviourTest` asserts the invariant over a
+range of requests rather than four examples.
+
+### 4.4 Wire parity: one dialect, both sides
+
+`node/fixtures/daemon-frame.json` is pinned twice on purpose:
+`node/test_daemon.py` pins the Python builder to it and `net/test/node.test.ts`
+pins the NET's `validateFrame` to it. If the Kotlin builder produced a
+*different* frame, both of those tests would keep passing while the phone on the
+table uploaded something the NET refuses.
+
+So `NodeFrameParityTest` builds the same frame from the same inputs
+(`node/test_daemon.py::test_fixture`) and asserts it equals the same committed
+file, key for key and value for value. **If it fails, the port moves.**
+Rewriting the fixture is A3's and A2's call, not this test's.
+
+The JSON codec is hand-written rather than `org.json` for two reasons, both
+about testing: `android.jar` stubs `org.json` out for JVM unit tests, so a
+codec built on it could not be exercised off-device — and the frame builder is
+precisely the thing that must be. Keys are sorted, so two runs of the same
+daemon produce the same WAL file and a diff of the queue means something.
+
+### 4.5 Consent is a screen
+
+`granted_at_utc` is stamped by the moment the owner ticks the box and
+`policy_version` is recorded beside it (v1). The schema's `granted_at_utc` is
+*evidence of when the owner agreed*, and evidence written automatically on
+first run is not evidence. **No other key in the app can start an upload.**
+
+Un-ticking stops the service on the spot: it polls the grant every second, and
+nothing already queued is sent on the way out. A promise that takes effect
+"when the queue drains" is not a promise, it is a delay. `NodeRuntimeTest`
+asserts `0` posts after withdrawal.
+
+### 4.6 Calibration record export (Phase 3)
+
+`CalibrationExporter` emits the `$defs/calibrationRecord` shape
+`calibrate.py`'s `to_record()` already produces, wrapped under a `calibration`
+key — which is where `config/nodes.json` wants it. Copy-to-clipboard, a
+plain-Spanish summary for whoever is not the registry's owner, and a share
+intent.
+
+**It does not decide anything.** Writing `status: "calibrated"` into the
+registry is a *calibration claim*, not a config choice, and that is why the
+file ships empty. `measured_by` is deliberately left as a field for the human
+rather than defaulted by the app: the schema calls it "a human act with a name
+attached", and an app-supplied name makes the field mean nothing.
+
+**QR is not implemented, and the reason is a constraint, not an omission.** A QR
+encoder is not in the Android platform, and adding one would be a new runtime
+dependency, which the project's rule forbids without written justification. The
+JSON is short, it is what the registry needs, and copy/paste and share both work.
+
+## 5. Test record
+
+| Check | Result |
+|---|---|
+| Golden-vector parity, 7 scenarios (seeded, deterministic) | **pass** — gain, \|accel\| mean, spread, gyro state+floor, site floor, drift, recalibrate-after-days, orientation spread, confidence, window count, refusal codes |
+| `check()` drift-alarm parity, 4 scenarios | **pass** — fire indices asserted exactly, plus off% / held / printed baseline at each fire |
+| Scenario coverage | single-attitude low · two-attitude medium · never-rest refusal · fixed-bias signature refusal · 4-day drift expiry (1.41 mg/day) · gyro bimodality dead-band refusal · five-attitude high. `check()`: no-baseline · steady · sustained (re-arm) · reset |
+| Wire parity vs `node/fixtures/daemon-frame.json` | **pass** — same key set, same values |
+| Record shape (`calibrated` ⇒ device+attitude+confidence; `refused` ⇒ reasons) | **pass** |
+| Transport §8 decision table, every status × reason | **pass** |
+| WAL: restart recovery, oldest-first, torn line, split-in-place, retention drop | **pass** |
+| Decimator: warmup silence, partial-second coverage, spike survival, DC offset is not shaking | **pass** |
+| Runtime: queue-before-POST, backfill by arithmetic, same-id resend, revoke pause, consent withdrawal, drift alarm | **pass** |
+| Export: registry shape, human-only `measured_by`, refusal wording | **pass** |
+| ISO-UTC stamp (`isoUtc`/`parseIsoUtc`) incl. leap day | **pass** |
+| `:app:testDebugUnitTest` | **BUILD SUCCESSFUL — 61 tests** (floor 4) |
+| `:app:assembleDebug` | **BUILD SUCCESSFUL** |
 
 Parity tolerance is `1e-6 + 1e-9·|expected|` — wide enough for last-ulp libm
 differences between CPython and the JVM across a ~4000-sample IIR chain, far
@@ -89,29 +232,47 @@ tighter than any threshold the protocol compares against. The scenarios were
 deliberately placed away from every boundary (see the generator's docstring):
 an earlier draft of the fixed-bias scenario used a 0.6% bias, which sits under
 the 1% stability threshold and produced a clean pass with no signature — a
-reminder that a scenario must be designed to fire the branch it names.
+reminder that a scenario must be designed to fire the branch it names. The
+`check()` scenarios use the same discipline (0.5%, 2.5%, 3%, 5% — never 1.0%),
+and assert fire *indices* exactly rather than within a tolerance.
 
 **Vectors are regenerated only as a recorded decision.** The expected values
 are the Python module's output; if port and reference disagree, the port
 moves. `apps/android/README.md` §"Regenerating" says the same thing where the
 keystroke lives.
 
-## 4. What Phase 1 does not do, on purpose
+**One deliberate divergence, in the node's favour.** The Python daemon's
+`decide()` matches `frame-too-large` only at status 400; transport §8 and
+`net/src/node.ts`'s status map both put it at **413**. The Kotlin table matches
+by reason, so a 413 splits instead of spinning on a retry. That is the contract
+§8 table, which is the normative side.
 
-- **No transport.** No frame builder, no WAL, no uploader — Phase 2 waits for
-  A2's contract (`docs/node-transport.md` exists; the Phase 2 port builds
-  against it when this workstream picks it up).
-- **No continuous background re-calibration yet.** The plan's core UX insight
-  (drift corrupts gain, never detection; re-fit silently at rest; prompt the
-  guided flow only on exceptions) needs the Phase 2 service to be meaningful
-  — a screen that re-calibrates only when opened is not that. Phase 1 ships
-  the guided exception path; Phase 2 ships the invisible routine path.
-- **No on-device run yet.** The JVM tests and the build are green; nobody has
-  walked the flow on a physical phone in this session (no adb device). That
-  is the first thing a volunteer — or the user with the VREM-S phone — does
-  with the APK, and its result belongs in this record's next revision.
+## 6. What is NOT done
 
-## 5. Provenance
+- **The on-device run.** No phone is attached to the agent that wrote this, so
+  the guided flow, the consent screen and the service have never been exercised
+  on real hardware — only on the JVM and in a compiled APK. The install-and-run
+  is the owner's: `app/build/outputs/apk/debug/app-debug.apk` → *Calibrar
+  dispositivo* → the two-attitude rest. That one run closes two open items: it
+  becomes this document's first real entry, and it is the two-attitude
+  measurement that lifts A3's calibration confidence off its `low` cap.
+- **Battery cost is NOT measured, and no figure is stated here.** The brief's
+  band for a plugged-in node is a few %/hour, but nothing in this repository has
+  measured it, so this record states no number. The app publishes
+  `battery_pct` and `charging` in every frame's `health` block, and the service
+  notification shows the live percentage — so the measurement is *collectable*
+  from the first real run. It is not yet collected, and inventing a figure here
+  would be the exact failure the rest of this document is about.
+- **Detection on the node.** `detections[]` is empty: Phase 2 ships the
+  transport, not A3's picker. The schema makes it optional and the NET invents
+  nothing, so an absent detection is honest rather than empty.
+- **QR export**, for the dependency reason in §4.6.
+- **No guided session runs daily.** Continuous background re-calibration plus
+  exceptions only, as the plan requires: `NodeRuntime` re-fits and runs
+  `check()` on every sample, and the guided flow is what a volunteer opens when
+  the app says the device changed.
+
+## 7. Provenance
 
 Imported from `D:\dev\VREM\VREM-S\` @ `1a9ce43` (branch `master` of the
 `D:\dev\VREM` repository). That repo is the estate's own project; its history

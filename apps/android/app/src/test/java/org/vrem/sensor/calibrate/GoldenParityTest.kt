@@ -107,10 +107,16 @@ class GoldenParityTest {
                 cal.usable,
             )
 
+            // D6: the reasons split — refusals on refused records only,
+            // caveats for scoping reasons on usable ones. The union must equal
+            // the reference's codes, and the routing must follow the table.
             val wantCodes = (exp("refusal_codes") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
-            val gotCodes = cal.refusals.map { it.code }.toSet()
-            assertEquals("$name/refusal codes", wantCodes, gotCodes)
-            assertEquals("$name/refusal messages exist for every code", wantCodes.size, cal.refusals.size)
+            val gotCodes = (cal.refusals + cal.caveats).map { it.code }.toSet()
+            assertEquals("$name/reason codes", wantCodes, gotCodes)
+            val caveatCodes = setOf("single-attitude", "gyro-indeterminate", "drift-span-too-short")
+            for (r in cal.refusals) assertTrue("$name/${r.code} must not be a caveat", r.code !in caveatCodes)
+            for (c in cal.caveats) assertTrue("$name/${c.code} must be a caveat, not a refusal", c.code in caveatCodes)
+            if (cal.usable) assertTrue("$name/a calibrated record carries no refusals", cal.refusals.isEmpty())
         }
     }
 
@@ -128,7 +134,14 @@ class GoldenParityTest {
         assertNotNull(device["accel_gain"])
         assertNotNull(attitude["reference_g"])
         assertNotNull(attitude["orientation_spread_deg"])
-        assertTrue("a calibrated record asserts nothing it refused", (rec["refused"] as List<*>).isEmpty())
+        // D6: a calibrated record carries NO `refused` key at all; its
+        // limitation here (five windows span five minutes; "per day" needs a
+        // day) travels as a caveat instead. The status and the reasons can no
+        // longer contradict each other.
+        assertTrue("a calibrated record has no refusals key", !rec.containsKey("refused"))
+        val caveats = rec["caveats"] as List<*>
+        assertTrue("the drift-span caveat travels with the record",
+            caveats.any { it.toString().startsWith("drift-span-too-short:") })
     }
 
     @Test

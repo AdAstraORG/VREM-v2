@@ -41,6 +41,10 @@ data class Calibration(
     var orientationSpreadDeg: Double? = null,
     var confidence: String = "none",            // none | low | medium | high
     val refusals: MutableList<Refusal> = mutableListOf(),
+    /** Reasons that QUALIFY a usable calibration without invalidating it
+     *  (D6): the gain stands, its scope is stated. May appear on either
+     *  status; `refused[]` appears only on refused records. */
+    val caveats: MutableList<Refusal> = mutableListOf(),
     /** What the device was resting on when the gain was fitted (unit gravity). */
     var referenceG: DoubleArray? = null,
 ) {
@@ -80,10 +84,12 @@ data class Calibration(
         driftMgPerDay?.let { expiry["drift_mg_per_day"] = it }
         recalibrateAfterDays?.let { expiry["recalibrate_after_days"] = it }
 
-        return mapOf(
-            // `status` states what happened: calibrated (measured, trusted) or
-            // refused (measured and unusable). "Never measured" is the record
-            // being absent entirely — there is no third way to say it.
+        // D6 (docs/phase1-decisions.md): status is binary and derived;
+        // `refused[]` belongs to refused records ONLY — a calibrated record
+        // never carries a refusal, because a consumer reading only `status`
+        // and one reading only `refused[]` must not see different verdicts.
+        // The scoping reasons travel in `caveats[]` instead.
+        val rec = linkedMapOf<String, Any?>(
             "status" to if (usable) "calibrated" else "refused",
             "measured_at_utc" to (measuredAt?.let { isoUtc(it) } ?: ""),
             "measured_by" to "vrem-s-app (self-measurement; human acceptance happens at registration)",
@@ -92,8 +98,10 @@ data class Calibration(
             "site" to site,
             "attitude" to attitude,
             "expiry" to expiry,
-            "refused" to refusals.map { "${it.code}: ${it.message}" },
         )
+        if (!usable) rec["refused"] = refusals.map { "${it.code}: ${it.message}" }
+        if (caveats.isNotEmpty()) rec["caveats"] = caveats.map { "${it.code}: ${it.message}" }
+        return rec
     }
 
     companion object {
@@ -121,6 +129,35 @@ data class Calibration(
             val d = doy - (153 * mp + 2) / 5 + 1
             val m = if (mp < 10) mp + 3 else mp - 9
             return Triple(((if (m <= 2) y + 1 else y)).toInt(), m.toInt(), d.toInt())
+        }
+
+        /**
+         * The inverse of [isoUtc]: `YYYY-MM-DDTHH:MM:SSZ` → epoch seconds.
+         *
+         * `null` on anything it does not recognise, rather than a guess. A
+         * frame's `window` bounds are computed from the node's own stamps, so
+         * a stamp it cannot read is a bug worth seeing rather than a window
+         * silently clamped to the epoch.
+         */
+        fun parseIsoUtc(s: String): Double? {
+            if (s.length != 20 || s[4] != '-' || s[7] != '-' || s[10] != 'T' ||
+                s[13] != ':' || s[16] != ':' || s[19] != 'Z'
+            ) return null
+            val y = s.substring(0, 4).toIntOrNull() ?: return null
+            val mo = s.substring(5, 7).toIntOrNull() ?: return null
+            val d = s.substring(8, 10).toIntOrNull() ?: return null
+            val h = s.substring(11, 13).toIntOrNull() ?: return null
+            val mi = s.substring(14, 16).toIntOrNull() ?: return null
+            val se = s.substring(17, 19).toIntOrNull() ?: return null
+            if (mo !in 1..12 || d !in 1..31 || h !in 0..23 || mi !in 0..59 || se !in 0..60) return null
+            val yAdj = (if (mo <= 2) y - 1 else y).toLong()
+            val era = Math.floorDiv(yAdj, 400L)
+            val yoe = yAdj - era * 400
+            val mp = (if (mo > 2) mo - 3 else mo + 9).toLong()
+            val doy = (153 * mp + 2) / 5 + d - 1
+            val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+            val days = era * 146097L + doe - 719468L
+            return days * 86400.0 + h * 3600 + mi * 60 + se
         }
     }
 }

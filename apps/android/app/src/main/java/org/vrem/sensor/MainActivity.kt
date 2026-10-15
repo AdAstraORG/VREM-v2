@@ -60,12 +60,22 @@ class MainActivity : Activity(), SensorEventListener {
             text = "Calibrar dispositivo"
             setOnClickListener { startActivity(android.content.Intent(this@MainActivity, CalibrationActivity::class.java)) }
         }
+        val nodeButton = Button(this).apply {
+            text = "Nodo VREM-S · datos y consentimiento"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, ConsentActivity::class.java)) }
+        }
+        val exportButton = Button(this).apply {
+            text = "Exportar calibración para el registro"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, CalibrationExportActivity::class.java)) }
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(endpointText)
         root.addView(statusText)
         root.addView(toggleButton)
         root.addView(calibrateButton)
+        root.addView(nodeButton)
+        root.addView(exportButton)
         setContentView(root)
         updateEndpoint()
     }

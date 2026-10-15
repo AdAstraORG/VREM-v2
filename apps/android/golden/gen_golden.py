@@ -4,11 +4,21 @@
 
     python apps/android/golden/gen_golden.py          # from the repo root
 
-Emits apps/android/app/src/test/resources/golden/scenarios.json: for each
-deterministic scenario, the exact sample sequence and the exact verdict the
-reference implementation (`node/noise/calibrate.py`) produces on it. The Kotlin
-test (`GoldenParityTest.kt`) feeds the same samples to the port and asserts the
-same verdict to within float tolerance.
+Writes into apps/android/app/src/test/resources/golden/, three files per run and
+one per scenario, none of them JSON -- the JVM unit tests must not depend on
+org.json, which android.jar stubs out:
+
+    index.properties                    scenarios=<name>,check_scenarios=<name>
+    <name>.samples.csv                  t,ax,ay,az,lx,ly,lz,gx,gy,gz
+    <name>.expected.properties          the verdict, key=value (empty = null)
+    <name>.check.csv                    t,ax,ay,az,calibrated_mean
+    <name>.check.expected.properties    fired,off_pct,held_s
+
+The expected values ARE the reference implementation's
+(`node/noise/calibrate.py`): for each deterministic scenario, the exact sample
+sequence and the exact verdict it produces. The Kotlin test
+(`GoldenParityTest.kt`) feeds the same samples to the port and asserts the same
+verdict to within float tolerance.
 
 The contract: if this generator's expected values and the Kotlin port ever
 disagree, one of the two implementations has drifted — and the port's numbers
@@ -25,12 +35,13 @@ never flip a confidence rung and mask a real drift.
 import json
 import math
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(ROOT, "node", "noise"))
 
-from calibrate import Calibrator  # noqa: E402  (path set above)
+from calibrate import Calibrator, DRIFT_ALERT_FRAC, DRIFT_ALERT_S  # noqa: E402
 
 G0 = 9.80665
 FS = 20.0
@@ -208,6 +219,117 @@ def build(name, scene, cal=None):
     return {"name": name, "expected": expected}
 
 
+# --- check(): the drift alarm ------------------------------------------------
+#
+# `check()` is the cheap half of the protocol and the half the background
+# re-calibration leans on hardest: it is the alarm for "the device changed under
+# us", and a re-fit that cannot notice is fitting a different device. So it
+# gets vectors from its first commit, not after the retrofit.
+#
+# The traces run at 1 Hz -- the rate the daemon's decimator closes windows at,
+# and the rate Phase 2 calls this at. The alarm's two constants are a fraction
+# (1 %) and a duration (30 s); at 1 Hz every timing decision lands on an exact
+# binary fraction, so the fire indices below are exact on both sides rather than
+# resting on a tolerance wide enough to hide a rounding difference.
+#
+# The traces are placed AWAY from the 1 % bar (0.5 %, 2.5 %, 3 %, 5 % -- never
+# 1.0 %), so float noise cannot flip a bar and turn a pass into a silence.
+
+#: |accel| at rest on the archive phone: the gain 0.918 the published numbers
+#: were measured with, expressed back as a magnitude.
+CALIBRATED_MEAN = 0.918 * G0
+
+#: The reference's own alarm sentence, as a shape. Parsed rather than
+#: re-derived: if the reference rewords it, this raises instead of quietly
+#: pinning numbers against a message that no longer says them.
+_ALERT_RE = re.compile(
+    r"\|accel\| has been ([0-9.]+)% from the calibrated ([0-9.]+) m/s\^2 for ([0-9.]+)s"
+)
+
+
+def check_trace(mag_fn, seconds=120):
+    """A deterministic |accel| trace at 1 Hz. The magnitude rides z and x/y
+    stay 0, so the 3-vector has exactly one reading."""
+    return [(t, 0.0, 0.0, mag_fn(t)) for t in range(seconds)]
+
+
+def build_check(name, rows, calibrated_mean):
+    """One check() scenario: samples in, the reference's firings out.
+
+    `calibrated_mean` None is written as an empty CSV field -- the same
+    "empty = null" convention the expected-properties files use -- so the port
+    and the reference read byte-identical inputs. As everywhere else in this
+    generator, the expected values ARE the reference's output: if the port and
+    this table disagree, the port moves.
+    """
+    rounded = [[round(t, ROUND), ax, ay, round(az, ROUND)] for (t, ax, ay, az) in rows]
+    cal = Calibrator("vrem-ve-golden", rate_hz=FS)
+    fire_t, off_pct, held_s, shown = [], [], [], None
+    for (t, ax, ay, az) in rounded:
+        reason = cal.check(t, ax, ay, az, calibrated_mean)
+        if not reason:
+            continue
+        m = _ALERT_RE.search(reason)
+        if not m:
+            raise SystemExit("check() message shape changed: %r" % reason[:90])
+        fire_t.append(t)
+        off_pct.append(float(m.group(1)))
+        held_s.append(float(m.group(3)))
+        shown = m.group(2)
+    dest = os.path.join(ROOT, "apps", "android", "app", "src", "test", "resources", "golden")
+    with open(os.path.join(dest, name + ".check.csv"), "w", encoding="utf-8") as f:
+        f.write("t,ax,ay,az,calibrated_mean\n")
+        for row in rounded:
+            tail = "" if calibrated_mean is None else ",%r" % calibrated_mean
+            f.write(",".join(repr(v) for v in row) + tail + "\n")
+    with open(os.path.join(dest, name + ".check.expected.properties"), "w", encoding="utf-8") as f:
+        f.write("samples=%d\n" % len(rounded))
+        f.write("fires=%d\n" % len(fire_t))
+        f.write("fire_t=%s\n" % ",".join(repr(v) for v in fire_t))
+        f.write("fire_off_pct=%s\n" % ",".join(repr(v) for v in off_pct))
+        f.write("fire_held_s=%s\n" % ",".join(repr(v) for v in held_s))
+        f.write("calibrated_shown=%s\n" % (shown or ""))
+    return {"name": name, "fires": len(fire_t), "fire_t": fire_t}
+
+
+def build_checks():
+    """The check() scenarios.
+
+    Each one exists to make a specific decision legible, so none of them is a
+    variation of another:
+
+      no-baseline     no calibrated mean is nothing to check against, so a 5%
+                      drift that would otherwise be a screaming alarm is
+                      silence -- and silence is not a verdict.
+      steady          scatter inside the bar never accumulates into a hold.
+      sustained       the hold, and the re-arm: three fires 30 s apart from one
+                      uninterrupted deviation.
+      reset           a deviation that falls back inside the bar RESETS the
+                      hold. Its fires are at 65/95 s, not 40/70 s -- a port
+                      that forgot the reset fires on the interrupted run's
+                      clock and is caught by the index, not by a tolerance.
+    """
+    out = []
+    out.append(build_check(
+        "check-no-baseline",
+        check_trace(lambda t: CALIBRATED_MEAN * (1.05 if t >= 20 else 1.0)),
+        None))
+    out.append(build_check(
+        "check-steady",
+        check_trace(lambda t: CALIBRATED_MEAN * (1.004 if t % 2 else 0.995)),
+        CALIBRATED_MEAN))
+    out.append(build_check(
+        "check-sustained",
+        check_trace(lambda t: CALIBRATED_MEAN * (1.025 if t >= 20 else 1.0)),
+        CALIBRATED_MEAN))
+    out.append(build_check(
+        "check-reset",
+        check_trace(lambda t: CALIBRATED_MEAN * (
+            1.0 if t < 10 or 30 <= t < 35 else 1.03)),
+        CALIBRATED_MEAN))
+    return out
+
+
 def main():
     out = []
 
@@ -276,9 +398,11 @@ def main():
     out.append(build("five-attitude-high", s))
 
     dest_dir = os.path.join(ROOT, "apps", "android", "app", "src", "test", "resources", "golden")
+    checks = build_checks()
     names = [sc["name"] for sc in out]
     with open(os.path.join(dest_dir, "index.properties"), "w", encoding="utf-8") as f:
         f.write("scenarios=%s\n" % ",".join(names))
+        f.write("check_scenarios=%s\n" % ",".join(sc["name"] for sc in checks))
     kb = sum(os.path.getsize(os.path.join(dest_dir, n + sfx))
              for n in names for sfx in (".samples.csv", ".expected.properties")) // 1024
     print("wrote %d scenarios (%d KB) to %s" % (len(out), kb, dest_dir))
@@ -290,6 +414,11 @@ def main():
             e["site_floor_mg"] or 0.0,
             ("%.3f" % e["drift_mg_per_day"]) if e["drift_mg_per_day"] is not None else "None",
             e["refusal_codes"]))
+    print("wrote %d check() scenarios (bar %.0f%% held %.0fs)" % (
+        len(checks), DRIFT_ALERT_FRAC * 100, DRIFT_ALERT_S))
+    for sc in checks:
+        print("  %-20s fires=%d at t=%s" % (
+            sc["name"], sc["fires"], ",".join("%.0f" % t for t in sc["fire_t"]) or "-"))
 
 
 if __name__ == "__main__":
