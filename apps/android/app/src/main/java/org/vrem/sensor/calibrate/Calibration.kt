@@ -67,39 +67,57 @@ data class Calibration(
      * different next action.
      */
     fun toRecord(): Map<String, Any?> {
+        val rec = linkedMapOf<String, Any?>()
+        rec["status"] = if (usable) "calibrated" else "refused"
+        // Family 3 (the orchestrator's ruling) and the reference agree: an
+        // unmeasured thing is OMITTED -- never null, never "". The old
+        // `measuredAt?.let { isoUtc(it) } ?: ""` wrote an empty string where the
+        // schema wants `format: date-time`, i.e. absence encoded as a value.
+        // Measured: `calibrate.py`'s `to_record()` omits this key outright when
+        // nothing was observed, so this now matches the reference instead of
+        // diverging from it. (That degenerate record is missing a field the
+        // schema lists as required -- in BOTH implementations. Reported, not
+        // papered over with a fabricated time.)
+        measuredAt?.let { rec["measured_at_utc"] = isoUtc(it) }
+        rec["measured_by"] = "vrem-s-app (self-measurement; human acceptance happens at registration)"
+        rec["confidence"] = confidence
+
         val device = mutableMapOf<String, Any?>()
         accelGain?.let { device["accel_gain"] = it }
         accelGainSpreadFrac?.let { device["accel_gain_spread_frac"] = it }
         if (gyroState != "unknown") device["gyro_state"] = gyroState
         gyroFloorDps?.let { device["gyro_floor_dps"] = it }
+        // Each of these carries its own `required` inside the schema, so an
+        // empty `{}` was not merely untidy -- it was a present-but-invalid
+        // object. On a refused record device, site and attitude were ALL `{}`.
+        if (device.isNotEmpty()) rec["device"] = device
 
         val site = mutableMapOf<String, Any?>()
-        siteFloorMg?.let { site["noise_floor_mg"] = it }
-        siteFloorMg?.let { site["site_floor_band"] = "1-8" }
+        siteFloorMg?.let {
+            site["noise_floor_mg"] = it
+            site["site_floor_band"] = "1-8"
+        }
+        if (site.isNotEmpty()) rec["site"] = site
 
         val attitude = mutableMapOf<String, Any?>()
         referenceG?.let { attitude["reference_g"] = it.toList() }
         orientationSpreadDeg?.let { attitude["orientation_spread_deg"] = it }
+        if (attitude.isNotEmpty()) rec["attitude"] = attitude
 
+        // `expiry` is the PRIORITY, not the edge case: a six-minute guided
+        // session cannot measure a per-day drift rate -- which is precisely why
+        // `drift-span-too-short` exists -- so `expiry: {}` was the shape of the
+        // product's MAIN path, not a corner of it.
         val expiry = mutableMapOf<String, Any?>()
         driftMgPerDay?.let { expiry["drift_mg_per_day"] = it }
         recalibrateAfterDays?.let { expiry["recalibrate_after_days"] = it }
+        if (expiry.isNotEmpty()) rec["expiry"] = expiry
 
         // D6 (docs/phase1-decisions.md): status is binary and derived;
         // `refused[]` belongs to refused records ONLY — a calibrated record
         // never carries a refusal, because a consumer reading only `status`
         // and one reading only `refused[]` must not see different verdicts.
         // The scoping reasons travel in `caveats[]` instead.
-        val rec = linkedMapOf<String, Any?>(
-            "status" to if (usable) "calibrated" else "refused",
-            "measured_at_utc" to (measuredAt?.let { isoUtc(it) } ?: ""),
-            "measured_by" to "vrem-s-app (self-measurement; human acceptance happens at registration)",
-            "confidence" to confidence,
-            "device" to device,
-            "site" to site,
-            "attitude" to attitude,
-            "expiry" to expiry,
-        )
         if (!usable) rec["refused"] = refusals.map { "${it.code}: ${it.message}" }
         if (caveats.isNotEmpty()) rec["caveats"] = caveats.map { "${it.code}: ${it.message}" }
         return rec

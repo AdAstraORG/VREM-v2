@@ -199,8 +199,20 @@ class GoldenParityTest {
         val rec = cal.toRecord()
         assertEquals("calibrated", rec["status"])
         assertEquals("high", rec["confidence"])
-        val device = rec["device"] as Map<*, *>
-        val attitude = rec["attitude"] as Map<*, *>
+        // Null-safe, and saying WHICH invariant broke. These were bare
+        // `rec["device"] as Map<*,*>`, which threw a TypeCastException the
+        // moment `toRecord()` began OMITTING unmeasured groups — an omission
+        // that is the fix, surfacing as what looks like a schema regression.
+        val device = rec["device"] as? Map<*, *>
+            ?: throw AssertionError(
+                "five-attitude-high is calibrated, so `device` is required by the schema and " +
+                    "must be present; it is absent, which means toRecord() dropped a measured value"
+            )
+        val attitude = rec["attitude"] as? Map<*, *>
+            ?: throw AssertionError(
+                "five-attitude-high is calibrated, so `attitude` is required by the schema and " +
+                    "must be present; it is absent, which means toRecord() dropped a measured value"
+            )
         assertNotNull(device["accel_gain"])
         assertNotNull(attitude["reference_g"])
         assertNotNull(attitude["orientation_spread_deg"])
@@ -223,6 +235,48 @@ class GoldenParityTest {
         val refused = rec["refused"] as List<*>
         assertTrue("a refusal without its reason is a rumour", refused.isNotEmpty())
         assertTrue(refused[0].toString().startsWith("no-rest-window:"))
+    }
+
+    @Test
+    fun `the record omits what it did not measure instead of writing an empty object`() {
+        // Family 3, and the schema's own `required` lists: `{}` was a
+        // present-but-invalid object, not an absence. Measured before the fix —
+        // `never-rest` (refused) emitted device, site, attitude AND expiry all
+        // as `{}`, and TWO of the three measured-group cases emitted `expiry: {}`
+        // because a guided session cannot measure a per-day drift rate.
+        val refusedRec = feed("never-rest").toRecord()
+        for (group in listOf("device", "site", "attitude", "expiry")) {
+            assertTrue(
+                "never-rest measured no $group, so the record must OMIT it, not write {}",
+                !refusedRec.containsKey(group),
+            )
+        }
+        assertEquals("no empty object may be written anywhere", 0, refusedRec.values.count {
+            it is Map<*, *> && it.isEmpty()
+        })
+
+        // The priority case: a guided session's normal shape.
+        for (name in listOf("single-attitude-low", "two-attitude-medium")) {
+            val rec = feed(name).toRecord()
+            assertEquals(
+                "$name could not measure a per-day drift, so expiry is omitted",
+                false,
+                rec.containsKey("expiry"),
+            )
+            // ...while everything it DID measure is still present.
+            assertNotNull("$name measured a gain", rec["device"])
+            assertNotNull("$name measured an attitude", rec["attitude"])
+            assertNotNull("$name measured a floor", rec["site"])
+        }
+
+        // And the stamp: never an empty string where the schema wants a
+        // date-time. Measured: only a run that observed NOTHING reaches this,
+        // and there the key is now absent rather than present-and-blank.
+        val zero = Calibrator("n21-zero", rateHz = 20.0).result().toRecord()
+        assertTrue(
+            "a run that measured nothing must not write an empty timestamp",
+            !zero.containsKey("measured_at_utc") || zero["measured_at_utc"] != "",
+        )
     }
 
     @Test

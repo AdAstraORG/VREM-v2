@@ -44,6 +44,63 @@ object CalibrationExporter {
     }
 
     /**
+     * Every D6 reason code, in the volunteer's language.
+     *
+     * **The screen renders CODES plus these labels, and never producer prose.**
+     * Measured, before this map existed: the refusals arrive in English
+     * ("no rest window of at least 30 s was observed…") and the caveats in
+     * Spanish ("la independencia de orientación NO fue demostrada…"), so the
+     * disclosure section was already showing English inside an otherwise
+     * Spanish screen. Rendering prose also makes the screen hostage to a
+     * rewording on either side — and nothing pins prose, only codes. The codes
+     * ARE the stable contract between the reference, the generator, the
+     * docstring and the running `Calibrator`; the prose is not, so the screen
+     * shows the stable part.
+     *
+     * The record itself still carries both languages verbatim: this map is the
+     * SCREEN's, for the person deciding whether to accept a calibration. An
+     * advanced reader pasting into `config/nodes.json` loses nothing.
+     *
+     * All seven codes must appear here, and a code with no label is an ERROR,
+     * never a silent fallback: a missing label on the volunteer's screen is
+     * D6's false-confidence failure wearing a different hat — a reason that
+     * vanishes because nobody wrote its name down. `reasonLines` throws, and
+     * `CalibrationExporterTest` asserts the map covers every code.
+     */
+    private val REASON_LABELS_ES: Map<String, String> = mapOf(
+        "no-rest-window" to
+            "el teléfono nunca estuvo quieto: no hay ventana de reposo, así que no hay ganancia que decir",
+        "gain-implausible" to
+            "la ganancia deducida no es plausible: no se puede afirmar una escala",
+        "gain-unstable" to
+            "la ganancia cambió entre ventanas de reposo: no es un error de escala, es otra cosa",
+        "single-attitude" to
+            "solo se midió una actitud: la ganancia vale únicamente para esa orientación",
+        "fixed-bias-signature" to
+            "la ganancia difiere entre actitudes: es un sesgo fijo del dispositivo, no una escala",
+        "gyro-indeterminate" to
+            "el giróscopo no se calló ni gritó: no se ofrece conclusión sobre el giróscopo",
+        "drift-span-too-short" to
+            "no se midió una deriva por día: la sesión fue demasiado corta para ponerla por día",
+    )
+
+    /** Every code the protocol can emit. Kept beside the labels so the test
+     *  that proves coverage compares against the real contract, not a copy. */
+    val REASON_CODES: Set<String> get() = REASON_LABELS_ES.keys
+
+    /** `"code: prose"` -> `"· code — etiqueta en español"`. */
+    private fun reasonLines(reasons: List<*>): List<String> = reasons.map { r ->
+        val code = r.toString().substringBefore(":").trim()
+        val label = REASON_LABELS_ES[code]
+            ?: throw IllegalArgumentException(
+                "sin etiqueta en español para el código de razón '$code'. Las etiquetas son " +
+                    "la única prosa que esta pantalla renderiza: una razón sin nombre " +
+                    "desaparecería en silencio, que es exactamente la falsa confianza de D6.",
+            )
+        "· $code — $label"
+    }
+
+    /**
      * A one-screen summary, in the volunteer's own language.
      *
      * For the case where the person holding the phone is not the person with
@@ -51,6 +108,13 @@ object CalibrationExporter {
      * protocol is, and — when it is not — exactly what it refused. A refusal
      * shown as "no" and a refusal shown as "the phone was never still, and the
      * gain differed 2.1% between attitudes" are different things to transcribe.
+     *
+     * "LO QUE NO AFIRMA" lists refusals AND caveats. It listed only refusals,
+     * which made the section read as a clean bill of health on exactly the
+     * records that need it most: a calibrated record may not carry `refused`
+     * at all (D6), so its ONLY reasons are caveats — and on those the section
+     * showed nothing. That is D6's false-confidence failure reproduced on the
+     * one surface a volunteer actually reads.
      */
     fun summary(record: Map<String, Any?>, nodeId: String? = null): String {
         val sb = StringBuilder()
@@ -97,9 +161,12 @@ object CalibrationExporter {
 
         @Suppress("UNCHECKED_CAST")
         val refused = record["refused"] as? List<*>
-        if (!refused.isNullOrEmpty()) {
+        @Suppress("UNCHECKED_CAST")
+        val caveats = record["caveats"] as? List<*>
+        val reasons = reasonLines(refused.orEmpty()) + reasonLines(caveats.orEmpty())
+        if (reasons.isNotEmpty()) {
             sb.append("\nLO QUE NO AFIRMA:\n")
-            for (r in refused) sb.append("· ").append(r).append('\n')
+            for (line in reasons) sb.append(line).append('\n')
         }
         sb.append("\nPara registrarlo: pegue este registro en config/nodes.json y ")
             .append("ESCRIBA SU NOMBRE en measured_by. El registro empieza vacío a ")

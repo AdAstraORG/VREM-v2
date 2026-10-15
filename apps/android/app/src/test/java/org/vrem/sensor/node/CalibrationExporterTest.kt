@@ -137,7 +137,20 @@ class CalibrationExporterTest {
         val out = CalibrationExporter.summary(refused, "vrem-ve-rt01")
         assertTrue(out, out.contains("NO LOGRADA"))
         assertTrue(out, out.contains("LO QUE NO AFIRMA"))
-        assertTrue(out, out.contains("orientación"))
+        // CHANGED by N21: this used to assert `out.contains("orientación")`,
+        // i.e. that the producer's RAW PROSE was rendered. The screen now shows
+        // the stable code plus a Spanish label instead, so the assertion is
+        // rewritten to the new contract rather than left passing by accident —
+        // the label happens to contain "orientación" too, which is exactly the
+        // kind of coincidence that lets a retired assertion look alive.
+        assertTrue(
+            "the screen names the reason by its stable code",
+            out.contains("single-attitude"),
+        )
+        assertTrue(
+            "the screen does not render the producer's raw prose",
+            !out.contains("la independencia de orientación NO fue demostrada"),
+        )
         assertTrue(CalibrationExporter.transcribable(refused))
     }
 
@@ -163,5 +176,119 @@ class CalibrationExporterTest {
             "a calibrated claim at confidence none is not a calibration",
             !CalibrationExporter.transcribable(mapOf("status" to "calibrated", "confidence" to "none")),
         )
+    }
+
+    // -- N21: the disclosure block ------------------------------------------
+    //
+    // Every code the protocol can emit, with prose shaped exactly as
+    // `toRecord()` writes it. The list is spelled out here on purpose: the test
+    // that proves the labels cover the contract must read the contract, not a
+    // copy of whatever the map happens to contain.
+
+    private val allSevenCodes = listOf(
+        "no-rest-window", "gain-implausible", "gain-unstable", "single-attitude",
+        "fixed-bias-signature", "gyro-indeterminate", "drift-span-too-short",
+    )
+
+    private fun recordWith(
+        reasons: List<String>,
+        status: String = "refused",
+        caveats: List<String> = emptyList(),
+    ): Map<String, Any?> {
+        // Declared `MutableMap<String, Any?>` on purpose: `mapOf(...)` with two
+        // Strings infers `Map<String, String>`, and the `refused` list then
+        // fails to fit. That mistake cost one compile cycle.
+        val rec = mutableMapOf<String, Any?>(
+            "status" to status,
+            "confidence" to if (status == "calibrated") "low" else "none",
+        )
+        if (status == "refused") rec["refused"] = reasons
+        if (caveats.isNotEmpty()) rec["caveats"] = caveats
+        return rec
+    }
+
+    @Test
+    fun `every D6 reason code the protocol can emit has a Spanish label`() {
+        assertEquals(
+            "the label map must cover exactly the seven codes -- an eighth entry is " +
+                "a code nobody renders, a missing one is a reason nobody can name",
+            allSevenCodes.toSet(),
+            CalibrationExporter.REASON_CODES,
+        )
+    }
+
+    @Test
+    fun `a calibrated record shows its caveats, which are its only reasons`() {
+        // THE N21 defect. A calibrated record may not carry `refused` at all
+        // (D6), so its reasons are caveats -- and the section listed only
+        // refusals, so this record read as a clean bill of health.
+        val rec = recordWith(
+            reasons = emptyList(),
+            status = "calibrated",
+            caveats = listOf(
+                "single-attitude: solo se midió una actitud, la ganancia vale para esta",
+                "drift-span-too-short: no se midió una tasa de deriva en mg/día",
+            ),
+        )
+        val out = CalibrationExporter.summary(rec, "vrem-ve-rt01")
+        assertTrue("the section must appear", out.contains("LO QUE NO AFIRMA"))
+        for (code in listOf("single-attitude", "drift-span-too-short")) {
+            assertTrue("caveat $code must be named", out.contains(code))
+        }
+        // Spanish labels, and not the producer's prose.
+        assertTrue("labels are Spanish", out.contains("solo se midió una actitud"))
+        assertTrue(
+            "raw caveat prose is not rendered",
+            !out.contains("no se midió una tasa de deriva en mg/día"),
+        )
+    }
+
+    @Test
+    fun `every code renders as its code plus a label, and none of them silently`() {
+        for (code in allSevenCodes) {
+            val rec = recordWith(listOf("$code: whatever prose the producer chose today"))
+            val out = CalibrationExporter.summary(rec, "n1")
+            assertTrue("code $code must be named", out.contains(code))
+            assertTrue(
+                "code $code must not render the producer's prose",
+                !out.contains("whatever prose the producer chose today"),
+            )
+        }
+    }
+
+    @Test
+    fun `refusals and caveats are disclosed together, in one section`() {
+        // A record may carry both (D6: caveats may appear on either status), and
+        // the section must not show one and hide the other.
+        val rec = recordWith(
+            reasons = listOf("no-rest-window: no window"),
+            status = "refused",
+            caveats = listOf("drift-span-too-short: no drift"),
+        )
+        val out = CalibrationExporter.summary(rec, "n1")
+        assertTrue(out.contains("no-rest-window"))
+        assertTrue(out.contains("drift-span-too-short"))
+        assertEquals(
+            "both reasons are disclosed, in one section, with no prose",
+            1, Regex("LO QUE NO AFIRMA").findAll(out).count(),
+        )
+    }
+
+    @Test
+    fun `a reason with no label is an error, never a line that quietly disappears`() {
+        // The failure mode this guards is D6's false confidence wearing a
+        // different hat: a reason that vanishes from the volunteer's screen
+        // because nobody wrote its label down, leaving "LO QUE NO AFIRMA"
+        // claiming there is nothing to declare.
+        val rec = recordWith(listOf("brand-new-code: a reason nobody has named yet"))
+        try {
+            CalibrationExporter.summary(rec, "n1")
+            throw AssertionError("expected an unmapped code to fail loudly, not render silently")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(
+                "the message must name the offending code",
+                e.message!!.contains("brand-new-code"),
+            )
+        }
     }
 }
