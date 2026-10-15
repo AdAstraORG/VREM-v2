@@ -67,18 +67,32 @@ data class Calibration(
      * different next action.
      */
     fun toRecord(): Map<String, Any?> {
+        // N22: an object that measured NOTHING produces NO RECORD -- the empty
+        // map -- which is what the schema already states in `status`'s own
+        // description: "Distinct from this object's ABSENCE, which means never
+        // measured". `measuredAt == null` is the discriminator, and it must not
+        // be a truthiness test: the first observation lands at `0.0`, which is
+        // falsy and is a real measurement.
+        //
+        // Measured before this: a run that observed nothing emitted
+        // {status, measured_by, confidence, refused} -- an object that LOOKS
+        // like a record and that the schema refuses for missing the required
+        // `measured_at_utc`. That is D6's false confidence in its purest form:
+        // asserting a measurement happened when none did. The reference's
+        // `to_record()` now returns {} for the same case, so the port matches
+        // it rather than inventing a second answer.
+        // One expression on purpose: `measuredAt` is a `var`, so a separate
+        // `if (measuredAt == null)` then a read is a race the compiler
+        // correctly refuses to smart-cast. The elvis tests and reads together.
+        val stamp: Double = measuredAt ?: return emptyMap()
         val rec = linkedMapOf<String, Any?>()
         rec["status"] = if (usable) "calibrated" else "refused"
         // Family 3 (the orchestrator's ruling) and the reference agree: an
-        // unmeasured thing is OMITTED -- never null, never "". The old
-        // `measuredAt?.let { isoUtc(it) } ?: ""` wrote an empty string where the
-        // schema wants `format: date-time`, i.e. absence encoded as a value.
-        // Measured: `calibrate.py`'s `to_record()` omits this key outright when
-        // nothing was observed, so this now matches the reference instead of
-        // diverging from it. (That degenerate record is missing a field the
-        // schema lists as required -- in BOTH implementations. Reported, not
-        // papered over with a fabricated time.)
-        measuredAt?.let { rec["measured_at_utc"] = isoUtc(it) }
+        // unmeasured thing is OMITTED -- never null, never "". `measured_at_utc`
+        // is set on every path that reaches here, so the old
+        // `?: ""` fallback is unreachable and would have been absence encoded
+        // as a value.
+        rec["measured_at_utc"] = isoUtc(stamp)
         rec["measured_by"] = "vrem-s-app (self-measurement; human acceptance happens at registration)"
         rec["confidence"] = confidence
 

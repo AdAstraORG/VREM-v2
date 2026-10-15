@@ -189,13 +189,15 @@ bun_suite  "web"      "web suite"         97
 # make a red test green unpins every published threshold (see
 # apps/android/README.md); the port moves, never the reference.
 android_suite "android parity" 4
-# 13 = 1 $ref-resolution check across schemas/ + 4 shipped calibration records +
+# 16 = 1 $ref-resolution check across schemas/ + 4 shipped calibration records +
 # the daemon fixture + the reference's live to_record() + the diagnostic dump's
 # survival + 3 caveats-contract checks + 2 N21 registry-contract checks (a
-# caveated calibrated descriptor validates; the D6 contradiction is refused).
+# caveated calibrated descriptor validates; the D6 contradiction is refused)
+# + 3 N22 checks (an unobserved calibrator emits no record; that empty record is
+# refused by the schema; one observation at t=0 is a measurement, not absence).
 # The records and the contracts are the ones that must never drop: they are
 # what "a record its own schema rejects turns the gate red" is made of.
-schema_suite "schema records" 13
+schema_suite "schema records" 16
 
 section "verdict"
 printf '%s' "$summary"

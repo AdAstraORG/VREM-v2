@@ -280,9 +280,11 @@ def main():
         C = None
     if C is not None:
         cal = C.Calibration(node_id="gate-probe")
-        # measured_at is set because the Calibrator always sets one; a
-        # hand-built Calibration without it omits measured_at_utc, which is
-        # correct for an object that never measured and is not a defect.
+        # measured_at is set on purpose. It used to be commented as "correct for
+        # an object that never measured and is not a defect" -- which N22
+        # overturned: an object that never measured emits NO RECORD, so there is
+        # no measured_at_utc to be missing. That case is checked below, on its
+        # own, with a real Calibrator that observed nothing.
         cal.measured_at = 1791932400.0
         cal.accel_gain = None
         cal.confidence = "none"
@@ -308,6 +310,40 @@ def main():
         else:
             bad("the diagnostic dump survives as to_diagnostic()",
                 "the dump was dropped rather than separated")
+
+        # -- N22: an object that measured nothing has NO record ---------------
+        #
+        # This suite is where the full validation belongs, because it is the
+        # only one with `jsonschema`. The claim has two halves and both are
+        # asserted: the degenerate case produces an empty record, AND that empty
+        # record does not validate. The second half is the load-bearing one --
+        # if {} ever became valid, "no record" would read as "a record".
+        empty = C.Calibrator(node_id="gate-zero").result().to_record()
+        if empty == {}:
+            ok("a calibrator that observed nothing produces no record (N22)")
+        else:
+            bad("a calibrator that observed nothing produces no record (N22)",
+                f"it emitted {sorted(empty)} -- an object that looks like a "
+                f"record while missing the required measured_at_utc")
+        if empty == {} and not list(cal_validator.iter_errors({})):
+            bad("the empty record is refused by the schema",
+                "{} validates as a calibrationRecord, so 'no record' and 'a "
+                "record' have become the same shape")
+        else:
+            ok("the empty record is refused by the schema, so it can never be "
+               "pasted into a registry as one")
+        # The discriminator must be `is None`, not truthiness: the first
+        # observation lands at 0.0.
+        probe = C.Calibrator(node_id="gate-first")
+        probe.observe(0.0, 0.0, 0.0, 9.80665, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        first = probe.result().to_record()
+        if first and first.get("measured_at_utc"):
+            ok("a single observation at t=0 is a measurement, not an absence",
+               f"({first['measured_at_utc']})")
+        else:
+            bad("a single observation at t=0 is a measurement, not an absence",
+                f"measured_at_utc={first.get('measured_at_utc')!r} -- a falsy "
+                f"0.0 discriminator would lose the first sample of every run")
 
     # -- 4. the caveats contract (the family-2 pin) ------------------------
     print("\nthe caveats contract -- D6's routing table, in the producer's form")

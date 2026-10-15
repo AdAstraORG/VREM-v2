@@ -793,6 +793,34 @@ def test_record_shape():
           "calibrated" not in keys,
           "that is a human act recorded in config/nodes.json, not a device claim")
 
+    # -- N22: an object that measured nothing has NO record -----------------
+    #
+    # Measured: at zero observations this used to emit {status, measured_by,
+    # confidence, refused} -- something that looks like a record and that the
+    # schema REFUSES, missing the required measured_at_utc. Absence is the
+    # encoding the schema already documents in `status`.
+    zero = Calibrator(node_id="VREM-T").result()
+    check("a calibrator that observed nothing has no measured_at",
+          zero.measured_at is None)
+    check("and therefore produces NO RECORD at all (N22)",
+          zero.to_record() == {},
+          f"(got {sorted(zero.to_record())})")
+    check("the empty record satisfies none of the schema's required keys, so it "
+          "can never be pasted into a registry as a record",
+          not set(_cr["required"]) <= set({}),
+          f"(required: {sorted(_cr['required'])}) -- full validation of this is "
+          f"the gate suite's job, which has jsonschema")
+    # The discriminator must be `is None`, never truthiness: the first
+    # observation lands at 0.0, which is falsy and IS a measurement.
+    one = Calibrator(node_id="VREM-T")
+    one.observe(0.0, 0.0, 0.0, 9.80665, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    first = one.result()
+    check("a single observation at t=0 IS a measurement, not an absence",
+          first.measured_at == 0.0 and first.to_record() != {},
+          f"(measured_at={first.measured_at})")
+    check("and that record carries a real timestamp",
+          bool(first.to_record().get("measured_at_utc")))
+
 
 def test_schema_gap():
     section("the schema gap is reported, not patched")

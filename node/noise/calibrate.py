@@ -254,10 +254,28 @@ class Calibration:
         encoding of "not measured". The fuller diagnostic dump -- node_id,
         usable, cannot_tell, the evidence block, the module's own field
         names -- is `to_diagnostic()`.
+
+        N22 -- and an object that measured NOTHING produces NO RECORD at all,
+        which is the empty dict. `measured_at is None` is the discriminator, and
+        it must be `is None` and not truthiness: the first observation lands at
+        `measured_at == 0.0`, which is falsy and is a real measurement.
+
+        Why this is not "a record missing one key". Measured: at zero
+        observations this used to emit `{status, measured_by, confidence,
+        refused}` -- an object that LOOKS like a record, and that the schema
+        REFUSES, because `measured_at_utc` is required. So the degenerate case
+        produced exactly the shape D6 exists to prevent: something that asserts
+        a measurement happened when none did, caught only later and by someone
+        else. The schema already states the right encoding in `status`'s own
+        description -- "Distinct from this object's ABSENCE, which means never
+        measured" -- so absence is what this returns. `tool/check/
+        schema_records.py` pins it: the empty record must exist, and must NOT
+        validate, so it can never be pasted into a registry as one.
         """
+        if self.measured_at is None:
+            return {}
         record = {"status": "calibrated" if self.usable else "refused"}
-        if self.measured_at is not None:
-            record["measured_at_utc"] = _iso_utc(self.measured_at)
+        record["measured_at_utc"] = _iso_utc(self.measured_at)
         record["measured_by"] = (
             "node/noise/calibrate.py (offline reference; human transcription pending)"
         )

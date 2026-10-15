@@ -269,13 +269,23 @@ class GoldenParityTest {
             assertNotNull("$name measured a floor", rec["site"])
         }
 
-        // And the stamp: never an empty string where the schema wants a
-        // date-time. Measured: only a run that observed NOTHING reaches this,
-        // and there the key is now absent rather than present-and-blank.
-        val zero = Calibrator("n21-zero", rateHz = 20.0).result().toRecord()
+        // And the stamp: N22. A run that observed NOTHING emits no record
+        // at all, rather than a record missing its required timestamp.
+        val zero = Calibrator("n22-zero", rateHz = 20.0).result()
         assertTrue(
-            "a run that measured nothing must not write an empty timestamp",
-            !zero.containsKey("measured_at_utc") || zero["measured_at_utc"] != "",
+            "a run that measured nothing must produce NO RECORD (N22)",
+            zero.toRecord().isEmpty(),
+        )
+        // The discriminator is `measuredAt == null`, not truthiness: the first
+        // observation lands at 0.0, which is falsy and IS a measurement.
+        val firstObs = Calibrator("n22-first", rateHz = 20.0)
+        firstObs.observe(0.0, doubleArrayOf(0.0, 0.0, 9.80665), doubleArrayOf(0.0, 0.0, 0.0), doubleArrayOf(0.0, 0.0, 0.0))
+        val first = firstObs.result()
+        assertEquals("a single observation at t=0 is a measurement", 0.0, first.measuredAt!!, 0.0)
+        assertTrue("and it does produce a record", first.toRecord().isNotEmpty())
+        assertTrue(
+            "carrying a real timestamp, never an empty string",
+            !first.toRecord()["measured_at_utc"].toString().isEmpty(),
         )
     }
 
