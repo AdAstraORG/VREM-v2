@@ -51,6 +51,29 @@ class GoldenParityTest {
     private fun double(p: Properties, key: String): Double? = p(key)?.toDouble()
     private fun int(p: Properties, key: String): Int = p(key)!!.toDouble().toInt()
 
+    /** The vector's codes for ONE column of the D6 split.
+     *
+     * The generator always writes both keys, empty when the column is empty.
+     * An ABSENT key is therefore a generator failure, not an empty column, and
+     * the two must never read alike. This is not defensive: `bdce83d` shipped a
+     * `caveat_codes` wired to a lookup that could only ever return `[]`, so every
+     * caveat in the corpus was dropped while the column printed as present and
+     * empty — the shape of a lost fact that reads exactly like a passing check.
+     */
+    private fun codes(p: Properties, key: String): Set<String> {
+        val raw = p.getProperty(key)
+            ?: throw AssertionError(
+                "golden vector has no '$key' column - regenerate the vectors; " +
+                    "an absent column must never read as an empty one"
+            )
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    /** D6's routing table (docs/phase1-decisions.md): the reasons that QUALIFY a
+     *  usable calibration without invalidating it. By the decision's letter these
+     *  can never appear in `refused[]`, on either status. */
+    private val CAVEAT_CODES = setOf("single-attitude", "gyro-indeterminate", "drift-span-too-short")
+
     private fun assertNear(actual: Double?, expected: Double?, label: String) {
         if (expected == null) {
             assertNull("$label: expected null, got $actual", actual)
@@ -83,6 +106,13 @@ class GoldenParityTest {
     fun `every golden scenario reproduces the python verdict`() {
         val names = scenarioNames()
         assertTrue("expected 7 golden scenarios, found ${names.size}", names.size >= 7)
+        // Corpus-wide tallies, read once here and asserted after the loop: the
+        // per-scenario assertions above can each pass on a corpus that never
+        // exercises D6 at all.
+        var allRefused = mutableSetOf<String>()
+        var allCaveats = mutableSetOf<String>()
+        var calibratedWithCaveat = false
+        var refusedScenario = false
         for (name in names) {
             val exp = expected(name)
             val cal = feed(name)
@@ -107,17 +137,57 @@ class GoldenParityTest {
                 cal.usable,
             )
 
-            // D6: the reasons split — refusals on refused records only,
-            // caveats for scoping reasons on usable ones. The union must equal
-            // the reference's codes, and the routing must follow the table.
-            val wantCodes = (exp("refusal_codes") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
-            val gotCodes = (cal.refusals + cal.caveats).map { it.code }.toSet()
-            assertEquals("$name/reason codes", wantCodes, gotCodes)
-            val caveatCodes = setOf("single-attitude", "gyro-indeterminate", "drift-span-too-short")
-            for (r in cal.refusals) assertTrue("$name/${r.code} must not be a caveat", r.code !in caveatCodes)
-            for (c in cal.caveats) assertTrue("$name/${c.code} must be a caveat, not a refusal", c.code in caveatCodes)
-            if (cal.usable) assertTrue("$name/a calibrated record carries no refusals", cal.refusals.isEmpty())
+            // --- D6: the reasons SPLIT, and the split is the whole point ---
+            //
+            // Two columns, asserted SEPARATELY. The union these replace could
+            // not fail: `refusals + caveats` is the same set whichever column a
+            // code was routed into, so a refusal code that landed in `caveats`
+            // — or a caveat that landed in `refused[]` — was invisible to it.
+            // That misrouting is the one defect these vectors exist to catch,
+            // and a union is blind to it by construction.
+            val wantRefused = codes(exp, "refusal_codes")
+            val wantCaveats = codes(exp, "caveat_codes")
+
+            assertEquals("$name/refusal_codes", wantRefused, cal.refusals.map { it.code }.toSet())
+            assertEquals("$name/caveat_codes", wantCaveats, cal.caveats.map { it.code }.toSet())
+
+            // (1) A scoping reason is NEVER a refusal — any scenario, any status.
+            for (r in cal.refusals) {
+                assertTrue(
+                    "$name/${r.code} is a scoping reason (D6) and can never be a refusal",
+                    r.code !in CAVEAT_CODES,
+                )
+            }
+
+            // (2) The columns are EXCLUSIVE: no code may sit in both.
+            val overlap = wantRefused intersect wantCaveats
+            assertTrue("$name routes $overlap into both columns; a reason is one or the other", overlap.isEmpty())
+
+            // (4) D6's invariant, applied over the file: status and reasons agree.
+            val status = exp("status")
+            assertEquals("$name/status is derived from usable", cal.usable, status == "calibrated")
+            if (status == "calibrated") {
+                assertTrue("$name a calibrated record carries NO refusals", wantRefused.isEmpty())
+            } else {
+                assertTrue("$name a refused record says why", wantRefused.isNotEmpty())
+            }
+
+            allRefused += wantRefused
+            allCaveats += wantCaveats
+            if (status == "calibrated" && wantCaveats.isNotEmpty()) calibratedWithCaveat = true
+            if (status == "refused") refusedScenario = true
         }
+
+        // (3) The PORT produces both lists — and so must the CORPUS. Two
+        // assertions over two permanently-empty columns pass forever and pin
+        // nothing, which is exactly how this file read while the vectors still
+        // carried the union and the columns were not consulted. These four
+        // lines are the guard against that, and they fail FIRST if the
+        // scenarios ever stop exercising D6.
+        assertTrue("no scenario exercises the refused column", allRefused.isNotEmpty())
+        assertTrue("no scenario exercises the caveat column", allCaveats.isNotEmpty())
+        assertTrue("no calibrated record states the scope of its gain", calibratedWithCaveat)
+        assertTrue("no refused record in the corpus", refusedScenario)
     }
 
     @Test

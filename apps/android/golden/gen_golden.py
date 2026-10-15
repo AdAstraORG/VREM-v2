@@ -136,41 +136,70 @@ class Scene:
             self.t += DT
 
 
-def refusal_codes(py_cal):
-    """Map the Python refusal messages to the stable codes the Kotlin port
-    emits. Keep this table in lockstep with Calibration.kt's docstring."""
-    mapping = [
-        ("no rest window", "no-rest-window"),
-        ("implied gain", "gain-implausible"),
-        ("|accel| varied", "gain-unstable"),
-        ("orientation-independence was NOT", "single-attitude"),
-        ("the gain differs by", "fixed-bias-signature"),
-        ("gyro spent", "gyro-indeterminate"),
-        ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
-    ]
-    # D6: `refusal_codes` is EXCLUSIVELY the reference's refused column.
-    # Caveats map through the same table into `caveat_codes` (separate key,
-    # always written, empty when none). An earlier draft put the UNION here
-    # under a comment claiming the parity test asserted the split routing --
-    # Space Bunny's audit showed that assertion vacuous: a union cannot catch
-    # a calibrated record carrying a refusal code, which is exactly the D6
-    # violation the split exists to make visible. Refused column here;
-    # caveat column in caveat_codes; the consumer asserts them separately.
+#: Message prefix -> stable D6 code. Verbatim from `calibrate.py`'s
+#: `_CODE_BY_PREFIX`, the reference side of that contract; keep the two in
+#: lockstep, and with Calibration.kt's docstring. Two copies exist that no
+#: code reads against each other, so this one drifting from the reference is
+#: silent until a scenario lands on an unmapped message and raises below.
+_MAPPING = [
+    ("no rest window", "no-rest-window"),
+    ("implied gain", "gain-implausible"),
+    ("|accel| varied", "gain-unstable"),
+    ("orientation-independence was NOT", "single-attitude"),
+    ("the gain differs by", "fixed-bias-signature"),
+    ("gyro spent", "gyro-indeterminate"),
+    ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
+]
+
+
+def _codes_of(messages):
+    """The stable codes for `messages`, in order, or a loud failure.
+
+    This is the only place a message becomes a code, and BOTH columns of the
+    D6 split call it with their own list. That is what makes the split real.
+    The first cut (bdce83d) split the KEYS but not the LOOKUP: it built a
+    shim object whose `.refused` was empty and handed it to a function that
+    reads only `.refused`, so `caveat_codes` was hard-wired to return [].
+    Measured consequence -- gyro-bimodal really carries two caveats
+    (`gyro-indeterminate`, `single-attitude`) and the vectors recorded none
+    of them, while still printing `caveat_codes=`: the column was "always
+    written" and always empty, which is how a dropped fact looks like a
+    passing check.
+    """
     codes = []
-    for msg in py_cal.refused:
-        for prefix, code in mapping:
+    for msg in messages:
+        for prefix, code in _MAPPING:
             if msg.startswith(prefix) or prefix in msg:
                 codes.append(code)
                 break
         else:
-            raise SystemExit("unmapped refusal message: %r" % msg[:60])
+            raise SystemExit("unmapped refusal/caveat message: %r" % msg[:60])
     return codes
 
 
+def refusal_codes(py_cal):
+    """The reference's `refused` column, and nothing else.
+
+    D6: EXCLUSIVELY the refused column. Caveats map through the same table
+    into `caveat_codes` (separate key, always written, empty when none). An
+    earlier draft put the UNION here under a comment claiming the parity test
+    asserted the split routing -- Space Bunny's audit showed that assertion
+    vacuous: a union cannot catch a calibrated record carrying a refusal
+    code, which is exactly the D6 violation the split exists to make visible.
+    Refused column here; caveat column in caveat_codes; the consumer asserts
+    them separately.
+    """
+    return _codes_of(py_cal.refused)
+
+
 def caveat_codes(py_cal):
-    """Codes for the reference's caveat list alone (D6's scoping reasons).
-    Empty list, never an absent key: the consumer asserts both columns."""
-    return refusal_codes(type("C", (), {"refused": [], "caveats": py_cal.caveats})())
+    """Codes for the reference's `caveats` alone (D6's scoping reasons).
+
+    Empty list when there are none, never an absent key: the consumer asserts
+    both columns, and an absent key would let a column that was never measured
+    read as a column that passed -- the exact silence `bdce83d` shipped.
+    """
+    return _codes_of(py_cal.caveats)
 
 
 def write_vector(scene_obj, name, samples, expected):
@@ -218,7 +247,7 @@ def build(name, scene, cal=None):
         "usable": "true" if c.usable else "false",
         "measured_at": round(c.measured_at, ROUND) if c.measured_at is not None else None,
         "refusal_codes": refusal_codes(c),
-        "caveat_codes": refusal_codes(type("C", (), {"refused": [], "caveats": c.caveats})()),
+        "caveat_codes": caveat_codes(c),
         "status": "calibrated" if c.usable else "refused",
     }
     write_vector(scene, name, rows, expected)
