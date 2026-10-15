@@ -358,6 +358,11 @@ export interface NodeHealthView {
   /** An open outage span has no end yet — it is still happening. */
   open_outage: boolean;
   last_frame_at_utc: string | null;
+  /** Registered position — public by design (node-transport.md 2: nothing
+   *  finer than the node's own published position). Null for an unregistered
+   *  node: an unverified claim gets no map placement, not even a guess. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 /** Health of one source, as O2's state machine holds it. */

@@ -407,6 +407,12 @@ export class NodeIngest {
       observations_accepted: rt.observations,
       open_outage: this.healthLog.outages(0, now).some((s) => s.node_id === node_id && s.open),
       last_frame_at_utc: rt.lastFrameAtMs ? iso(new Date(rt.lastFrameAtMs)) : null,
+      // N13: the coverage layer needs somewhere to draw the node. Coordinates
+      // come from the registry descriptor and from nowhere else — an
+      // unregistered (or token-failed) node has no descriptor and therefore
+      // no position, because an unverified claim does not get placed.
+      latitude: rt.descriptor?.latitude ?? null,
+      longitude: rt.descriptor?.longitude ?? null,
     }));
   }
 

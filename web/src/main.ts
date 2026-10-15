@@ -33,12 +33,14 @@ import {
   publishSocket,
   recordFreshness,
   setHealth,
+  setNodes,
+  orderedNodes,
   summariseSources,
   upsertRecord,
   type ClientState,
   type Provenance,
 } from "./model";
-import { Stream, asHealth, asRecord, type Frame } from "./stream";
+import { Stream, asHealth, asNodeHealth, asRecord, type Frame } from "./stream";
 import {
   FALLBACK,
   PRIMARY,
@@ -231,7 +233,72 @@ function renderStatus(): void {
   box.hidden = notices.length === 0;
 }
 
+// --- node coverage (N13) ------------------------------------------------
+
+/** Node health states -> the i18n keys. Explicit, not templated: a state
+ *  whose label goes missing must be a compile error, never a silent
+ *  `undefined` on a volunteer's screen. */
+const NODE_STATE_KEY: Record<string, MessageKey> = {
+  connecting: "nodes.state.connecting",
+  live: "nodes.state.live",
+  stale: "nodes.state.stale",
+  offline: "nodes.state.offline",
+};
+
 // --- per-source health --------------------------------------------------
+
+
+// --- node coverage table -------------------------------------------------
+
+function renderNodes(): void {
+  const box = $("nodes-body");
+  box.textContent = "";
+  const views = orderedNodes(state);
+  if (views.length === 0) {
+    box.append(p("muted", t("nodes.none")));
+    return;
+  }
+  const table = el("table", { class: "src-table" });
+  const head = el("tr");
+  for (const label of [t("nodes.title"), t("nodes.trust"), t("nodes.state"), t("nodes.lastAge")]) {
+    head.append(el("th", {}, label));
+  }
+  const cols = el("colgroup");
+  for (let i = 0; i < 4; i += 1) cols.append(el("col"));
+  table.append(cols);
+  table.append(el("thead", {}, head));
+
+  const body = el("tbody");
+  const now = Date.now();
+  for (const v of views) {
+    const tr = el("tr", { class: `src src--${v.state}` });
+    const name = el("td");
+    name.append(el("span", { class: "src__name" }, v.node_id));
+    if (v.open_outage) {
+      name.append(el("span", { class: "tag tag--warn" }, t("nodes.outage")));
+    }
+    tr.append(name);
+
+    tr.append(el("td", {}, `${v.trust} · ${t("nodes.role")}: ${v.role}`));
+
+    tr.append(el("td", {}, t(NODE_STATE_KEY[v.state] ?? "nodes.state.connecting")));
+
+    const last = el("td", {});
+    if (v.last_frame_at_utc) {
+      const ageS = Math.max(0, Math.round((now - Date.parse(v.last_frame_at_utc)) / 1000));
+      last.append(
+        el("span", {},
+          `${t("nodes.lastAge", { n: ageS })} · ${t("nodes.frames", { n: v.frames_accepted })}`),
+      );
+    } else {
+      last.append(el("span", { class: "muted" }, t("nodes.never")));
+    }
+    tr.append(last);
+    body.append(tr);
+  }
+  table.append(body);
+  box.append(table);
+}
 
 function renderSources(): void {
   const box = $("sources-body");
@@ -735,6 +802,7 @@ function viewerIntensity(record: AlertRecord): PredictedIntensity | null {
 function renderAll(): void {
   renderStatus();
   renderSources();
+  renderNodes();
   renderList();
   renderDetail();
   paintMap();
@@ -761,7 +829,15 @@ function onFrame(frame: Frame): void {
     if (health) {
       setHealth(state, health);
       renderSources();
+      renderNodes();
       renderStatus();
+    } else {
+      const nodeViews = asNodeHealth(frame);
+      if (nodeViews) {
+        setNodes(state, nodeViews);
+        renderNodes();
+        mapView?.setNodeMarkers(orderedNodes(state));
+      }
     }
     return;
   }

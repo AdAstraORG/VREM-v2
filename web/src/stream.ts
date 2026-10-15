@@ -35,7 +35,8 @@
  * **restarted**, because nothing on the wire identifies the server instance —
  * see `detectBootChange()` and the gap report in the README. */
 
-import type { AlertRecord, SourceHealthView, StreamEvent } from "./types";
+import type {
+  NodeHealthView, AlertRecord, SourceHealthView, StreamEvent } from "./types";
 
 /** One frame's worth of a health payload, plus the meta the NET rides on it. */
 export interface Frame {
@@ -394,6 +395,26 @@ export function asRecord(frame: Frame): AlertRecord | null {
   if (!Number.isFinite(d.event.location.depth_km)) return null;
   if (typeof d.event.origin_time_utc !== "string") return null;
   return d as AlertRecord;
+}
+
+/** Narrow a frame to the NODE-health array (N13). The NET rides node views
+ *  on the same `health` event type as source views; node entries carry
+ *  `node_id` where source entries carry `source_id`, and `asHealth` runs
+ *  first, so the unambiguous remainder is a node frame. Empty arrays are
+ *  refused: the NET only broadcasts node health when it has nodes, so an
+ *  empty frame is not a node frame — it is a source frame with no sources. */
+export function asNodeHealth(frame: Frame): NodeHealthView[] | null {
+  if (frame.type !== "health" || !Array.isArray(frame.data)) return null;
+  if (frame.data.length === 0) return null;
+  const list = frame.data as NodeHealthView[];
+  return list.every(
+    (n) =>
+      typeof n?.node_id === "string" &&
+      typeof n?.state === "string" &&
+      typeof (n as { source_id?: unknown })?.source_id !== "string",
+  )
+    ? list
+    : null;
 }
 
 /** Narrow a frame to the source-health array. */

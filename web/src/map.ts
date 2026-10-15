@@ -38,7 +38,7 @@ import {
 } from "maplibre-gl";
 import type { FrontsGeo } from "./fronts";
 import { CLASS_STYLE, markerSize, type IntensityClass } from "./intensity";
-import type { AlertRecord, DatumFreshness, Point, Translator } from "./types";
+import type { AlertRecord, DatumFreshness, NodeHealthView, Point, Translator } from "./types";
 import { HISTORY_AFTER_S } from "./model";
 import { boundsOf, buildStyle, labelAnchor } from "./style";
 
@@ -86,6 +86,8 @@ export class MapView {
   private viewerMarker: Marker | null = null;
   private viewerEl: HTMLElement | null = null;
   private pickMarker: Marker | null = null;
+  private nodeMarkers = new Map<string, Marker>();
+  private nodeEls = new Map<string, HTMLElement>();
   private distanceMarker: Marker | null = null;
   private distanceLayerAdded = false;
   private frontsAdded = false;
@@ -296,6 +298,38 @@ export class MapView {
     }
     this.renderViewer(ctx.viewerPoint);
     this.renderDistance(ctx);
+  }
+
+  /** Node-coverage markers (N13): one triangle per registered node at its
+   *  registered position. Coordinates are the registry's — public by design
+   *  (node-transport.md 2) — and an unregistered node carries none, so it is
+   *  never placed. Diffed by node_id, exactly like the record markers. */
+  setNodeMarkers(views: NodeHealthView[]): void {
+    const seen = new Set<string>();
+    for (const v of views) {
+      if (v.latitude === null || v.longitude === null) continue;
+      seen.add(v.node_id);
+      let el = this.nodeEls.get(v.node_id);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "node-marker";
+        el.textContent = "▲";
+        const marker = new Marker({ element: el, anchor: "center" })
+          .setLngLat([v.longitude, v.latitude])
+          .addTo(this.map);
+        this.nodeMarkers.set(v.node_id, marker);
+        this.nodeEls.set(v.node_id, el);
+      }
+      el.className = `node-marker node-marker--${v.state}`;
+      el.title = `${v.node_id} · ${v.trust}/${v.role} · ${v.state}`;
+    }
+    for (const id of [...this.nodeMarkers.keys()]) {
+      if (!seen.has(id)) {
+        this.nodeMarkers.get(id)!.remove();
+        this.nodeMarkers.delete(id);
+        this.nodeEls.delete(id);
+      }
+    }
   }
 
   private upsertMarker(

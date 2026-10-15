@@ -8,6 +8,7 @@
 
 export type {
   AlertRecord,
+  NodeHealthView,
   SourceHealthView,
   StreamEvent,
   HealthState,

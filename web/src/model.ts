@@ -27,7 +27,8 @@ import {
   type AlertTier,
 } from "../../physics/mmi";
 import { estimateShaking, type ShakingEstimate } from "../../physics/shaking";
-import type { AlertRecord, DatumFreshness, Point, SourceHealthView } from "./types";
+import type {
+  NodeHealthView, AlertRecord, DatumFreshness, Point, SourceHealthView } from "./types";
 
 /** The `model_ref` this client stamps on everything it computes. It must match
  *  the reference `docs/data-model.md` uses for the same model, because it is
@@ -63,6 +64,8 @@ export interface ClientState {
   /** When each record first reached this client, for "seen N s ago". */
   receivedAt: Map<string, number>;
   sources: Map<string, SourceHealthView>;
+  /** Node-coverage views (N13), keyed by node_id. */
+  nodes: Map<string, NodeHealthView>;
   /** `booted_at` from `GET /health`, the only server-instance identity there is. */
   bootedAt: string | null;
   /** Non-fatal failures worth showing (health fetch, boot probe, geolocation). */
@@ -85,6 +88,7 @@ export function emptyState(): ClientState {
     records: new Map(),
     receivedAt: new Map(),
     sources: new Map(),
+  nodes: new Map(),
     bootedAt: null,
     notices: [],
   };
@@ -114,6 +118,19 @@ export function upsertRecord(state: ClientState, record: AlertRecord, now: numbe
 export function setHealth(state: ClientState, views: SourceHealthView[]): void {
   state.sources.clear();
   for (const v of views) state.sources.set(v.source_id, v);
+}
+
+/** Apply a whole node-health frame (N13). Wholesale replace, same rule as
+ *  `setHealth`: the NET sends the complete set every time. */
+export function setNodes(state: ClientState, views: NodeHealthView[]): void {
+  state.nodes.clear();
+  for (const v of views) state.nodes.set(v.node_id, v);
+}
+
+/** Node views, stable order by id — the table and the map markers must not
+ *  shuffle between health ticks. */
+export function orderedNodes(state: ClientState): NodeHealthView[] {
+  return [...state.nodes.values()].sort((a, b) => a.node_id.localeCompare(b.node_id));
 }
 
 function prune(state: ClientState): void {

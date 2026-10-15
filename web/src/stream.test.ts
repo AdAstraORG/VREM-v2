@@ -6,6 +6,7 @@ import {
   STREAM_EVENT_TYPES,
   Stream,
   asHealth,
+  asNodeHealth,
   asRecord,
   backoffDelay,
   parseFrame,
@@ -411,5 +412,28 @@ describe("Stream lifecycle", () => {
     expect(last!.detail.attempts).toBe(0);
     expect(last!.detail.waiting).toBe(false);
     stream.stop();
+  });
+});
+
+describe("asNodeHealth (N13)", () => {
+  test("a node-health frame narrows to the node views", () => {
+    const frame = {
+      type: "health" as const,
+      data: [{ node_id: "vrem-ve-000001", state: "live", trust: "observed", role: "verify" }],
+    };
+    expect(asNodeHealth(frame)).toEqual(frame.data);
+  });
+
+  test("a source-health frame is not a node frame — asHealth owns it", () => {
+    const frame = {
+      type: "health" as const,
+      data: [{ source_id: "usgs", state: "live" }],
+    };
+    expect(asNodeHealth(frame)).toBeNull();
+  });
+
+  test("empty and non-health frames are refused", () => {
+    expect(asNodeHealth({ type: "health", data: [] })).toBeNull();
+    expect(asNodeHealth({ type: "record", data: {} })).toBeNull();
   });
 });

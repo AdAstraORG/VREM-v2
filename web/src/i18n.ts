@@ -116,6 +116,22 @@ export const DICT = {
   ],
 
   // --- per-source health --------------------------------------------------
+  "nodes.title": ["Cobertura de nodos", "Node coverage"],
+  "nodes.none": [
+    "Ningún nodo registrado todavía. El primero que se registre aparece aquí y en el mapa.",
+    "No registered nodes yet. The first one to register appears here and on the map.",
+  ],
+  "nodes.trust": ["Confianza", "Trust"],
+  "nodes.role": ["Papel", "Role"],
+  "nodes.state": ["Estado", "State"],
+  "nodes.lastAge": ["hace {n} s", "{n} s ago"],
+  "nodes.frames": ["{n} marcos aceptados", "{n} frames accepted"],
+  "nodes.outage": ["interrupción abierta", "open outage"],
+  "nodes.never": ["nunca", "never"],
+  "nodes.state.connecting": ["conectando", "connecting"],
+  "nodes.state.live": ["en vivo", "live"],
+  "nodes.state.stale": ["sin datos", "stale"],
+  "nodes.state.offline": ["fuera de línea", "offline"],
   "sources.title": ["Fuentes", "Sources"],
   "sources.role": ["Papel", "Role"],
   "sources.role.anchor": ["ancla", "anchor"],

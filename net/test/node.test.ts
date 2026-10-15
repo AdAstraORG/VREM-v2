@@ -1054,6 +1054,24 @@ describe("POST /ingest/node over real HTTP", () => {
   });
 });
 
+describe("node health views carry the registered position (N13)", () => {
+  it("a registered node's view carries its registry coordinates", () => {
+    const nodes = new NodeIngest([registryEntry()], { geo });
+    nodes.ingest(100, liveFrame(NOW), "secret-token", NOW);
+    const v = nodes.view("vrem-ve-000001", NOW)!;
+    expect(v.latitude).toBe(8.5936);
+    expect(v.longitude).toBe(-71.1473);
+  });
+
+  it("an unregistered node's view carries no position — an unverified claim gets no map placement", () => {
+    const nodes = new NodeIngest([], { geo });
+    nodes.ingest(100, liveFrame(NOW), null, NOW);
+    const v = nodes.view("vrem-ve-000001", NOW)!;
+    expect(v.latitude).toBeNull();
+    expect(v.longitude).toBeNull();
+  });
+});
+
 // --- helpers -------------------------------------------------------------------
 
 /** Force-kill a process tree by PID. Windows-safe: `Bun.spawn`'s `kill()`
