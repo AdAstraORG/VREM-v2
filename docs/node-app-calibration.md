@@ -283,9 +283,13 @@ The owner installed the debug APK and ran the guided flow three times on the
 phone that is now the first registered node (`hxy-a9pro-caracas-01`,
 registered in commit `f7c19b3`). The app's export flow produced the records;
 they were transcribed into the registry's `_first_node` notes in that commit
-and are reproduced here **in the D6 record format** the reference now emits.
-This is the document's first real entry, and it is a refusal — which is the
-protocol working, not failing.
+and are reproduced here **in `$defs/calibrationRecord` shape** — validated
+against `schemas/node-frame.schema.json` by `tool/verify.sh`, so the claim is
+measured rather than asserted. A refusal measured no gain, so these records
+**omit `device`** entirely rather than carrying a null one: `null` in a numeric
+field is absence mis-encoded, the same ambiguity D6 exists to remove. This is
+the document's first real entry, and it is a refusal — which is the protocol
+working, not failing.
 
 What the three runs measured, shared: reference gravity effectively identical
 across runs (z = 0.99886 / 0.99886 / 0.99895) — the phone did not leave its
@@ -304,7 +308,6 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
     "measured_at_utc": "2026-10-14 (run 1; sub-day timestamps not captured by this export build)",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
-    "device": {"accel_gain": null},
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
     "attitude": {"reference_g": [0.0, 0.0, 0.99886], "orientation_spread_deg": 23.0},
     "expiry": {},
@@ -321,7 +324,6 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
     "measured_at_utc": "2026-10-14 (run 2; sub-day timestamps not captured by this export build)",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
-    "device": {"accel_gain": null},
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
     "attitude": {"reference_g": [0.0, 0.0, 0.99886], "orientation_spread_deg": 44.0},
     "expiry": {},
@@ -338,7 +340,6 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
     "measured_at_utc": "2026-10-14 (run 3; sub-day timestamps not captured by this export build)",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
-    "device": {"accel_gain": null},
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
     "attitude": {"reference_g": [0.0, 0.0, 0.99895], "orientation_spread_deg": 44.0},
     "expiry": {},
@@ -353,8 +354,13 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
 ```
 
 **Known gap, stated:** this export build recorded timestamps to the day only,
-while `$defs/calibrationRecord` wants an instant — the export format fix is
-queued. The numbers are quoted exactly as transcribed in `f7c19b3`.
+while `$defs/calibrationRecord`'s `measured_at_utc` is annotated
+`format: date-time` — the export format fix is queued (N21). Note the gap is an
+*annotation* and not a structural constraint: JSON Schema does not assert
+`format` unless a validator opts in, so these records satisfy every constraint
+the schema enforces. `tool/verify.sh` prints this mismatch by name on every run
+so it cannot be mistaken for silence. The numbers are quoted exactly as
+transcribed in `f7c19b3`.
 
 **What the refusal means.** For THIS device the amplitude route is closed: a
 scalar gain cannot remove a fixed bias, so this phone is a good **detector**
