@@ -1,0 +1,31 @@
+{
+  "attitude": {
+    "orientation_spread_deg": 28.10171166658627,
+    "reference_g": [
+      -0.052857555795791315,
+      -0.003437084293914158,
+      0.9985961472221148
+    ]
+  },
+  "caveats": [
+    "drift-span-too-short: no se midió una tasa de deriva en mg/día: las 4 ventanas de reposo abarcan 7 min, menos del 1 día que 'por día' necesita. Una pendiente ajustada sobre minutos y reportada por día es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento — un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
+  ],
+  "confidence": "none",
+  "device": {
+    "accel_gain": 0.9478251426199662,
+    "accel_gain_spread_frac": 0.03931188899415047,
+    "gyro_floor_dps": 0.38841030603060067,
+    "gyro_state": "quiet"
+  },
+  "measured_at_utc": "2026-10-15T14:38:56Z",
+  "measured_by": "vrem-s-app (self-measurement; human acceptance happens at registration)",
+  "refused": [
+    "gain-unstable: |accel| varió un 3,93% entre ventanas de reposo, por encima del 1% que lo hace una constante — el dispositivo no estuvo demostrablemente quieto",
+    "fixed-bias-signature: la ganancia difiere un 3,93% entre actitudes que difieren 28° — la firma de un sesgo que NO rota con el dispositivo, no un error de escala. Esta ganancia depende de la actitud: vuelva a medirla siempre que el teléfono se mueva"
+  ],
+  "site": {
+    "noise_floor_mg": 2.332716312020304,
+    "site_floor_band": "1-8"
+  },
+  "status": "refused"
+}
