@@ -346,9 +346,10 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "enum": ["single-attitude", "gyro-indeterminate", "drift-span-too-short"]
+            "type": "string",
+            "pattern": "^(single-attitude|gyro-indeterminate|drift-span-too-short): "
           },
-          "description": "D6: reasons that QUALIFY a usable calibration without invalidating it - the gain stands, its scope is stated. May appear on either status. The enum IS the routing table of docs/phase1-decisions.md D6: single-attitude caps confidence at low, gyro-indeterminate touches only the gyro, drift-span-too-short means no expiry was measurable."
+          "description": "D6: reasons that QUALIFY a usable calibration without invalidating it - the gain stands, its scope is stated. May appear on either status. Each entry carries its stable D6 code in the same 'code: message' form as refused[] - the producer (node/noise/calibrate.py _coded()) emits both lists identically, so constraining this one to bare codes was the schema's error, not the reference's. The pattern restricts the code to the D6 routing table of docs/phase1-decisions.md: single-attitude caps confidence at low, gyro-indeterminate touches only the gyro, drift-span-too-short means no expiry was measurable."
         },
         "notes": { "type": "string" }
       },
