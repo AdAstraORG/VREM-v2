@@ -284,8 +284,21 @@ export interface NodeCalibration {
     drift_mg_per_day?: number;
     recalibrate_after_days?: number;
   };
-  /** The protocol's refusal reasons, verbatim. Required when `refused`. */
+  /** The protocol's refusal reasons, verbatim, each prefixed with its stable
+   *  D6 code ("code: message"). Required when `refused` and FORBIDDEN when
+   *  `calibrated` (D6: the record's status and its reason lists must never
+   *  contradict each other). */
   refused?: string[];
+  /** The reasons that QUALIFY a usable calibration without invalidating it
+   *  (D6): the gain stands, its scope is stated. May appear on EITHER status,
+   *  and carried in the same "code: message" form as `refused[]`.
+   *
+   *  This field is the N21 addition. It existed in the schema, the Python
+   *  reference, the Kotlin port and the golden vectors, and in no consumer --
+   *  so a caveat was measured, serialised, and then dropped at the type
+   *  boundary. A consumer reading only `status` could not tell a clean
+   *  calibration from one whose expiry was never measurable. */
+  caveats?: string[];
   notes?: string;
 }
 
