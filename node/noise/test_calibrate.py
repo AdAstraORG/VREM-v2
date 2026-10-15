@@ -517,13 +517,15 @@ def test_confidence_ladder():
 
 
 def test_code_lockstep():
-    """The THREE copies of the D6 routing table agree: calibrate.py's
-    `_CODE_BY_PREFIX` (the reference), gen_golden.py's `_MAPPING`, and the
-    table in Calibration.kt's docstring. Nothing else compares them, and
-    nothing makes a drifted copy loud -- this test is that comparison. A
-    failure names the divergent source; fix THAT source's table (the
-    docstring row is documentation; the code columns are behavior)."""
-    section("the three code tables are in lockstep")
+    """The FOUR copies of the D6 routing table agree: calibrate.py's
+    `_CODE_BY_PREFIX` (the reference), gen_golden.py's `_MAPPING`, the table
+    in Calibration.kt's docstring, and the code literals the RUNNING Kotlin
+    calibrator emits at its Refusal sites (Calibrator.kt, extracted
+    read-only). Nothing else compares them, and nothing makes a drifted copy
+    loud -- this test is that comparison. A failure names the divergent
+    source; fix THAT source (the docstring row is documentation; the emitted
+    literals and the code columns are behavior)."""
+    section("the four code tables are in lockstep")
 
     import gen_golden
 
@@ -558,6 +560,24 @@ def test_code_lockstep():
           f"missing: {sorted(ref_codes - kt)} -- "
           "add the missing row to Calibration.kt's docstring table; "
           "its routing code is behavior and is not touched here)")
+
+    # Fourth source: the codes the RUNNING calibrator actually emits, read
+    # from Calibrator.kt's Refusal sites. Read-only -- Space Bunny owns the
+    # file; if this drifts from the reference, the port's routing moved and
+    # the port moves (house rule), never the vectors and never the reference.
+    cal_kt_path = os.path.join(_REPO_ROOT, "apps", "android", "app", "src",
+                               "main", "java", "org", "vrem", "sensor",
+                               "calibrate", "Calibrator.kt")
+    with open(cal_kt_path, encoding="utf-8") as f:
+        cal_kt_text = f.read()
+    cal_kt = set(re.findall(r'Refusal\(\s*"([a-z0-9-]+)"', cal_kt_text))
+    check("the running Kotlin calibrator's emitted codes match the reference set",
+          cal_kt == ref_codes,
+          f"(Calibrator.kt extra: {sorted(cal_kt - ref_codes)}; "
+          f"missing: {sorted(ref_codes - cal_kt)})")
+    check("the Kotlin docstring table covers every code its calibrator emits",
+          cal_kt <= kt,
+          f"(emitted but undocumented in Calibration.kt: {sorted(cal_kt - kt)})")
 
 
 def test_cannot_tell():
