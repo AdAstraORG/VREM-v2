@@ -336,7 +336,7 @@
     ]
   },
   "verdict": {
-    "calibrated": "true",
+    "calibrated": "partial",
     "winner": "si-midorikawa-adjustment",
     "reasons": [
       "30 training pairs (>= 12)",
@@ -349,7 +349,8 @@
       "holdout is a single intermediate-depth event (146.82 km) - outside the shallow-crustal regime both relations were built for",
       "winner is selected by holdout RMS, so scoring the winner on the same holdout is mildly circular; treat the verdict as optimistic until more events are reserved",
       "single event+station per holdout row: no error bars beyond the residual bands reported here",
-      "the fitted k (x0.300) improves both train (0.732 -> 0.512 dex) and holdout (0.511 -> 0.038 dex) RMS"
+      "the fitted k (x0.300) improves both train (0.732 -> 0.512 dex) and holdout (0.511 -> 0.038 dex) RMS",
+      "verdict flipped true -> partial per N18 (docs/phase1-decisions.md, 2026-10-14): the independent review demonstrated the 92% margin was an artifact of the inflated holdout observation (bc00984-era analysis, docs/calibration-results.md). Domain-scoped: the fit is calibrated partial, valid for the PGV branch at R_hypo >= 72 km; the PGA branch and the near field are uncalibrated. The reasons above are the fit's own ola-2 self-assessment, kept as history."
     ],
     "x_floor_triggered": "never"
   },
