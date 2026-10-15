@@ -395,11 +395,12 @@ def schema_gap() -> list:
         " and test_calibrate.py enforces it mechanically by loading the"
         " schema file and asserting the key sets -- the measurement"
         " replaces the prose.",
-        "STILL OPEN (different schema, different owner): the alert record"
-        " carries the calibration verdict on the magnitude's provenance stamp"
-        " (D5: provenance.calibrated, required-stated for model stamps). A"
-        " formal magnitude.uncalibrated field would be an alert-record v3"
-        " decision and is not taken here.",
+        "CLOSED (alert-record v3, N12): the alert record magnitude now carries"
+        " `uncalibrated` as a required boolean, visible without drilling into"
+        " the provenance stamp. Authoritative sources: false. Community"
+        " detections: the node's own claim, verified by the NET (a node may"
+        " never self-declare calibrated). schema_version bumped 2→3; v2"
+        " readers reject v3 by design.",
     ]
 
 

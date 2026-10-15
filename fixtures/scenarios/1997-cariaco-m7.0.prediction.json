@@ -2,7 +2,7 @@
   "scenario_id": "1997-cariaco-m7.0",
   "why": "Shallow (19.9 km) and destructive - Cariaco 1997, on the El Pilar fault. The counterweight to the 2018 scenario: same coast, shallow vs intermediate, and the reason depth handling must be honest in the model.",
   "record": {
-    "schema_version": 2,
+    "schema_version": 3,
     "record_id": "bb0df338-49b9-4e1e-80dc-cfa9464b0c29",
     "kind": "authoritative-event",
     "status": "confirmed",
@@ -17,6 +17,7 @@
       "magnitude": {
         "value": 7,
         "type": "mwc",
+        "uncalibrated": false,
         "provenance": {
           "kind": "source",
           "source_ref": "usgs:usp00084m2"

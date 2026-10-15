@@ -20,14 +20,14 @@ import type { AlertRecord, SourceHealthView } from "./types";
 
 function rec(over: Partial<AlertRecord> = {}): AlertRecord {
   return {
-    schema_version: 2,
+    schema_version: 3,
     record_id: over.record_id ?? "r1",
     kind: "authoritative-event",
     status: "provisional",
     event: {
       origin_time_utc: "2026-10-13T12:00:00.000Z",
       location: { latitude: 10.5, longitude: -63.5, depth_km: 30 },
-      magnitude: { value: 5.0, type: "mww", raw: [] },
+      magnitude: { value: 5.0, type: "mww", uncalibrated: false, raw: [] },
       place: { scope_class: "venezuela-offshore" },
     },
     sources: [

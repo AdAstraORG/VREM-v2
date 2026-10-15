@@ -92,7 +92,7 @@ export type RecordStatus = "provisional" | "confirmed" | "revised" | "cancelled"
 export type RecordKind = "authoritative-event" | "community-detection" | "felt-report";
 
 export interface AlertRecord {
-  schema_version: 2;
+  schema_version: 3;
   record_id: string;
   kind: RecordKind;
   status: RecordStatus;
@@ -108,6 +108,11 @@ export interface AlertRecord {
     magnitude: {
       value: number;
       type: string;
+      /** v3 (N12): the calibration status is visible without drilling into the
+       * provenance stamp. true = NOT fitted against local reference instruments.
+       * false = authoritative source, or community magnitude calibrated offline.
+       * REQUIRED — silence must never read as trust. */
+      uncalibrated: boolean;
       /** v2 (D5): every magnitude states where it came from. Authoritative:
        * kind "source". A picker magnitude: kind "model" with `calibrated`
        * stated — never left to be inferred from the type string. */

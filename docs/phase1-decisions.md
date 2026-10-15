@@ -139,9 +139,9 @@ depend on an accident of string sorting. The provenance system already
 existed for exactly this — the fix is one flag in the one place quality
 belongs, with the honest default forced to be visible.
 
-**Consequences.** `schema_version: 2` — v1 readers reject v2 records *by
-design*; the bump is the message. The web client imports the record types
-from `net/src/types.ts`, so it moved with the compile, not with a runtime
+**Consequences.** `schema_version: 2` (later v3, N12) — v1 readers reject v2
+records *by design*; the bump is the message. The web client imports the record
+types from `net/src/types.ts`, so it moved with the compile, not with a runtime
 surprise. `mayTrigger` is unchanged: a `community-detection` record still
 never grounds an alert on its own. Alert wording for detections
 (*magnitud estimada, no calibrada*) is Phase 2 presentation, driven by this

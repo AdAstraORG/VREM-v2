@@ -106,7 +106,7 @@ describe("node ingest: a malformed frame is rejected", () => {
   });
 
   it("rejects a wrong schema_version rather than bending it", () => {
-    expect(validateFrame(liveFrame(NOW, { schema_version: 2 }))).toMatchObject({ reason: "malformed-frame" });
+    expect(validateFrame(liveFrame(NOW, { schema_version: 3 }))).toMatchObject({ reason: "malformed-frame" });
   });
 
   it("rejects an unknown property — additionalProperties:false is load-bearing", () => {

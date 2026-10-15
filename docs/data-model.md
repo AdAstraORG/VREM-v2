@@ -99,11 +99,11 @@ claims to describe the ground.
 ## A worked example
 
 The 2018 Carúpano earthquake, as VREM would hold it (abbreviated; shown with
-the v2 provenance stamp — the one field the v1 record lacked):
+the v3 magnitude — the one field the v2 record lacked):
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "record_id": "0192876a-1b2c-7d3e-8f40-5a6b7c8d9e0f",
   "kind": "authoritative-event",
   "status": "confirmed",
@@ -111,13 +111,14 @@ the v2 provenance stamp — the one field the v1 record lacked):
     "origin_time_utc": "2018-08-21T21:31:47.600Z",
     "location": { "latitude": 10.7731, "longitude": -62.9019, "depth_km": 146.82 },
     "magnitude": {
-      "value": 7.3, "type": "mww",
+      "value": 7.3, "type": "mww", "uncalibrated": false,
       "provenance": { "kind": "source", "source_ref": "usgs:us1000gez7" },
       "raw": [
         { "source_id": "usgs", "value": 7.3, "type": "mww" },
         { "source_id": "emsc", "value": 7.3, "type": "M" }
       ]
     },
+```
     "place": {
       "raw": "40 km ENE of Carúpano, Venezuela",
       "scope_class": "venezuela-offshore",

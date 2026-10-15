@@ -27,7 +27,7 @@ function record(over: {
 } = {}): AlertRecord {
   const ageS = over.ageS ?? 45;
   return {
-    schema_version: 2,
+    schema_version: 3,
     record_id: over.status === "cancelled" ? "cancelled-1" : "rec-1",
     kind: "authoritative-event",
     status: over.status ?? "confirmed",
@@ -42,6 +42,7 @@ function record(over: {
       magnitude: {
         value: over.mag ?? 6.0,
         type: "mb",
+        uncalibrated: false,
         provenance: { kind: "source", source_ref: "usgs:test" },
       },
       place: { scope_class: "venezuela-mainland", state_code: "VE-A", state_name_es: "Distrito Capital" },

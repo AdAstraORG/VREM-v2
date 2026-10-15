@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vrem:schema:alert-record:2",
-  "title": "VREM internal alert record (v2)",
-  "description": "The one shape every VREM layer speaks. Upstream sources enter VREM-NET and clients receive alerts in this shape and no other. v2 (decision D5): every magnitude carries a provenance stamp — an uncalibrated community magnitude states it, in the record, where no consumer can miss it. Design record: docs/data-model.md (O1, D5 in docs/phase1-decisions.md).",
+  "$id": "urn:vrem:schema:alert-record:3",
+  "title": "VREM internal alert record (v3)",
+  "description": "The one shape every VREM layer speaks. Upstream sources enter VREM-NET and clients receive alerts in this shape and no other. v2 (decision D5): every magnitude carries a provenance stamp. v3 (N12): magnitude also carries `uncalibrated` explicitly — the honest default (true) must be visible without drilling into the provenance stamp. Design record: docs/data-model.md (O1, D5 in docs/phase1-decisions.md).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,8 +16,8 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 2,
-      "description": "Bump, never bend: an incompatible change to this shape is a new version, not extra fields. v1 readers reject v2 records by design — that is what makes the bump honest."
+      "const": 3,
+      "description": "Bump, never bend: an incompatible change to this shape is a new version, not extra fields. v2 readers reject v3 records by design — that is what makes the bump honest."
     },
     "record_id": {
       "type": "string",
@@ -98,6 +98,7 @@
           "required": [
             "value",
             "type",
+            "uncalibrated",
             "provenance"
           ],
           "properties": {
@@ -109,6 +110,10 @@
             "type": {
               "type": "string",
               "description": "The normalised type actually published (e.g. Mw), chosen by the preferred order in docs/scoping-normalisation.md."
+            },
+            "uncalibrated": {
+              "type": "boolean",
+              "description": "true when this magnitude has NOT been fitted against local reference instruments. The honest default for community detections and single-station estimates. false for authoritative sources and for community magnitudes that HAVE been calibrated offline. REQUIRED and must be stated — silence must never read as trust."
             },
             "raw": {
               "type": "array",

@@ -576,10 +576,11 @@ export function detectionToRecord(
   if (!Number.isFinite(originMs)) return null;
   const site = frame.node.site;
   const magnitudeValue = d.magnitude?.value ?? 0;
-  const calibrated = rt.descriptor?.calibration?.status === "calibrated" && d.magnitude?.uncalibrated === false;
+  const uncalibrated = d.magnitude?.uncalibrated ?? true;
+  const calibrated = rt.descriptor?.calibration?.status === "calibrated" && !uncalibrated;
 
   const record: AlertRecord = {
-    schema_version: 2,
+    schema_version: 3,
     record_id: crypto.randomUUID(),
     kind: "community-detection",
     status: "provisional",
@@ -595,10 +596,7 @@ export function detectionToRecord(
       },
       magnitude: {
         value: magnitudeValue,
-        // The METHOD, honestly named: a single-station tau-c pick. That this
-        // estimate is uncalibrated is not the type's job any more (D5) — the
-        // provenance stamp states it, and the registry is the only voice that
-        // may flip it.
+        uncalibrated,
         type: "tau-c",
         provenance: {
           kind: "model",

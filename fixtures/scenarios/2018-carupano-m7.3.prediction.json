@@ -2,7 +2,7 @@
   "scenario_id": "2018-carupano-m7.3",
   "why": "Intermediate depth (146.8 km) - the reason an M 7.3 stayed near MMI VI. A shallow repeat on the same margin is the worst credible case for eastern Venezuela; ideal stress test for the attenuation model.",
   "record": {
-    "schema_version": 2,
+    "schema_version": 3,
     "record_id": "6c304399-905f-453c-b86a-73494a8c6eee",
     "kind": "authoritative-event",
     "status": "confirmed",
@@ -17,6 +17,7 @@
       "magnitude": {
         "value": 7.3,
         "type": "mww",
+        "uncalibrated": false,
         "provenance": {
           "kind": "source",
           "source_ref": "usgs:us1000gez7"

@@ -91,7 +91,7 @@ async function main(): Promise<void> {
       role: "anchor",
     };
     const record: AlertRecord = {
-      schema_version: 2,
+      schema_version: 3,
       record_id: crypto.randomUUID(),
       kind: "authoritative-event",
       status: "confirmed",
@@ -106,6 +106,7 @@ async function main(): Promise<void> {
         magnitude: {
           value: fixture.event.magnitude.value,
           type: fixture.event.magnitude.type,
+          uncalibrated: false,
           provenance: {
             kind: "source",
             source_ref: fixture.provenance.source_ref,
