@@ -1,0 +1,28 @@
+{
+  "attitude": {
+    "orientation_spread_deg": 28.377735029388415,
+    "reference_g": [
+      -0.04760616925821134,
+      -0.00946026644168522,
+      0.998821383435202
+    ]
+  },
+  "confidence": "none",
+  "device": {
+    "accel_gain": 0.9488237263745543,
+    "accel_gain_spread_frac": 0.04024437948249691,
+    "gyro_floor_dps": 1.5994040252815431,
+    "gyro_state": "quiet"
+  },
+  "measured_at_utc": "2026-10-15T16:01:37Z",
+  "measured_by": "vrem-s-app (self-measurement; human acceptance happens at registration)",
+  "refused": [
+    "gain-unstable: |accel| varió un 4,02% entre ventanas de reposo, por encima del 1% que lo hace una constante — el dispositivo no estuvo demostrablemente quieto",
+    "fixed-bias-signature: la ganancia difiere un 4,02% entre actitudes que difieren 28° — la firma de un sesgo que NO rota con el dispositivo, no un error de escala. Esta ganancia depende de la actitud: vuelva a medirla siempre que el teléfono se mueva"
+  ],
+  "site": {
+    "noise_floor_mg": 2.1941234108268595,
+    "site_floor_band": "1-8"
+  },
+  "status": "refused"
+}

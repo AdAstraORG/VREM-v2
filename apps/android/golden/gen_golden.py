@@ -243,6 +243,10 @@ def build(name, scene, cal=None):
         "orientation_spread_deg": c.orientation_spread_deg,
         "confidence": c.confidence,
         "rest_windows": c.rest_windows,
+        # N26: seen beside kept, so the vectors can say whether a short run was
+        # a short run or a fragmented one. Pinned by the parity test like any
+        # other measured value.
+        "windows_seen": c.windows_seen,
         "rest_seconds": round(c.rest_seconds, ROUND),
         "usable": "true" if c.usable else "false",
         "measured_at": round(c.measured_at, ROUND) if c.measured_at is not None else None,
@@ -413,6 +417,35 @@ def main():
         s.burst()
         s.jump(86400.0 - 62.0)
     out.append(build("drift-expiry", s))
+
+    # 5b. N27 -- a drift rate that IS fitted, and IS published, and is too small
+    #     to support an expiry. `drift-expiry` above fits 1.0 mg/day, well over
+    #     the 0.05 mg/day significance gate, so the corpus never touched the
+    #     branch where the slope is measured and the expiry is withheld -- the
+    #     one place the protocol could quietly DELETE a measurement to keep a
+    #     derived claim tidy. The creep here is 0.00002/day, i.e. 0.02 mg/day:
+    #     a real fitted number, twenty times under the gate.
+    #     Same shape as drift-expiry (rest, burst to break stillness, jump), so
+    #     the windows stay separate and the span clears one day.
+    #     The rests carry NO noise here, deliberately. This vector exists to pin
+    #     a THRESHOLD -- fitted slope versus the 0.05 mg/day gate -- and a noise
+    #     draw decides which side of that threshold it lands on: measured, 4
+    #     days at noise 0.3 fitted 0.172 mg/day, and 6 days at noise 0.05 still
+    #     fitted 0.090, both from window scatter rather than the 0.02 mg/day
+    #     creep being injected. A vector that could fall either side of the
+    #     gate it exists to test is not a pin, it is a coin toss. So the
+    #     injected creep is the only signal, and the arithmetic is exact.
+    #     ...and the injected creep is halved again for MARGIN: at 180 s rests
+    #     the first attempt fitted 0.0450 mg/day against a 0.05 gate -- correct
+    #     but only 10% clear of the very threshold this vector exists to sit
+    #     under, which would make it a coin toss rather than a pin. Halving the
+    #     creep lands it near 0.035, comfortably on one side.
+    s = Scene("drift-subthreshold", seed=8)
+    for day in range(6):
+        s.rest(180.0, [0.0, 0.0, 1.0], k=0.918 + 0.00001 * day, noise_mg=0.0)
+        s.burst()
+        s.jump(86400.0 - 182.0)
+    out.append(build("drift-subthreshold", s))
 
     # 6. Gyro bimodality: the dead-band refusal, gain still measured.
     s = Scene("gyro-bimodal", seed=6)

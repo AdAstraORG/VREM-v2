@@ -310,7 +310,14 @@ class CalibrationActivity : Activity(), SensorEventListener {
         sb.append("ganancia: ").append(cal.accelGain?.let { "%.4f".format(it) } ?: "—").append('\n')
         sb.append("piso del sitio: ").append(cal.siteFloorMg?.let { "%.2f mg".format(it) } ?: "—").append('\n')
         sb.append("actitudes vistas: ").append(cal.orientationSpreadDeg?.let { "%.0f°".format(it) } ?: "—")
-            .append(" · ventanas de reposo: ").append(cal.restWindows).append('\n')
+            .append(" · ventanas de reposo: ").append(cal.restWindows)
+        // N26: the count that was DROPPED is now visible. Run 4 kept 4 windows
+        // and run 5 kept 2 under the same procedure, and nothing said why;
+        // jitter fragmenting one long stillness into sub-30 s pieces is the
+        // kind of thing a volunteer can fix by holding stiller, so it is worth
+        // saying out loud rather than hiding behind a smaller number.
+        .append(" de ").append(cal.windowsSeen).append(" vistas")
+            .append('\n')
         cal.recalibrateAfterDays?.let { sb.append("recalibrar en ~").append("%.1f días".format(it)).append('\n') }
         // D6: BOTH lists, or neither. This listed refusals only, so on a record
         // that also carried a `drift-span-too-short` caveat the caveat vanished

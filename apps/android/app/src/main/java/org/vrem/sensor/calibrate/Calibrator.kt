@@ -295,6 +295,9 @@ class Calibrator(
         val cal = Calibration(nodeId = nodeId, measuredAt = lastT)
         val good = windows.toList()
         cal.restWindows = good.size
+        // N26: publish what was SEEN next to what was kept, before the
+        // early return below, so the all-rejected case reports it too.
+        cal.windowsSeen = windowsSeen
         cal.restSeconds = good.sumOf { it.seconds }
 
         if (good.isEmpty()) {

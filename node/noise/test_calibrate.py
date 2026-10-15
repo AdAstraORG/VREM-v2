@@ -393,6 +393,56 @@ def test_expiry():
           f"({[r[:60] for r in two.caveats]})")
 
 
+def test_expiry_withholds_the_claim_but_never_deletes_the_measurement():
+    section("a sub-threshold drift slope is PUBLISHED; only the expiry is withheld")
+
+    # N27. Three windows a day apart -- so the fit RUNS (N25's span guard is
+    # satisfied and says nothing) -- with a slope of -0.02 mg/day, below the
+    # 0.05 mg/day significance gate. The gate used to be the only thing
+    # standing between a fitted number and the record, so the ruling had to
+    # choose: publish the slope, or let the gate swallow it.
+    #
+    # Measured on this scenario, and the governing principle already holds in
+    # both producers: the SLOPE survives into the record and only the DERIVED
+    # expiry is withheld. So this is the "affirm and close" branch -- pinned
+    # here so a later, tidier-looking move of `drift_mg_per_day = slope` inside
+    # the `if` cannot quietly start deleting measurements.
+    DAY = 86400.0
+    sitting = (
+        shift(rest_window(gain=0.99900, seconds=120.0, seed=901), 0.0)
+        + shift(shake_window(seconds=12.0, seed=910), 120.0)
+        + shift(rest_window(gain=0.99902, seconds=120.0, seed=902), DAY)
+        + shift(shake_window(seconds=12.0, seed=911), DAY + 120.0)
+        + shift(rest_window(gain=0.99904, seconds=120.0, seed=903), 2 * DAY)
+    )
+    s, c = run(sitting)
+    wins = c.windows()
+    span_d = (max(w["t_start"] for w in wins) - min(w["t_start"] for w in wins)) / DAY
+
+    check("the scenario really does span more than a day, so the fit runs",
+          span_d >= C.DRIFT_MIN_SPAN_DAYS,
+          f"({span_d:.2f} days)")
+    check("and the slope really is below the 0.05 mg/day gate",
+          s.drift_mg_per_day is not None and abs(s.drift_mg_per_day) <= 0.05,
+          f"({s.drift_mg_per_day} mg/day)")
+    check("THE MEASUREMENT IS PUBLISHED -- a fitted number is never deleted",
+          s.drift_mg_per_day is not None
+          and s.to_record().get("expiry", {}).get("drift_mg_per_day")
+              == s.drift_mg_per_day,
+          f"(record carries {s.to_record().get('expiry', {}).get('drift_mg_per_day')})")
+    check("but only the DERIVED claim is withheld",
+          s.recalibrate_after_days is None
+          and "recalibrate_after_days" not in s.to_record().get("expiry", {}),
+          f"({s.recalibrate_after_days})")
+    check("and the withheld expiry is derivable from what the record keeps",
+          bool(s.site_floor_mg) and s.drift_mg_per_day is not None,
+          f"(floor {s.site_floor_mg} mg, slope {s.drift_mg_per_day} -- the "
+          f"expiry is derivable only while the slope is published)")
+    check("no caveat is added: the slope's presence already explains the absence",
+          not any("drift" in r for r in s.caveats),
+          f"({[r[:50] for r in s.caveats]})")
+
+
 def test_expiry_refuses_a_span_it_cannot_support():
     section("a per-day rate is refused on a span measured in minutes")
 
@@ -837,6 +887,22 @@ def test_record_shape():
           "calibrated" not in keys,
           "that is a human act recorded in config/nodes.json, not a device claim")
 
+    # -- N26: the windows that were dropped are visible ---------------------
+    #
+    # Measured across the corpus after this landed: never-rest keeps 0 of the
+    # 14 windows it saw, drift-expiry keeps 4 of 5. Before the field existed
+    # both reported only the retained count, so a run that was still twice and
+    # a run whose stillness was fragmented by jitter looked identical.
+    check("the evidence publishes the windows SEEN beside the ones kept",
+          dump["evidence"].get("windows_seen") is not None
+          and dump["evidence"].get("windows_seen") >= dump["evidence"].get("rest_windows", 0),
+          f"(seen={dump['evidence'].get('windows_seen')}, "
+          f"kept={dump['evidence'].get('rest_windows')})")
+    check("a dropped window is data, not a refusal, so it is not a caveat code",
+          not any(c.startswith("window") or c.startswith("dropped")
+                  for c in cal.to_record().get("caveats", [])),
+          "the routing table stays at seven codes; seen>retained is arithmetic")
+
     # -- N22: an object that measured nothing has NO record -----------------
     #
     # Measured: at zero observations this used to emit {status, measured_by,
@@ -948,6 +1014,7 @@ def main() -> int:
     test_orientation_independence()
     test_one_attitude_is_not_enough()
     test_expiry()
+    test_expiry_withholds_the_claim_but_never_deletes_the_measurement()
     test_expiry_refuses_a_span_it_cannot_support()
     test_bias_signature()
     test_confidence_ladder()

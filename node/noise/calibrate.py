@@ -217,6 +217,19 @@ class Calibration:
     # -- evidence --------------------------------------------------------
     rest_seconds: float = 0.0
     rest_windows: int = 0
+    #: Every candidate rest window the run SAW, including the ones discarded for
+    #: being shorter than `min_rest_s`. `rest_windows` counts only the RETAINED
+    #: ones, so on its own it cannot say whether a run produced 2 windows because
+    #: it was still twice, or because jitter fragmented one long stillness into
+    #: five sub-30 s pieces that were dropped without comment. Measured on the
+    #: same phone, same procedure: run 4 retained 4 windows, run 5 retained 2 --
+    #: and until this field existed, nothing in the record could tell those
+    #: apart. A dropped window is DATA, not a refusal, so it is published as a
+    #: number rather than as a new caveat code: `seen > retained` is arithmetic
+    #: a reader can do, and a new reason would have to travel through four
+    #: tables (the routing table, the schema pattern, `ReasonLabels`, and the
+    #: "exactly seven codes" assertion) to say the same thing.
+    windows_seen: int = 0
     #: How far apart the attitudes of the rest windows were. The gain is only
     #: demonstrably orientation-independent if this is not ~0.
     orientation_spread_deg: float | None = None
@@ -346,6 +359,7 @@ class Calibration:
             "evidence": {
                 "rest_seconds": self.rest_seconds,
                 "rest_windows": self.rest_windows,
+                "windows_seen": self.windows_seen,
                 "orientation_spread_deg": self.orientation_spread_deg,
                 **self.provenance,
             },
@@ -612,6 +626,9 @@ class Calibrator:
         cal = Calibration(node_id=self.node_id, measured_at=self._last_t)
         good = list(self._windows)
         cal.rest_windows = len(good)
+        # N26: publish what was SEEN next to what was kept. Set before the
+        # `if not good` early return so the all-rejected case reports it too.
+        cal.windows_seen = self.windows_seen
         cal.rest_seconds = sum(w[2] for w in good)
 
         if not good:

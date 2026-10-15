@@ -131,6 +131,9 @@ class GoldenParityTest {
             assertEquals("$name/gyro_state", exp("gyro_state"), cal.gyroState)
             assertEquals("$name/confidence", exp("confidence"), cal.confidence)
             assertEquals("$name/rest_windows", int(exp, "rest_windows"), cal.restWindows)
+            // N26: seen beside kept. A dropped window is data, not a refusal,
+            // so it is pinned as a number -- no new caveat code.
+            assertEquals("$name/windows_seen", int(exp, "windows_seen"), cal.windowsSeen)
             assertEquals(
                 "$name/usable",
                 exp("usable") == "true",

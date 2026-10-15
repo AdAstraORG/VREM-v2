@@ -39,6 +39,15 @@ data class Calibration(
     // -- evidence --
     var restSeconds: Double = 0.0,
     var restWindows: Int = 0,
+    /** Every candidate rest window the run SAW, including the ones discarded
+     *  for being shorter than `minRestS`. [restWindows] counts only the RETAINED
+     *  ones, so alone it cannot say whether a run produced 2 windows because it
+     *  was still twice, or because jitter fragmented one long stillness into
+     *  five sub-30 s pieces dropped without comment -- which is exactly what
+     *  separated run 4 (4 windows) from run 5 (2) on the same phone under the
+     *  same procedure. N26: a dropped window is DATA, not a refusal, so it is
+     *  published as a number rather than as a new caveat code. */
+    var windowsSeen: Int = 0,
     var orientationSpreadDeg: Double? = null,
     var confidence: String = "none",            // none | low | medium | high
     val refusals: MutableList<Refusal> = mutableListOf(),
