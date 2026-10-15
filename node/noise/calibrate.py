@@ -147,6 +147,36 @@ ORIENTATION_MIN_SPREAD_DEG = 5.0
 DRIFT_MIN_SPAN_DAYS = 1.0
 
 
+#: D6 routing: the stable code each refusal/caveat message carries, matched
+#: by message prefix. The Kotlin port and the golden generator map the same
+#: prefixes; this table is the reference side of that contract. Codes match
+#: $defs/calibrationRecord in schemas/node-frame.schema.json.
+_CODE_BY_PREFIX = [
+    ("no rest window", "no-rest-window"),
+    ("implied gain", "gain-implausible"),
+    ("|accel| varied", "gain-unstable"),
+    ("orientation-independence was NOT", "single-attitude"),
+    ("the gain differs by", "fixed-bias-signature"),
+    ("gyro spent", "gyro-indeterminate"),
+    ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
+]
+
+
+def _coded(entries):
+    """Attach each entry's stable D6 code: "code: message". Unmapped prose
+    keeps its text -- it is never silenced, and a new message without a code
+    is a generator-mapping bug that surfaces loudly downstream."""
+    out = []
+    for msg in entries:
+        for prefix, code in _CODE_BY_PREFIX:
+            if msg.startswith(prefix) or prefix in msg:
+                out.append(f"{code}: {msg}")
+                break
+        else:
+            out.append(msg)
+    return out
+
+
 @dataclass
 class Calibration:
     """The result. A number, a confidence, and the reasons it might be wrong."""
@@ -186,6 +216,11 @@ class Calibration:
     orientation_spread_deg: float | None = None
     confidence: str = "none"               # none | low | medium | high
     refused: list = field(default_factory=list)
+    #: D6 (docs/phase1-decisions.md): reasons that QUALIFY a usable calibration
+    #: without invalidating it -- the gain stands, its scope is stated. Distinct
+    #: from `refused`, the reasons a calibration was NOT taken; a usable record
+    #: never carries one.
+    caveats: list = field(default_factory=list)
     provenance: dict = field(default_factory=dict)
 
     @property
@@ -201,7 +236,9 @@ class Calibration:
     def to_record(self) -> dict:
         """The descriptor fragment this SHOULD be stored as.
 
-        Not yet accepted by any schema -- see `schema_gap()`.
+        Accepted by `$defs/calibrationRecord`
+        (schemas/node-frame.schema.json), including D6's status/caveats
+        discipline. `schema_gap()` records what is still open.
 
         `usable` and `cannot_tell` are written into the record as well as being
         properties, so that a consumer reading only the JSON cannot mistake a
@@ -209,7 +246,7 @@ class Calibration:
         and a populated `accel_gain` is a *measurement that is not trusted*, and
         that distinction has to survive serialisation.
         """
-        return {
+        record = {
             "node_id": self.node_id,
             "measured_at": self.measured_at,
             "device": {
@@ -228,7 +265,6 @@ class Calibration:
             "confidence": self.confidence,
             "usable": self.usable,
             "cannot_tell": self.cannot_tell,
-            "refused": list(self.refused),
             "evidence": {
                 "rest_seconds": self.rest_seconds,
                 "rest_windows": self.rest_windows,
@@ -236,6 +272,16 @@ class Calibration:
                 **self.provenance,
             },
         }
+        # D6: status is binary and derived; `refused[]` belongs to refused
+        # records ONLY -- a usable record's scoping reasons travel in
+        # `caveats[]` instead, so `status` and the reason lists can never
+        # contradict each other.
+        record["status"] = "calibrated" if self.usable else "refused"
+        if not self.usable:
+            record["refused"] = _coded(self.refused)
+        if self.caveats:
+            record["caveats"] = _coded(self.caveats)
+        return record
 
     def to_json(self) -> str:
         return json.dumps(self.to_record(), indent=2, sort_keys=True)
@@ -517,7 +563,7 @@ class Calibrator:
                 cal.gyro_state = "loud"
             else:
                 cal.gyro_state = "unknown"
-                cal.refused.append(
+                cal.caveats.append(
                     f"gyro spent {quiet_frac*100:.0f}% of the time in its quiet "
                     f"state -- that is neither quiet (needs "
                     f"{GYRO_QUIET_FRAC*100:.0f}%) nor loud (needs "
@@ -557,7 +603,7 @@ class Calibrator:
                 hrs = span * 24.0
                 span_s = (f"{hrs:.1f} h" if hrs >= 1.0
                           else f"{hrs*60:.0f} min")
-                cal.refused.append(
+                cal.caveats.append(
                     f"a mg/day drift rate was NOT measured: the {len(good)} "
                     f"rest windows span {span_s}, less than the "
                     f"{DRIFT_MIN_SPAN_DAYS:.0f} day that 'per day' needs. A "
@@ -602,7 +648,7 @@ class Calibrator:
             else:
                 why = (f"all {len(good)} rest windows were within "
                        f"{cal.orientation_spread_deg:.1f} deg of one attitude")
-            cal.refused.append(
+            cal.caveats.append(
                 f"orientation-independence was NOT demonstrated: {why}. The "
                 f"gain is known for THIS attitude only. A scale error and a "
                 f"fixed bias read identically at one attitude -- picking the "

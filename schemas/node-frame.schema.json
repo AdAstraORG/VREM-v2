@@ -332,7 +332,7 @@
           "additionalProperties": false,
           "description": "A static correction is sufficient at any instant and does not stay sufficient (VERIFY-NOISE.md finding 4): the residual a static gain leaves IS the drift since the fit. Schema gap item 7 - a calibration had a date but no duration, so nothing could go stale visibly.",
           "properties": {
-            "drift_mg_per_day": { "type": "number", "minimum": 0 },
+            "drift_mg_per_day": { "type": "number", "description": "Signed, as the producer emits it: the least-squares slope of the rest windows' |accel| offsets in mg per day. Negative means the device's |accel| reading is drifting below G0 (its implied gain G0/|accel| is rising); positive the reverse. Only published when the windows span at least one day - a per-day rate fitted over minutes is extrapolation, not measurement." },
             "recalibrate_after_days": { "type": "number", "exclusiveMinimum": 0 }
           }
         },
@@ -340,7 +340,15 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "The protocol's refusal reasons, verbatim. Required when status is 'refused' - a refusal without its reason is a rumour."
+          "description": "The protocol's refusal reasons, verbatim, each prefixed with its stable D6 code ('code: message'). Required when status is 'refused' and FORBIDDEN when status is 'calibrated' (D6: a record whose status and reasons could contradict each other is the false-confidence failure this schema exists to prevent). A refusal without its reason is a rumour."
+        },
+        "caveats": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["single-attitude", "gyro-indeterminate", "drift-span-too-short"]
+          },
+          "description": "D6: reasons that QUALIFY a usable calibration without invalidating it - the gain stands, its scope is stated. May appear on either status. The enum IS the routing table of docs/phase1-decisions.md D6: single-attitude caps confidence at low, gyro-indeterminate touches only the gyro, drift-span-too-short means no expiry was measurable."
         },
         "notes": { "type": "string" }
       },
@@ -349,12 +357,16 @@
           "if": { "properties": { "status": { "const": "calibrated" } } },
           "then": {
             "required": ["device", "attitude"],
-            "properties": { "confidence": { "enum": ["low", "medium", "high"] } }
+            "not": { "required": ["refused"] },
+   "properties": { "confidence": { "enum": ["low", "medium", "high"] } }
           }
         },
         {
           "if": { "properties": { "status": { "const": "refused" } } },
-          "then": { "required": ["refused"] }
+          "then": {
+        "required": ["refused"],
+        "not": { "required": ["caveats"] }
+      }
         }
       ]
     }
