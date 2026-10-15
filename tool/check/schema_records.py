@@ -106,6 +106,48 @@ def bad(label, detail=""):
     print(f"  FAIL  {label}{(' -- ' + detail) if detail else ''}")
 
 
+class Unresolvable:
+    """Stands in for a validator whose $ref cannot be resolved.
+
+    A ``None`` would crash callers on ``None.iter_errors()`` -- an
+    ``AttributeError`` with the same ambiguity as a traceback: the caller
+    does not know whether the schema was missing or the suite is broken.
+    Instead, every dependent check reports its own FAIL with its own label,
+    and this shim yields the one synthetic error that makes ``not
+    list(iter_errors(x))`` evaluate to ``False``.
+    """
+    def __init__(self, reason): self.reason = reason
+    def iter_errors(self, instance):
+        class _E:
+            path = ()
+            validator = "unresolvable"
+            message = ""
+        yield _E()
+
+
+def validator_at(registry, pointer, label):
+    """Build a validator for a JSON pointer into the frame schema.
+
+    A broken pointer is a finding to REPORT, never an exception for the gate to
+    die of: a suite that crashes leaves an ambiguous exit code, and an
+    ambiguous gate is the thing this suite exists to replace. Measured: removing
+    ``caveats`` from ``calibrationRecord`` once crashed the suite with
+    ``PointerToNowhere`` instead of reporting the six checks that then failed.
+
+    The fix: resolve the pointer EAGERLY (``Draft202012Validator`` resolves
+    ``$ref`` lazily at ``iter_errors()`` time, so a ``try`` around construction
+    never catches anything).  The sentinel keeps the suite running so every
+    dependent check reports its own failure in its own words.
+    """
+    try:
+        registry.resolver().lookup(f"{FRAME_URN}#{pointer}")
+    except Exception as exc:
+        bad(label, f"the schema has no {pointer} ({type(exc).__name__})")
+        return Unresolvable(str(exc))
+    return Draft202012Validator({"$ref": f"{FRAME_URN}#{pointer}"},
+                                registry=registry)
+
+
 def load_registry():
     """Every schema in schemas/, keyed by its URN $id, so a $ref to a neighbour
     resolves to the file on disk instead of to the network."""
@@ -182,8 +224,17 @@ def main():
         ok("every $ref resolves", f"{checked} ref(s) across {len(docs)} schema(s)")
 
     frame = docs.get("node-frame.schema.json")
-    cal_ref = {"$ref": f"{FRAME_URN}#/$defs/calibrationRecord"}
-    cal_validator = Draft202012Validator(cal_ref, registry=registry)
+    if frame is None:
+        bad("the frame schema is present in schemas/", "node-frame.schema.json missing")
+        print(f"\n{passed} passed, {failed} failed")
+        return 1 if failed else 0
+    cal_validator = validator_at(registry, "/$defs/calibrationRecord",
+                                 "calibrationRecord is addressable")
+    if cal_validator is None:
+        # Everything below reads calibrationRecord. Without an addressable one
+        # there is nothing to measure, and that is itself the finding.
+        print(f"\n{passed} passed, {failed} failed")
+        return 1 if failed else 0
 
     # -- 1. the calibration records this repository ships -----------------
     records = extract_doc_records(DOC_PATH.read_text(encoding="utf-8"))
@@ -260,29 +311,86 @@ def main():
 
     # -- 4. the caveats contract (the family-2 pin) ------------------------
     print("\nthe caveats contract -- D6's routing table, in the producer's form")
-    caveat_validator = Draft202012Validator(
-        {"$ref": f"{FRAME_URN}#/$defs/calibrationRecord/properties/caveats"},
-        registry=registry,
-    )
-
-    def caveats_ok(items):
-        return not list(caveat_validator.iter_errors(items))
-
-    if all(caveats_ok([f"{code}: a reason"]) for code in CAVEAT_CODES):
-        ok('"code: message" is accepted for every D6 caveat code')
+    caveat_validator = validator_at(
+        registry, "/$defs/calibrationRecord/properties/caveats", "caveats is addressable")
+    if caveat_validator is None:
+        print("        cannot check the contract without an addressable caveats")
     else:
-        bad('"code: message" is accepted for every D6 caveat code',
-            "the producer's own form is rejected")
 
-    if not caveats_ok(["drift-span-too-short"]):
-        ok("a bare code is rejected (the vocabulary stays closed)")
-    else:
-        bad("a bare code is rejected", "the enum's job was lost, not moved")
+        def caveats_ok(items):
+            return not list(caveat_validator.iter_errors(items))
 
-    if not caveats_ok(["made-up-code: x"]):
-        ok("an invented code is rejected")
-    else:
-        bad("an invented code is rejected", "the vocabulary is open")
+        if all(caveats_ok([f"{code}: a reason"]) for code in CAVEAT_CODES):
+            ok('"code: message" is accepted for every D6 caveat code')
+        else:
+            bad('"code: message" is accepted for every D6 caveat code',
+                "the producer's own form is rejected")
+
+        if not caveats_ok(["drift-span-too-short"]):
+            ok("a bare code is rejected (the vocabulary stays closed)")
+        else:
+            bad("a bare code is rejected", "the enum's job was lost, not moved")
+
+        if not caveats_ok(["made-up-code: x"]):
+            ok("an invented code is rejected")
+        else:
+            bad("an invented code is rejected", "the vocabulary is open")
+
+    # -- 5. the NET's registry contract (N21) ------------------------------
+    # The NET never takes a calibration off a node's own POST: the frame root's
+    # `node` object carries `additionalProperties: false` and no `calibration`
+    # member, by design ("The node judges itself here; the NET judges it
+    # separately"). The NET's calibration shape is the REGISTRY descriptor --
+    # NodeDescriptor -> calibrationRecord -- which is where a caveat has to
+    # survive from measurement to the NET.
+    print("\nNodeDescriptor -> calibrationRecord (the NET's registry shape)")
+    desc_validator = validator_at(registry, "/$defs/nodeDescriptor",
+                                  "nodeDescriptor is addressable")
+    descriptor = {
+        "node_id": "hxy-a9pro-caracas-01",
+        "token_sha256": "0" * 64,
+        "trust": "observed",
+        "role": "verify",
+        "latitude": 10.4775,
+        "longitude": -66.8276,
+        "registered_at_utc": "2026-10-10T14:30:00Z",
+    }
+    calibrated = {
+        "status": "calibrated",
+        "measured_at_utc": "2026-10-10T14:30:00Z",
+        "measured_by": "the owner, guided flow",
+        "confidence": "medium",
+        "device": {"accel_gain": 0.918, "accel_gain_spread_frac": 0.004},
+        "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
+        "attitude": {"reference_g": [0.0, 0.0, 0.99886],
+                     "orientation_spread_deg": 9.0},
+        "expiry": {"drift_mg_per_day": 2.17, "recalibrate_after_days": 1.5},
+    }
+    caveated = {**descriptor, "calibration": {
+        **calibrated,
+        "caveats": ["drift-span-too-short: rest windows spanned under a day; "
+                    "no mg/day rate published"],
+    }}
+    contradictory = {**descriptor, "calibration": {
+        **calibrated, "refused": ["gain-unstable: |accel| varied"]}}
+
+    def descriptor_ok(doc):
+        if desc_validator is None:
+            return False
+        return not list(desc_validator.iter_errors(doc))
+
+    if desc_validator is not None:
+        if descriptor_ok(caveated):
+            ok("a caveated, calibrated descriptor validates to the NET")
+        else:
+            bad("a caveated, calibrated descriptor validates to the NET",
+                "the caveat has no path to the registry shape")
+
+        if not descriptor_ok(contradictory):
+            ok("the D6 contradiction is refused (calibrated must carry no refusal)")
+        else:
+            bad("the D6 contradiction is refused",
+                "a calibrated record carrying refused[] reaches the NET")
 
     # -- annotation gaps, reported every run, never fatal ------------------
     print("\nannotations the schema states but does not enforce")

@@ -17,8 +17,9 @@
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 #   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
-#   schema   py    >= 10   (the records this repo ships + the reference's own
-#                          output + every schema's $refs, vs node-frame.schema)
+#   schema   py    >= 12   (the records this repo ships + the reference's own
+#                          output + every schema's $refs + the NET's registry
+#                          contract, vs node-frame.schema)
 #
 # The android suite is the only one with an EXTERNAL dependency: a JDK, the
 # Android SDK and the committed wrapper. When any of those is absent it prints
@@ -188,12 +189,13 @@ bun_suite  "web"      "web suite"         97
 # make a red test green unpins every published threshold (see
 # apps/android/README.md); the port moves, never the reference.
 android_suite "android parity" 4
-# 10 = 1 $ref-resolution check across schemas/ + 3 shipped calibration records +
+# 12 = 1 $ref-resolution check across schemas/ + 3 shipped calibration records +
 # the daemon fixture + the reference's live to_record() + the diagnostic dump's
-# survival + 3 caveats-contract checks. The three records and the contract are
-# the ones that must never drop: they are what "a record its own schema rejects
-# turns the gate red" is made of.
-schema_suite "schema records" 10
+# survival + 3 caveats-contract checks + 2 N21 registry-contract checks (a
+# caveated calibrated descriptor validates; the D6 contradiction is refused).
+# The records and the contracts are the ones that must never drop: they are
+# what "a record its own schema rejects turns the gate red" is made of.
+schema_suite "schema records" 12
 
 section "verdict"
 printf '%s' "$summary"
