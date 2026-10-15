@@ -272,10 +272,14 @@ def test_one_attitude_is_not_enough():
           and cal.orientation_spread_deg < ORIENTATION_MIN_SPREAD_DEG,
           f"({cal.orientation_spread_deg:.2f} deg)")
     check("...so the protocol REFUSES the orientation claim",
-          any("orientation-independence" in r for r in cal.refused),
-          f"({[r[:70] for r in cal.refused]})")
-    check("...and the refusal explains what would settle it",
-          any("picking the phone up" in r for r in cal.refused))
+          any("orientation-independence" in r for r in cal.caveats),
+          f"({[r[:70] for r in cal.caveats]})")
+    check("...and the caveat explains what would settle it",
+          any("picking the phone up" in r for r in cal.caveats))
+    check("D6: the usable record is status calibrated, no refusals, caveats coded",
+          cal.to_record().get("status") == "calibrated"
+          and "refused" not in cal.to_record()
+          and any(c.startswith("single-attitude:") for c in cal.to_record().get("caveats", [])))
     check("...and confidence is capped at LOW despite the tight spread",
           cal.confidence == "low",
           f"({cal.confidence} -- a tight spread at one attitude is not evidence)")
@@ -384,12 +388,12 @@ def test_expiry_refuses_a_span_it_cannot_support():
     check("...and the record carries neither",
           s.to_record()["expiry"]["drift_mg_per_day"] is None
           and s.to_record()["expiry"]["recalibrate_after_days"] is None)
-    check("the refusal is explicit, not a silent null",
-          any("mg/day drift rate was NOT measured" in r for r in s.refused),
-          f"({[r[:60] for r in s.refused]})")
+    check("the caveat is explicit, not a silent null",
+          any("mg/day drift rate was NOT measured" in r for r in s.caveats),
+          f"({[r[:60] for r in s.caveats]})")
     check("...and it says how short the span was and what was needed",
           any(f"{span_s/60:.0f} min, less than the 1 day" in r
-              and "overnight" in r for r in s.refused),
+              and "overnight" in r for r in s.caveats),
           f"(the reason -- {span_s/60:.0f} min -- and what would measure it)")
     check("...and refusing the expiry does not spoil the gain",
           s.accel_gain is not None and s.usable,
@@ -414,7 +418,7 @@ def test_expiry_refuses_a_span_it_cannot_support():
     check("a span of 21 h is still under a day, and still refuses",
           under.drift_mg_per_day is None
           and under.recalibrate_after_days is None
-          and any("was NOT measured" in r for r in under.refused),
+          and any("was NOT measured" in r for r in under.caveats),
           f"(windows 0 to {0.45*DAY:.0f}s)")
 
     over, _ = run(creeping_over(0.55, 350))
@@ -501,8 +505,8 @@ def test_confidence_ladder():
           f"({one.confidence} -- a single window cannot show the gain is stable)")
     check("...but the gain is still measured", one.accel_gain is not None)
     check("...and it refuses the orientation claim it cannot support",
-          any("orientation-independence" in r for r in one.refused),
-          f"({[r[:60] for r in one.refused]})")
+          any("orientation-independence" in r for r in one.caveats),
+          f"({[r[:60] for r in one.caveats]})")
 
 
 def test_cannot_tell():
@@ -597,7 +601,7 @@ def test_gyro_state():
     check("a gyro in neither state cleanly reports 'unknown'",
           m.gyro_state == "unknown", f"({m.gyro_state})")
     check("...and refuses a gyro-based conclusion in words",
-          any("quiet state" in r for r in m.refused), f"({m.refused})")
+          any("quiet state" in r for r in m.caveats), f"({m.caveats})")
     check("...while still measuring the gain", m.accel_gain is not None,
           "a gyro ambiguity must not block the accelerometer")
     check("a bare majority of quiet is NOT enough to call a gyro quiet",

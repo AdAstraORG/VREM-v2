@@ -135,9 +135,13 @@ def refusal_codes(py_cal):
         ("orientation-independence was NOT", "single-attitude"),
         ("the gain differs by", "fixed-bias-signature"),
         ("gyro spent", "gyro-indeterminate"),
+        ("a mg/day drift rate was NOT measured", "drift-span-too-short"),
     ]
+    # D6: the reference splits its reasons - refusals and caveats. The vectors
+    # carry the UNION (the Kotlin parity test asserts the split routing against
+    # the D6 table) plus the caveat codes separately.
     codes = []
-    for msg in py_cal.refused:
+    for msg in list(py_cal.refused) + list(py_cal.caveats):
         for prefix, code in mapping:
             if msg.startswith(prefix) or prefix in msg:
                 codes.append(code)
@@ -145,6 +149,11 @@ def refusal_codes(py_cal):
         else:
             raise SystemExit("unmapped refusal message: %r" % msg[:60])
     return codes
+
+
+def caveat_codes(py_cal):
+    """Codes for the reference's caveat list alone (D6's scoping reasons)."""
+    return refusal_codes(type("C", (), {"refused": [], "caveats": py_cal.caveats})())
 
 
 def write_vector(scene_obj, name, samples, expected):
@@ -192,6 +201,8 @@ def build(name, scene, cal=None):
         "usable": "true" if c.usable else "false",
         "measured_at": round(c.measured_at, ROUND) if c.measured_at is not None else None,
         "refusal_codes": refusal_codes(c),
+        "caveat_codes": refusal_codes(type("C", (), {"refused": [], "caveats": c.caveats})()),
+        "status": "calibrated" if c.usable else "refused",
     }
     write_vector(scene, name, rows, expected)
     return {"name": name, "expected": expected}
