@@ -2,8 +2,8 @@
 
 **Workstream:** App (TASKS.md N7) · **Branch:** `agent/app` · **Date:** 2026-10-14.
 **Scope:** Phase 1 (guided onboarding + calibration) and Phase 2 (daemon-in-app
-uploading to VREM-NET, built against `docs/node-transport.md`). The on-device run
-is still open — see §6.
+uploading to VREM-NET, built against `docs/node-transport.md`). The on-device runs happened the same night —
+three guided sessions, all honestly refused (§7).
 
 ---
 
@@ -249,13 +249,9 @@ by reason, so a 413 splits instead of spinning on a retry. That is the contract
 
 ## 6. What is NOT done
 
-- **The on-device run.** No phone is attached to the agent that wrote this, so
-  the guided flow, the consent screen and the service have never been exercised
-  on real hardware — only on the JVM and in a compiled APK. The install-and-run
-  is the owner's: `app/build/outputs/apk/debug/app-debug.apk` → *Calibrar
-  dispositivo* → the two-attitude rest. That one run closes two open items: it
-  becomes this document's first real entry, and it is the two-attitude
-  measurement that lifts A3's calibration confidence off its `low` cap.
+- ~~The on-device run.~~ **Done the same night** — three guided sessions on the
+  owner's phone, all recorded honestly as refusals. See §7; the registry entry
+  (`hxy-a9pro-caracas-01`, commit `f7c19b3`) cites them.
 - **Battery cost is NOT measured, and no figure is stated here.** The brief's
   band for a plugged-in node is a few %/hour, but nothing in this repository has
   measured it, so this record states no number. The app publishes
@@ -278,3 +274,93 @@ Imported from `D:\dev\VREM\VREM-S\` @ `1a9ce43` (branch `master` of the
 `D:\dev\VREM` repository). That repo is the estate's own project; its history
 is deliberately **not** merged (unrelated project). The two original source
 files arrive verbatim; see `apps/android/README.md`.
+
+---
+
+## 7. The on-device runs — three recorded refusals (2026-10-14)
+
+The owner installed the debug APK and ran the guided flow three times on the
+phone that is now the first registered node (`hxy-a9pro-caracas-01`,
+registered in commit `f7c19b3`). The app's export flow produced the records;
+they were transcribed into the registry's `_first_node` notes in that commit
+and are reproduced here **in the D6 record format** the reference now emits.
+This is the document's first real entry, and it is a refusal — which is the
+protocol working, not failing.
+
+What the three runs measured, shared: reference gravity effectively identical
+across runs (z = 0.99886 / 0.99886 / 0.99895) — the phone did not leave its
+table; site floor **2.15 mg** on an intended-permanent domestic table in
+Caracas; guided-session spans of minutes, so **no expiry was measurable**.
+What they refused: across 23° of attitude separation |accel| varied **2.98%**;
+across 44°, **3.52%** — both far above the 1% that makes a scalar gain a
+constant, and scaling with separation: the **fixed-bias signature**. A bias
+vector of roughly **17 mg** that does not rotate with the device; no scalar
+`k` can correct it.
+
+```json
+[
+  {
+    "status": "refused",
+    "measured_at_utc": "2026-10-14 (run 1; sub-day timestamps not captured by this export build)",
+    "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
+    "confidence": "none",
+    "device": {"accel_gain": null},
+    "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
+    "attitude": {"reference_g": [0.0, 0.0, 0.99886], "orientation_spread_deg": 23.0},
+    "expiry": {},
+    "refused": [
+      "gain-unstable: |accel| varied 2.98% across rest windows, over the 1% that makes it a constant",
+      "fixed-bias-signature: the gain varies with attitude separation -- an offset that does not rotate with the device (~17 mg)"
+    ],
+    "caveats": [
+      "drift-span-too-short: a guided session spans minutes; no mg/day rate is measurable"
+    ]
+  },
+  {
+    "status": "refused",
+    "measured_at_utc": "2026-10-14 (run 2; sub-day timestamps not captured by this export build)",
+    "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
+    "confidence": "none",
+    "device": {"accel_gain": null},
+    "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
+    "attitude": {"reference_g": [0.0, 0.0, 0.99886], "orientation_spread_deg": 44.0},
+    "expiry": {},
+    "refused": [
+      "gain-unstable: |accel| varied 3.52% across rest windows, over the 1% that makes it a constant",
+      "fixed-bias-signature: the variation scales with separation -- the same ~17 mg fixed bias, now confirmed at a second attitude pair"
+    ],
+    "caveats": [
+      "drift-span-too-short: a guided session spans minutes; no mg/day rate is measurable"
+    ]
+  },
+  {
+    "status": "refused",
+    "measured_at_utc": "2026-10-14 (run 3; sub-day timestamps not captured by this export build)",
+    "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
+    "confidence": "none",
+    "device": {"accel_gain": null},
+    "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
+    "attitude": {"reference_g": [0.0, 0.0, 0.99895], "orientation_spread_deg": 44.0},
+    "expiry": {},
+    "refused": [
+      "fixed-bias-signature: third independent session, same signature -- the finding is stable across sessions"
+    ],
+    "caveats": [
+      "drift-span-too-short: a guided session spans minutes; no mg/day rate is measurable"
+    ]
+  }
+]
+```
+
+**Known gap, stated:** this export build recorded timestamps to the day only,
+while `$defs/calibrationRecord` wants an instant — the export format fix is
+queued. The numbers are quoted exactly as transcribed in `f7c19b3`.
+
+**What the refusal means.** For THIS device the amplitude route is closed: a
+scalar gain cannot remove a fixed bias, so this phone is a good **detector**
+(the 1–8 Hz band-pass removes any static offset whatever its size) and a poor
+amplitude reporter. The registry entry encodes exactly that split —
+`trust: "observed"`, `role: "verify"`, `calibration` **absent** — which is a
+measured decision, not caution. The protocol refused three times in a row, in
+words, with the signature named; that is the honesty discipline doing its job
+on its first real hardware.

@@ -400,8 +400,13 @@ The recommended sequence for a new node, in order:
 Step 2 — **the two-attitude rest** — is the one measurement this report's wave
 could not take for itself: the archive is single-attitude (all ten windows
 within 0.3° of one attitude across 94.4 h), so the orientation-independence
-claim stays capped at `low` until a human does this. It costs about seven
-minutes, mostly waiting:
+claim stays capped at `low` until a human does this. **It has now been done** —
+three guided runs on the first registered phone (2026-10-14, records in
+`docs/node-app-calibration.md` §7) — and the protocol **refused all three**:
+the variation scales with attitude separation (2.98% at 23°, 3.52% at 44°),
+the fixed-bias signature. The procedure below stands for the next phone; for
+this one, the archive's scale-error story is replaced by a measured ~17 mg
+fixed bias. It costs about seven minutes, mostly waiting:
 
 ```bash
 # phone stays powered and streaming; ONE capture, move the phone twice mid-way:
@@ -491,9 +496,14 @@ condition that earns it*.
 
 - **One device, one model, one site.** Every number here describes one phone in
   one building. The protocol is general; the constants are not.
-- **One attitude.** The archive cannot separate a scale error from a fixed bias
-  (§4). The consequence is bounded at 8.18% of amplitude, and a two-attitude
-  rest is the measurement that settles it. It has not been done.
+- **One attitude — resolved for the registered phone, by refusal.** The archive
+  cannot separate a scale error from a fixed bias (§4); the consequence for the
+  archive phone is bounded at 8.18% of amplitude. The two-attitude rest HAS now
+  been run on the first registered phone (three sessions, 2026-10-14): the
+  protocol refused all three with the fixed-bias signature (~17 mg bias that
+  does not rotate with the device — `docs/node-app-calibration.md` §7). For
+  that phone the scalar-gain amplitude claim is off the table; detection is
+  untouched.
 - **The expiry is measured on one device, over four days.** 2.17 mg/day → 1.5
   days is this phone's rate, not a law. The *protocol* measures whatever rate it
   finds, over whatever span it is given — and refuses to publish one at all when
