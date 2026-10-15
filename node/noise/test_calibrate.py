@@ -30,6 +30,7 @@ Everything in `detect` and `fixtures/synthetic.py` is m/s^2 for the same reason.
 """
 
 import json
+import os
 import math
 import sys
 from pathlib import Path
@@ -346,7 +347,7 @@ def test_expiry():
           f"(drift {s.drift_mg_per_day} mg/day -> "
           f"{s.recalibrate_after_days})")
     check("...and no expiry is invented in the record",
-          s.to_record()["expiry"]["recalibrate_after_days"] is None)
+          s.to_record().get("expiry", {}).get("recalibrate_after_days") is None)
 
     # one window is one point: a rate cannot be fitted to it
     one, _ = run(rest_window(gain=TRUE_GAIN, seconds=300.0, seed=320))
@@ -386,8 +387,8 @@ def test_expiry_refuses_a_span_it_cannot_support():
     check("...and therefore no expiry date",
           s.recalibrate_after_days is None, f"({s.recalibrate_after_days})")
     check("...and the record carries neither",
-          s.to_record()["expiry"]["drift_mg_per_day"] is None
-          and s.to_record()["expiry"]["recalibrate_after_days"] is None)
+          s.to_record().get("expiry", {}).get("drift_mg_per_day") is None
+          and s.to_record().get("expiry", {}).get("recalibrate_after_days") is None)
     check("the caveat is explicit, not a silent null",
           any("mg/day drift rate was NOT measured" in r for r in s.caveats),
           f"({[r[:60] for r in s.caveats]})")
@@ -552,8 +553,8 @@ def test_broken_sensor_is_refused():
           f"(range {GAIN_PLAUSIBLE})")
     check("...so no gain is reported at all", broken.accel_gain is None,
           f"({broken.accel_gain})")
-    check("...and the record carries no gain either",
-          broken.to_record()["device"]["accel_gain"] is None)
+    check("...and the record carries no device object at all: absence, never null",
+          "device" not in broken.to_record())
     check("...and the refusal says why",
           any("plausible range" in r for r in broken.refused),
           f"({broken.refused})")
@@ -652,6 +653,7 @@ def test_record_shape():
     cal, _ = run(rest_window(gain=TRUE_GAIN, seconds=120.0, seed=81),
                  node_id="VREM-T")
     rec = cal.to_record()
+    dump = cal.to_diagnostic()
 
     check("device and site are separate objects",
           isinstance(rec.get("device"), dict) and isinstance(rec.get("site"), dict))
@@ -659,8 +661,8 @@ def test_record_shape():
           "accel_gain" in rec["device"] and "accel_gain" not in rec["site"])
     check("the noise floor lives under site, not device",
           "noise_floor_mg" in rec["site"] and "noise_floor_mg" not in rec["device"])
-    check("the record is honest about usability in a single field",
-          rec.get("usable") is True and rec.get("cannot_tell") is False)
+    check("the dump is honest about usability in single fields",
+          dump.get("usable") is True and dump.get("cannot_tell") is False)
     check("the confidence travels with the number",
           rec.get("confidence") in ("low", "medium", "high"))
 
@@ -679,23 +681,44 @@ def test_record_shape():
     _keys(rec)
     check("no magnitude key anywhere in the record", "magnitude" not in keys,
           f"({sorted(keys)})")
-    check("|accel| is present, because it is a measurement",
-          "accel_magnitude_mean" in keys)
+    check("|accel| is present in the operator dump, because it is a measurement",
+          "accel_magnitude_mean" in set(dump["device"]))
     check("the record round-trips as JSON",
           json.loads(cal.to_json())["device"]["accel_gain"] == cal.accel_gain)
     check("the evidence says how it was measured",
-          rec["evidence"].get("method") and rec["evidence"].get("band_hz"),
-          f"({rec['evidence'].get('band_hz')} Hz)")
+          dump["evidence"].get("method") and dump["evidence"].get("band_hz"),
+          f"({dump['evidence'].get('band_hz')} Hz)")
     check("the evidence carries the attitude spread, so a reader can see "
           "whether orientation-independence was earned",
-          "orientation_spread_deg" in rec["evidence"],
-          f"({rec['evidence'].get('orientation_spread_deg')} deg)")
+          "orientation_spread_deg" in dump["evidence"],
+          f"({dump['evidence'].get('orientation_spread_deg')} deg)")
     check("the orientation claim is stated as conditional, not as fact",
-          "Demonstrated only when" in rec["evidence"].get("orientation_claim", ""),
+          "Demonstrated only when" in dump["evidence"].get("orientation_claim", ""),
           "the claim travels with the condition that earns it")
     check("the site floor is declared in-band, not broadband",
-          "1-8 Hz" in rec["evidence"].get("site_floor_is", ""),
+          "1-8 Hz" in dump["evidence"].get("site_floor_is", ""),
           "otherwise it would be silently compared against A1's 3.83 mg")
+    # D6/acceptance discipline, MEASURED against the schema file itself:
+    # acceptance prose has been wrong before (section 8, schema_gap()).
+    schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "..", "..", "schemas", "node-frame.schema.json")
+    with open(schema_path, encoding="utf-8") as _sf:
+        _cr = json.load(_sf)["$defs"]["calibrationRecord"]
+    _props = set(_cr["properties"])
+    _got = set(rec)
+    check("every record key is a schema property (measured, not asserted)",
+          _got <= _props, f"(extra: {sorted(_got - _props)})")
+    if cal.usable:
+        check("a calibrated record carries every required key",
+              set(_cr["required"]) <= _got,
+              f"(missing: {sorted(set(_cr['required']) - _got)})")
+        check("a calibrated record carries no refused key (D6)",
+              "refused" not in _got)
+        check("a calibrated record carries the attitude block",
+              isinstance(rec.get("attitude"), dict)
+              and len(rec["attitude"]["reference_g"]) == 3)
+    check("device keys stay inside the schema's device vocabulary",
+          set(rec.get("device", {})) <= set(_cr["properties"]["device"]["properties"]))
     check("nothing in the record asserts a network-level decision",
           "calibrated" not in keys,
           "that is a human act recorded in config/nodes.json, not a device claim")

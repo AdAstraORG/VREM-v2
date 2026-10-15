@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 
@@ -162,6 +163,11 @@ _CODE_BY_PREFIX = [
 ]
 
 
+def _iso_utc(epoch_seconds):
+    """Epoch seconds -> 'YYYY-MM-DDTHH:MM:SSZ' (the schema's date-time)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch_seconds))
+
+
 def _coded(entries):
     """Attach each entry's stable D6 code: "code: message". Unmapped prose
     keeps its text -- it is never silenced, and a new message without a code
@@ -221,6 +227,9 @@ class Calibration:
     #: from `refused`, the reasons a calibration was NOT taken; a usable record
     #: never carries one.
     caveats: list = field(default_factory=list)
+    #: Unit gravity direction of the FIRST rest window -- the attitude the
+    #: gain was fitted at ($defs/calibrationRecord.attitude.reference_g).
+    reference_g: list | None = None
     provenance: dict = field(default_factory=dict)
 
     @property
@@ -234,19 +243,67 @@ class Calibration:
         return not self.usable
 
     def to_record(self) -> dict:
-        """The descriptor fragment this SHOULD be stored as.
+        """The registry record, EXACTLY `$defs/calibrationRecord`
+        (schemas/node-frame.schema.json) -- same keys, same names, nothing
+        extra. That was claimed in this docstring once without being measured
+        and the dump differed from the schema in nine places; the claim is now
+        enforced mechanically by `test_calibrate.py`, which loads the schema
+        file and asserts the key sets against it.
 
-        Accepted by `$defs/calibrationRecord`
-        (schemas/node-frame.schema.json), including D6's status/caveats
-        discipline. `schema_gap()` records what is still open.
-
-        `usable` and `cannot_tell` are written into the record as well as being
-        properties, so that a consumer reading only the JSON cannot mistake a
-        refused calibration for a good one. A record with `confidence: "none"`
-        and a populated `accel_gain` is a *measurement that is not trusted*, and
-        that distinction has to survive serialisation.
+        Unmeasured objects are OMITTED, never null: absence is the one honest
+        encoding of "not measured". The fuller diagnostic dump -- node_id,
+        usable, cannot_tell, the evidence block, the module's own field
+        names -- is `to_diagnostic()`.
         """
-        record = {
+        record = {"status": "calibrated" if self.usable else "refused"}
+        if self.measured_at is not None:
+            record["measured_at_utc"] = _iso_utc(self.measured_at)
+        record["measured_by"] = (
+            "node/noise/calibrate.py (offline reference; human transcription pending)"
+        )
+        record["confidence"] = self.confidence
+        if self.accel_gain is not None:
+            record["device"] = {
+                "accel_gain": self.accel_gain,
+                "accel_gain_spread_frac": self.accel_gain_spread_frac,
+                "gyro_state": self.gyro_state,
+                "gyro_floor_dps": self.gyro_floor_dps,
+            }
+        if self.site_floor_mg is not None:
+            record["site"] = {
+                "noise_floor_mg": self.site_floor_mg,
+                "site_floor_band": "1-8",
+            }
+        if self.reference_g is not None and self.orientation_spread_deg is not None:
+            record["attitude"] = {
+                "reference_g": self.reference_g,
+                "orientation_spread_deg": self.orientation_spread_deg,
+            }
+        if self.drift_mg_per_day is not None or self.recalibrate_after_days is not None:
+            expiry = {}
+            if self.drift_mg_per_day is not None:
+                expiry["drift_mg_per_day"] = self.drift_mg_per_day
+            if self.recalibrate_after_days is not None:
+                expiry["recalibrate_after_days"] = self.recalibrate_after_days
+            record["expiry"] = expiry
+        # D6: status is binary and derived; `refused[]` belongs to refused
+        # records ONLY -- a usable record's scoping reasons travel in
+        # `caveats[]` instead, so `status` and the reason lists can never
+        # contradict each other.
+        if not self.usable:
+            record["refused"] = _coded(self.refused)
+        if self.caveats:
+            record["caveats"] = _coded(self.caveats)
+        return record
+
+    def to_diagnostic(self) -> dict:
+        """The full operator dump: the module's own field names, the evidence
+        block, the derived booleans. Deliberately NOT the registry record --
+        it carries keys `$defs/calibrationRecord` forbids (node_id, usable,
+        cannot_tell, clock_offset_s, evidence) and predates it. Read
+        `to_record()` for what a registry transcribes; read this for
+        everything an operator asks next."""
+        return {
             "node_id": self.node_id,
             "measured_at": self.measured_at,
             "device": {
@@ -265,6 +322,9 @@ class Calibration:
             "confidence": self.confidence,
             "usable": self.usable,
             "cannot_tell": self.cannot_tell,
+            "status": "calibrated" if self.usable else "refused",
+            "refused": _coded(self.refused),
+            "caveats": _coded(self.caveats),
             "evidence": {
                 "rest_seconds": self.rest_seconds,
                 "rest_windows": self.rest_windows,
@@ -272,16 +332,6 @@ class Calibration:
                 **self.provenance,
             },
         }
-        # D6: status is binary and derived; `refused[]` belongs to refused
-        # records ONLY -- a usable record's scoping reasons travel in
-        # `caveats[]` instead, so `status` and the reason lists can never
-        # contradict each other.
-        record["status"] = "calibrated" if self.usable else "refused"
-        if not self.usable:
-            record["refused"] = _coded(self.refused)
-        if self.caveats:
-            record["caveats"] = _coded(self.caveats)
-        return record
 
     def to_json(self) -> str:
         return json.dumps(self.to_record(), indent=2, sort_keys=True)
@@ -334,6 +384,17 @@ def schema_gap() -> list:
         " recalibrate_after_days have a home. A calibration had a date but no"
         " duration, so nothing could go stale visibly -- the same failure as"
         " the bare boolean, one level further out.",
+        "REOPENED AND RE-CLOSED (2026-10-14, measured): to_record()'s claim"
+        " of schema acceptance was closed over a claim that was never"
+        " measured -- the dump differed from $defs/calibrationRecord in"
+        " NINE measured places (six keys the schema forbids: node_id,"
+        " usable, cannot_tell, clock_offset_s, evidence, measured_at; two"
+        " required keys missing: measured_at_utc, measured_by; one wrong"
+        " name: gain_spread_frac vs accel_gain_spread_frac; plus a missing"
+        " attitude block). to_record() now emits exactly the schema's shape"
+        " and test_calibrate.py enforces it mechanically by loading the"
+        " schema file and asserting the key sets -- the measurement"
+        " replaces the prose.",
         "STILL OPEN (different schema, different owner): the alert record"
         " carries the calibration verdict on the magnitude's provenance stamp"
         " (D5: provenance.calibrated, required-stated for model stamps). A"
@@ -551,6 +612,7 @@ class Calibrator:
         cal.accel_gain_spread_frac = spread
         cal.accel_gain = G0 / mean if mean else None
         cal.orientation_spread_deg = self.orientation_spread_deg()
+        cal.reference_g = _unit([good[0][7][i] - good[0][8][i] for i in range(3)])
 
         # gyro state: a device property, and it has two of them
         total_g = self._gyro_quiet_s + self._gyro_loud_s
