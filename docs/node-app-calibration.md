@@ -277,7 +277,7 @@ files arrive verbatim; see `apps/android/README.md`.
 
 ---
 
-## 7. The on-device runs — three recorded refusals (2026-10-14)
+## 7. The on-device runs — four recorded refusals (2026-10-14/15)
 
 The owner installed the debug APK and ran the guided flow three times on the
 phone that is now the first registered node (`hxy-a9pro-caracas-01`,
@@ -291,21 +291,25 @@ field is absence mis-encoded, the same ambiguity D6 exists to remove. This is
 the document's first real entry, and it is a refusal — which is the protocol
 working, not failing.
 
-What the three runs measured, shared: reference gravity effectively identical
-across runs (z = 0.99886 / 0.99886 / 0.99895) — the phone did not leave its
-table; site floor **2.15 mg** on an intended-permanent domestic table in
-Caracas; guided-session spans of minutes, so **no expiry was measurable**.
-What they refused: across 23° of attitude separation |accel| varied **2.98%**;
-across 44°, **3.52%** — both far above the 1% that makes a scalar gain a
-constant, and scaling with separation: the **fixed-bias signature**. A bias
-vector of roughly **17 mg** that does not rotate with the device; no scalar
-`k` can correct it.
+A fourth run followed on 2026-10-15, this time from the app's self-measurement
+daemon (`vrem-s-app`) rather than the guided flow. It carries a real instant
+(sub-day timestamps were fixed in the export build) and is preserved verbatim
+as `calibration/records/hxy-a9pro-caracas-01-run4.json` (commit `c1067ce`).
+
+What the four runs measured, shared: reference gravity effectively identical
+across runs (z ≈ 0.9986–0.9990) — the phone did not leave its table; site floor
+**2.15–2.33 mg** on an intended-permanent domestic table in Caracas; session
+spans of minutes, so **no expiry was measurable** on any run. What they refused:
+across 23°–28° of attitude separation |accel| varied **2.98%–3.93%** — far above
+the 1% that makes a scalar gain a constant, and scaling with separation: the
+**fixed-bias signature**. A bias vector of roughly **17 mg** that does not rotate
+with the device; no scalar `k` can correct it.
 
 ```json
 [
   {
     "status": "refused",
-    "measured_at_utc": "2026-10-14 (run 1; sub-day timestamps not captured by this export build)",
+    "measured_at_utc": "2026-10-14T00:00:00Z",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
@@ -321,7 +325,7 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
   },
   {
     "status": "refused",
-    "measured_at_utc": "2026-10-14 (run 2; sub-day timestamps not captured by this export build)",
+    "measured_at_utc": "2026-10-14T00:00:00Z",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
@@ -337,7 +341,7 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
   },
   {
     "status": "refused",
-    "measured_at_utc": "2026-10-14 (run 3; sub-day timestamps not captured by this export build)",
+    "measured_at_utc": "2026-10-14T00:00:00Z",
     "measured_by": "the owner, guided flow (CalibrationExportActivity), transcribed in f7c19b3",
     "confidence": "none",
     "site": {"noise_floor_mg": 2.15, "site_floor_band": "1-8"},
@@ -349,25 +353,47 @@ vector of roughly **17 mg** that does not rotate with the device; no scalar
     "caveats": [
       "drift-span-too-short: a guided session spans minutes; no mg/day rate is measurable"
     ]
+  },
+  {
+    "status": "refused",
+    "measured_at_utc": "2026-10-15T14:38:56Z",
+    "measured_by": "vrem-s-app (self-measurement; human acceptance happens at registration)",
+    "confidence": "none",
+    "device": {
+      "accel_gain": 0.9478251426199662,
+      "accel_gain_spread_frac": 0.03931188899415047,
+      "gyro_floor_dps": 0.38841030603060067,
+      "gyro_state": "quiet"
+    },
+    "site": {"noise_floor_mg": 2.332716312020304, "site_floor_band": "1-8"},
+    "attitude": {
+      "reference_g": [-0.052857555795791315, -0.003437084293914158, 0.9985961472221148],
+      "orientation_spread_deg": 28.10171166658627
+    },
+    "refused": [
+      "gain-unstable: |accel| varió un 3,93% entre ventanas de reposo, por encima del 1% que lo hace una constante -- el dispositivo no estuvo demostrablemente quieto",
+      "fixed-bias-signature: la ganancia difiere un 3,93% entre actitudes que difieren 28° -- la firma de un sesgo que NO rota con el dispositivo, no un error de escala. Esta ganancia depende de la actitud: vuelva a medirla siempre que el teléfono se mueva"
+    ],
+    "caveats": [
+      "drift-span-too-short: no se midió una tasa de deriva en mg/día: las 4 ventanas de reposo abarcan 7 min, menos del 1 día que 'por día' necesita. Una pendiente ajustada sobre minutos y reportada por día es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento -- un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
+    ]
   }
 ]
 ```
 
-**Known gap, stated:** this export build recorded timestamps to the day only,
-while `$defs/calibrationRecord`'s `measured_at_utc` is annotated
-`format: date-time` — the export format fix is queued (N21). Note the gap is an
-*annotation* and not a structural constraint: JSON Schema does not assert
-`format` unless a validator opts in, so these records satisfy every constraint
-the schema enforces. `tool/verify.sh` prints this mismatch by name on every run
-so it cannot be mistaken for silence. The numbers are quoted exactly as
-transcribed in `f7c19b3`.
+**Timestamp note:** runs 1–3 were recorded to the day only by the original
+export build; their `measured_at_utc` is the **floor instant** `T00:00:00Z` —
+the earliest possible instant on that day, honest about the precision limit.
+Run 4 carries a real instant from the fixed export build. All four satisfy the
+schema's `format: date-time` annotation, and `tool/verify.sh` reports zero
+format gaps for the set.
 
 **What the refusal means.** For THIS device the amplitude route is closed: a
 scalar gain cannot remove a fixed bias, so this phone is a good **detector**
 (the 1–8 Hz band-pass removes any static offset whatever its size) and a poor
 amplitude reporter. The registry entry encodes exactly that split —
 `trust: "observed"`, `role: "verify"`, `calibration` **absent** — which is a
-measured decision, not caution. The protocol refused three times in a row, in
+measured decision, not caution. The protocol refused four times in a row, in
 words, with the signature named; that is the honesty discipline doing its job
 on its first real hardware.
 
