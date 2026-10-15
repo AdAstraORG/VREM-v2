@@ -3,7 +3,7 @@
   "why": "Intermediate depth (146.8 km) - the reason an M 7.3 stayed near MMI VI. A shallow repeat on the same margin is the worst credible case for eastern Venezuela; ideal stress test for the attenuation model.",
   "record": {
     "schema_version": 2,
-    "record_id": "3134f679-5502-440e-9a1d-21baa24f15b0",
+    "record_id": "6c304399-905f-453c-b86a-73494a8c6eee",
     "kind": "authoritative-event",
     "status": "confirmed",
     "event": {
@@ -41,7 +41,7 @@
       {
         "source_id": "usgs",
         "source_event_id": "us1000gez7",
-        "retrieved_at_utc": "2026-10-14T02:32:13.082Z",
+        "retrieved_at_utc": "2026-10-15T00:27:26.555Z",
         "freshness": "live",
         "role": "anchor"
       }
@@ -61,7 +61,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -78,7 +78,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -95,7 +95,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -112,7 +112,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -129,7 +129,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -146,7 +146,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -163,7 +163,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -180,7 +180,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -197,7 +197,7 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
@@ -214,16 +214,16 @@
             "used_pgv_branch": false,
             "provenance": {
               "kind": "model",
-              "model_ref": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+              "model_ref": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
               "calibrated": false,
               "age_ms": 0
             }
           }
         ],
-        "model": "wu-attenuation@1"
+        "model": "wu-attenuation@2-ve"
       },
       "confidence": {
-        "model": "wu-attenuation@1 (JMA 1999 / Wu et al., as implemented by TREM-Lite domain/vrem/shaking.ts)",
+        "model": "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)",
         "calibration": "NOT calibrated for Venezuela: no regional Vs30 grid, JMA site amplification fixed at 1.0. The Caracas valley and the Maracaibo basin shake harder than this model says; treat absolute values as order-of-magnitude and trust the relative pattern.",
         "magnitude_scale_note": "source magnitude 7.3 (mww) fed directly; no conversion",
         "check_against_observation": {
@@ -235,6 +235,6 @@
         "limit": "P/S arrivals use iasp91 (time.json, shared byte-identical with TREM-Lite) — a 1-D average model; local crustal structure shifts arrivals by seconds."
       }
     },
-    "issued_at_utc": "2026-10-14T02:32:13.082Z"
+    "issued_at_utc": "2026-10-15T00:27:26.555Z"
   }
 }

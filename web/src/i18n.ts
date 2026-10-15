@@ -230,8 +230,8 @@ export const DICT = {
     "Estimate used the PGV branch (strong event).",
   ],
   "detail.modelCaveat": [
-    "Estimado por VREM (Wu et al.), no medido. No está calibrado para Venezuela: el valor absoluto es de orden de magnitud; el patrón relativo sí es útil.",
-    "Estimated by VREM (Wu et al.), not measured. Not calibrated for Venezuela: the absolute value is order-of-magnitude; the relative pattern is the useful part.",
+    "Estimado por VREM, calibración parcial para Venezuela (N18): ajustada para el ramal PGV a distancia hipocentral ≥ 72 km; el ramal PGA y el campo cercano no están calibrados. El valor absoluto es aproximado; el patrón relativo sí es útil.",
+    "Estimated by VREM, calibrated partial for Venezuela (N18): fitted for the PGV branch at hypocentral distance ≥ 72 km; the PGA branch and the near field are uncalibrated. The absolute value is approximate; the relative pattern is the useful part.",
   ],
   "detail.measuredCaveat": [
     "Publicado por la fuente oficial; no es una medición local.",

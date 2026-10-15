@@ -12,7 +12,8 @@
  *
  * WHY THREE COLOURS AND NOT TWELVE
  * ---------------------------------
- * The Wu et al. model is explicitly *not calibrated for Venezuela*
+ * The model is calibrated *partial* for Venezuela (N18: the PGV branch
+ * over R_hypo >= 72 km; the PGA branch and the near field are not) --
  * (`physics/README.md`): the absolute value is an order-of-magnitude estimate
  * and only the relative pattern is good. A twelve-step colour ramp would spend
  * the eye's discrimination on precision the model does not have, and would hide

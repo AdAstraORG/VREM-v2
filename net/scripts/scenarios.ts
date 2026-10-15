@@ -46,7 +46,7 @@ interface ScenarioFixture {
 
 interface MunicipioPoint { state: string; municipio: string; lat: number; lon: number; code: number }
 
-const MODEL_REF = "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; docs/calibration-results.md)";
+const MODEL_REF = "wu-attenuation@2-ve (Si & Midorikawa 1999 JMA-EEW chain + VREM regional factor k=-0.336563, fitted 2026-10; calibrated partial, domain R_hypo >= 72 km; the PGA branch and the near field are uncalibrated; docs/calibration-results.md, N18)";
 
 function provenance(kind: "model", extra: Record<string, unknown> = {}) {
   // D5: a model stamp states its calibration. The Wu relation is NOT

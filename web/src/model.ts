@@ -269,7 +269,8 @@ export function summariseSources(state: ClientState): {
  * (`net/src/normalise.ts` writes `derived: {}`), so the client does the ground
  * motion itself using the shared model. That is the correct division for now
  * and it is stamped honestly: `kind: "model"`, `model_ref: "wu-attenuation@2-ve"`,
- * and the caveat that the model is not calibrated for Venezuela travels with
+ * and the caveat that the model is calibrated only partial for Venezuela (N18:
+ * PGV branch, R_hypo >= 72 km) travels with
  * the number to the screen (`intensity.ts` / `main.ts`).
  *
  * It is never merged into anything that claims to describe the ground:

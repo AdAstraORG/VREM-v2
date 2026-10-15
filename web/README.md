@@ -134,8 +134,10 @@ prediction cannot be mistaken for a measurement even at a glance.
   a fixed default, not a measurement; `net/src/normalise.ts` flags it as
   `depth_constrained` for precisely this reason, and the client does not let it
   masquerade.
-- Predicted MMI and PGA → `model`, `wu-attenuation@1`, with the caveat that the
-  model is not calibrated for Venezuela **on the same panel, in every state**.
+- Predicted MMI and PGV → `model`, `wu-attenuation@2-ve`, stamped
+  **calibrated `partial`** (N18): fitted for Venezuela over `R_hypo ≥ 72 km`,
+  with the uncalibrated remainder — the PGA branch and the near field — stated
+  **on the same panel, in every state**.
 
 `record.derived` is rendered generically, preserving whatever stamp each entry
 carries. It is empty on everything the NET produces today
@@ -270,7 +272,7 @@ and none of them are fixed here: `net/**` is read-only to this task.
    (`data-model.md`: `predicted_pga_gal` with a `provenance` block) is not yet
    realised on the wire.
    **Suggested fix:** once D3's prediction path lands server-side, populate
-   `derived` with the same `model_ref` the client uses (`wu-attenuation@1`) so
+   `derived` with the same `model_ref` the client uses (`wu-attenuation@2-ve`) so
    the two agree rather than diverging.
 
 4. **No cancellation reason, and no tombstone semantics on the wire.**

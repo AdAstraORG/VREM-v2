@@ -17,7 +17,7 @@
     },
     "model_ref": {
       "type": "string",
-      "description": "For kind=model: which model and version, e.g. 'wu-attenuation@1' — a number with no model name is not auditable."
+      "description": "For kind=model: which model and version, e.g. 'wu-attenuation@2-ve' — a number with no model name is not auditable."
     },
     "calibrated": {
       "type": "boolean",
