@@ -20,6 +20,7 @@ package org.vrem.sensor.calibrate
  *   "orientation-independence was NOT ..."       -> single-attitude
  *   "the gain differs by ... between attitudes"  -> fixed-bias-signature
  *   "gyro spent ... in its quiet state"          -> gyro-indeterminate
+ *   "a mg/day drift rate was NOT measured ..."   -> drift-span-too-short
  */
 data class Calibration(
     val nodeId: String,

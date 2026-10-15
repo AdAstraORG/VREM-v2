@@ -31,8 +31,14 @@ Everything in `detect` and `fixtures/synthetic.py` is m/s^2 for the same reason.
 
 import json
 import os
+import re
 import math
 import sys
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+if _REPO_ROOT + os.sep + "apps" + os.sep + "android" + os.sep + "golden" not in sys.path:
+    sys.path.insert(0, os.path.join(_REPO_ROOT, "apps", "android", "golden"))
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -510,6 +516,50 @@ def test_confidence_ladder():
           f"({[r[:60] for r in one.caveats]})")
 
 
+def test_code_lockstep():
+    """The THREE copies of the D6 routing table agree: calibrate.py's
+    `_CODE_BY_PREFIX` (the reference), gen_golden.py's `_MAPPING`, and the
+    table in Calibration.kt's docstring. Nothing else compares them, and
+    nothing makes a drifted copy loud -- this test is that comparison. A
+    failure names the divergent source; fix THAT source's table (the
+    docstring row is documentation; the code columns are behavior)."""
+    section("the three code tables are in lockstep")
+
+    import gen_golden
+
+    ref = dict(C._CODE_BY_PREFIX)
+    gen = dict(gen_golden._MAPPING)
+
+    kt_path = os.path.join(_REPO_ROOT, "apps", "android", "app", "src",
+                           "main", "java", "org", "vrem", "sensor",
+                           "calibrate", "Calibration.kt")
+    with open(kt_path, encoding="utf-8") as f:
+        kt_text = f.read()
+    kt_rows = re.findall(r'\*\s+"[^"]*"\s*->\s*([a-z0-9-]+)', kt_text)
+    kt = set(kt_rows)
+
+    check("the generator's table is verbatim the reference's",
+          gen == ref,
+          f"(gen_golden extra: {sorted(set(gen) - set(ref))}; "
+          f"missing: {sorted(set(ref) - set(gen))})")
+    check("the reference has seven codes, no aliasing",
+          len(ref) == 7 and len(set(ref.values())) == 7,
+          f"({len(ref)} prefixes, {len(set(ref.values()))} codes)")
+
+    ref_codes = set(ref.values())
+    gen_codes = set(gen.values())
+    check("the generator's codes match the reference set",
+          gen_codes == ref_codes,
+          f"(extra: {sorted(gen_codes - ref_codes)}; "
+          f"missing: {sorted(ref_codes - gen_codes)})")
+    check("the Kotlin docstring's codes match the reference set",
+          kt == ref_codes,
+          f"(Calibration.kt extra: {sorted(kt - ref_codes)}; "
+          f"missing: {sorted(ref_codes - kt)} -- "
+          "add the missing row to Calibration.kt's docstring table; "
+          "its routing code is behavior and is not touched here)")
+
+
 def test_cannot_tell():
     section("'I cannot tell' is a first-class answer, and a specific one")
 
@@ -809,6 +859,7 @@ def main() -> int:
     test_expiry_refuses_a_span_it_cannot_support()
     test_bias_signature()
     test_confidence_ladder()
+    test_code_lockstep()
     test_cannot_tell()
     test_broken_sensor_is_refused()
     test_gyro_state()
