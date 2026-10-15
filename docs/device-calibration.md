@@ -266,7 +266,11 @@ methods, one conclusion — **re-calibrate about every day and a half**, or acce
 a residual that grows past the floor. `recalibrate_after_days` is `null` when the
 windows show no drift (a device that does not move must not be given a fabricated
 expiry date) and when there are fewer than three windows (one point is not a
-trend).
+trend, and two give a line with no residual to check). **N25:** and each of those
+absences is *stated*, not silent — the guard that skips the fit emits the same
+`drift-span-too-short` caveat, naming the cause (a span under a day, or too few
+windows to fit), because a two-window run is an ordinary outcome and a bare
+omission of the expiry reads as a clean bill of health.
 
 **And when the windows do not span a day** (`DRIFT_MIN_SPAN_DAYS = 1.0`), which is
 the case a guided session is *always* in. The least-squares slope is
@@ -282,7 +286,9 @@ how long the operator sat there.
 
 A per-day rate is a claim about an interval; it cannot be earned over a shorter
 one. So below the floor the protocol publishes no rate and no expiry, and says so
-in `refused[]` rather than going quietly null:
+in `caveats[]` rather than going quietly null (D6 moved this reason there: the
+gain it just measured stands, so the record is `calibrated` and a `refused[]`
+entry would contradict its own status):
 
 > a mg/day drift rate was NOT measured: the 3 rest windows span 4.0 h, less than
 > the 1 day that 'per day' needs. A slope fitted over minutes and reported per day

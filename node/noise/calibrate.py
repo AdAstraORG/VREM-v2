@@ -671,9 +671,21 @@ class Calibrator:
         # guided session span minutes; the slope fitted to them is divided by
         # minutes and *reported* per day, which is an extrapolation past the
         # end of the data wearing a rate's units. See `DRIFT_MIN_SPAN_DAYS`.
-        # Below the floor the answer is NO expiry, and the refusal below says
+        # Below the floor the answer is NO expiry, and the caveat below says
         # why -- absence with a stated reason, which is what this protocol does
         # everywhere else it cannot tell.
+        #
+        # N25: and "everywhere" has to include the case this guard SKIPS.
+        # Before N25, `len(good) < 3` fell through to nothing: a two-window run
+        # -- an ordinary outcome, not a corner case, and the shape run 5 of the
+        # A9 Pro actually landed on -- carried a bare omission of the expiry,
+        # while a three-window run carried the reason above. That is the defect
+        # this round kept killing, one level deeper: a reason that is never
+        # generated at all. So the guard now states why it skipped the fit. The
+        # code is the same cause-agnostic one (docs/phase1-decisions.md defines
+        # `drift-span-too-short` as "no expiry was measurable"), and the message
+        # names the specific cause: too few windows to fit, not a span too short
+        # to divide by.
         if len(good) >= 3:
             t_days = [(w[0] - good[0][0]) / 86400.0 for w in good]
             span = t_days[-1]
@@ -702,6 +714,18 @@ class Calibrator:
                     cal.drift_mg_per_day = slope
                     if abs(slope) > 0.05 and cal.site_floor_mg:
                         cal.recalibrate_after_days = cal.site_floor_mg / abs(slope)
+        else:
+            # N25: 1 or 2 rest windows -- one point is not a trend, and two
+            # give a line with no residual to check -- so no per-day rate can
+            # be fitted. The absence is STATED, not silent.
+            plural = "s" if len(good) != 1 else ""
+            cal.caveats.append(
+                f"a mg/day drift rate was NOT measured: only {len(good)} "
+                f"rest window{plural} {'were' if plural else 'was'} retained, "
+                f"fewer than the 3 a per-day rate needs. A slope fitted to so "
+                f"few points is an extrapolation, not a measurement, so no "
+                f"expiry date is offered -- a phone left in place overnight is "
+                f"what measures this, not a guided session")
 
         # -- refusals ------------------------------------------------------
         if cal.accel_gain is not None and not (

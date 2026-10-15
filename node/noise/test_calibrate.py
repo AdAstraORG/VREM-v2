@@ -361,6 +361,37 @@ def test_expiry():
           one.drift_mg_per_day is None and one.recalibrate_after_days is None,
           "a single point is not a trend")
 
+    # N25: and the absence is STATED, not silent. A one- or two-window run is an
+    # ordinary outcome -- the archive's guided sessions land here, and run 5 of
+    # the A9 Pro landed on two -- and before N25 the guard skipped the whole
+    # expiry block in silence, so a two-window record carried a bare omission of
+    # the expiry where a three-window record carried the reason. Same defect as
+    # the round that killed "a reason that vanishes", one level deeper: this
+    # reason was never generated at all.
+    check("...and the absence is STATED, not silent (N25)",
+          any("mg/day drift rate was NOT measured" in r for r in one.caveats),
+          f"({[r[:60] for r in one.caveats]})")
+    check("...naming the cause: too few windows, not a span too short",
+          any("only 1 rest window was retained" in r and "fewer than the 3" in r
+              for r in one.caveats))
+    check("...routed to the cause-agnostic expiry code, not a refusal",
+          any(c.startswith("drift-span-too-short:")
+              for c in one.to_record().get("caveats", []))
+          and not any("drift" in r for r in one.refused))
+
+    # two windows is a line with no residual to check: still too few, still
+    # stated. This is the exact shape run 5 of the A9 Pro had.
+    two, _ = run(
+        shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=321), 0.0)
+        + shift(shake_window(seconds=12.0, seed=322), 60.0)
+        + shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=323), 120.0))
+    check("two windows still cannot fit a per-day rate", two.rest_windows == 2,
+          f"({two.rest_windows} windows)")
+    check("...and a two-window run states the same reason, not silence",
+          any("mg/day drift rate was NOT measured" in r
+              and "2 rest windows" in r for r in two.caveats),
+          f"({[r[:60] for r in two.caveats]})")
+
 
 def test_expiry_refuses_a_span_it_cannot_support():
     section("a per-day rate is refused on a span measured in minutes")
@@ -438,9 +469,16 @@ def test_expiry_refuses_a_span_it_cannot_support():
           not any("mg/day drift rate" in r for r in over.refused),
           f"({over.refused})")
 
-    # Fewer than three windows is a different, already-documented absence
-    # ("one point is not a trend"), and it stays silent: the protocol did not
-    # decline a claim here, there was never a trend to decline.
+    # Fewer than three windows is a different absence: not "the span was too
+    # short" -- here the two windows are FIVE DAYS apart, so the span is ample
+    # -- but "too few points to fit a per-day rate". N25: and it is STATED, not
+    # silent. The belief this case used to carry ("there was never a trend to
+    # decline, so silence") is what N25 overturned: a two-window run is an
+    # ordinary outcome (the shape run 5 of the A9 Pro landed on), and before
+    # N25 it carried a bare omission of the expiry where a three-window run
+    # carried a reason. The cause is named as the WINDOW COUNT precisely
+    # because it is not the span -- a slope fitted to two points has no
+    # residual to check, whatever the span.
     two, _ = run(concat(
         shift(rest_window(gain=TRUE_GAIN, seconds=60.0, seed=360), 0.0),
         shift(shake_window(seconds=12.0, seed=361), 60.0),
@@ -450,6 +488,12 @@ def test_expiry_refuses_a_span_it_cannot_support():
           two.drift_mg_per_day is None
           and not any("mg/day" in r for r in two.refused),
           f"({two.rest_windows} windows -- one point is not a trend)")
+    drift_caveats = [r for r in two.caveats if "mg/day drift rate" in r]
+    check("...and the reason names the WINDOW count, not a span too short",
+          len(drift_caveats) == 1
+          and "only 2 rest windows" in drift_caveats[0]
+          and "span" not in drift_caveats[0],
+          f"({[r[:80] for r in drift_caveats]})")
 
 
 def test_bias_signature():

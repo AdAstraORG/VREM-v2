@@ -353,6 +353,15 @@ class Calibrator(
         // A static correction is sufficient at any instant and does not stay
         // sufficient: the residual it leaves is the drift of the offset since
         // the fit, so the drift rate IS the expiry date.
+        //
+        // N25: and the guard below must state WHY it skips the fit. Before N25,
+        // `good.size < 3` fell through to nothing: a two-window run — an
+        // ordinary outcome, and the shape run 5 of the A9 Pro landed on —
+        // carried a bare omission of the expiry where a three-window run
+        // carried the reason. A reason that is never generated at all is the
+        // defect this round kept killing, one level deeper. The code is the
+        // same cause-agnostic one (docs/phase1-decisions.md: "no expiry was
+        // measurable"); the message names the specific cause.
         if (good.size >= 3) {
             val tDays = good.map { (it.tStart - good[0].tStart) / 86400.0 }
             val span = tDays.last()
@@ -385,6 +394,19 @@ class Calibrator(
                     }
                 }
             }
+        } else {
+            // N25: 1 or 2 rest windows — one point is not a trend, and two give
+            // a line with no residual to check — so no per-day rate can be
+            // fitted. The absence is STATED, not silent.
+            val noun = if (good.size == 1) "ventana" else "ventanas"
+            val verb = if (good.size == 1) "se retuvo" else "se retuvieron"
+            cal.caveats.add(
+                Calibration.Refusal(
+                    "drift-span-too-short",
+                    "no se midió una tasa de deriva en mg/día: solo %d %s de reposo %s, menos de las 3 que una tasa por día necesita. Una pendiente ajustada sobre tan pocos puntos es una extrapolación, no una medición, así que no se ofrece fecha de vencimiento — un teléfono dejado en su sitio durante la noche es lo que mide esto, no una sesión guiada"
+                        .format(good.size, noun, verb),
+                ),
+            )
         }
 
         // -- refusals ------------------------------------------------------
