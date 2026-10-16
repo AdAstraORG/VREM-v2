@@ -16,16 +16,17 @@
  *
  * The connection model is upstream's, unchanged, because none of it is
  * Taiwan-specific: READY_MS (a connect that brings no frame is dropped),
- * STALE_MS (the server heartbeats each 60 s, so 1.5 of them is a dead
- * connection that looks open), doubling backoff to BACKOFF_MAX_MS, and
- * make-before-break handover on a wake or a network change.
+ * STALE_MS (a frame this long absent means a dead connection that looks open),
+ * doubling backoff to BACKOFF_MAX_MS, and make-before-break handover on a wake
+ * or a network change.
  *
  * WHAT THE NET DOES NOT SEND, STATED RATHER THAN IMPLIED
  * ------------------------------------------------------
- * No `: ping` heartbeat, so `adoptServerTime` never fires from here and the
- * clock stays the client's own (`lib/ntp.ts`'s SNTP sync). That is the decided
- * behaviour — the clock is a client concern — and the `:`-comment handling is
- * kept because a comment is valid SSE, not because a ping is expected.
+ * No `: ping` heartbeat. The NET writes `event:`/`data:` frames only
+ * (`net/src/index.ts`), so nothing here turns a comment into a clock and the
+ * clock stays the client's own (`lib/ntp.ts`'s SNTP sync) — the decided
+ * behaviour, since the clock is a client concern. Liveness is frame arrival: a
+ * `health` event every 30 s, against STALE_MS.
  *
  * The station layer is NOT on the stream. Positions and readings come from
  * `/node/health` and `/node/observations`, polled by the node layer below and
@@ -35,7 +36,7 @@
 import { HTTP_TIMEOUT } from "@/lib/constants";
 import { http } from "@/lib/http";
 import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
-import { adoptServerTime, realNow } from "@/lib/ntp";
+import { realNow } from "@/lib/ntp";
 import { mark } from "@/lib/perf";
 import type { RtsData } from "@/lib/types";
 import { netUrl } from "@/vrem/net";
@@ -48,10 +49,9 @@ let sseController: AbortController | null = null;
 const log = createLogger("sse");
 
 /**
- * The server comments `: ping` into every stream each 60 s. Silence for one
- * and a half of those means the connection is dead even if it looks open.
- * (VREM-NET sends no ping — see the header — but its health frames arrive
- * every 30 s, well inside this window.)
+ * VREM-NET broadcasts a `health` event every 30 s (`net/src/index.ts`), so
+ * this is three of them: silence for the whole window means the connection is
+ * dead even if it looks open.
  */
 const STALE_MS = 90_000;
 /**
@@ -70,10 +70,6 @@ const BACKOFF_MAX_MS = 15_000;
 
 /** 每條連線每隔多久在日誌寫一次統計。 */
 const SUMMARY_EVERY_MS = 300_000;
-/** 心跳間隔超過這個才記警告（伺服器固定 60 秒送一次）。 */
-const PING_GAP_WARN_MS = 75_000;
-/** 心跳時間戳跟本機（已對時）差超過這麼多秒才記警告。 */
-const PING_SKEW_WARN_S = 5;
 
 /** 測站層輪詢的間隔；健康狀態超過這麼久沒更新就算異常。 */
 const NODE_POLL_MS = 5000;
@@ -83,16 +79,14 @@ let connSeq = 0;
 
 /**
  * 一條連線從撥出到結束的紀錄，照 trem-monitor（live.rs 的 ConnLog）：撥出、HTTP、
- * 問候、心跳、每 5 分鐘的統計，結束時一行總結——被交接或停止收掉的也有，所以
- * 日誌裡每條連線都有頭有尾。
+ * 問候、每 5 分鐘的統計，結束時一行總結——被交接或停止收掉的也有，所以日誌裡
+ * 每條連線都有頭有尾。
  */
 class ConnLog {
   readonly label: string;
   private readonly started = performance.now();
   private ready: number | null = null;
   private readonly frames = new Map<string, { n: number; bytes: number }>();
-  private pings = 0;
-  private lastPing: number | null = null;
   private lastSummary = performance.now();
   /** 失敗的原因；沒有＝被我們收掉（交接、切模式、進重播）。 */
   outcome: string | null = null;
@@ -133,30 +127,8 @@ class ConnLog {
     this.maybeSummary();
   }
 
-  /** `: ping <unix 秒>`：記間隔，順便比對伺服器時間。 */
-  ping(text: string): void {
-    const now = performance.now();
-    if (this.lastPing !== null && now - this.lastPing > PING_GAP_WARN_MS) {
-      log.warn(`${this.label} 心跳間隔 ${fmtDur(now - this.lastPing)}（正常 60s）`);
-    }
-    const ts = Number(text.replace(/^ping\s*/, ""));
-    if (Number.isFinite(ts) && ts > 0) {
-      const skew = Math.round(realNow() / 1000 - ts);
-      if (Math.abs(skew) > PING_SKEW_WARN_S) {
-        log.warn(`${this.label} 心跳時間戳跟本機差 ${skew}s（伺服器 ${ts}）：傳輸延遲或時鐘不準`);
-        // Only when calibration has not been working (see ntp.ts).
-        adoptServerTime(ts * 1000, ` ${this.label} 心跳`);
-      }
-    }
-    this.pings++;
-    this.lastPing = now;
-    this.maybeSummary();
-  }
-
   private stats(): string {
-    const perTopic = [...this.frames].map(([k, f]) => `${k} ${f.n} 筆／${fmtBytes(f.bytes)}`).join("、") || "沒有資料";
-    const last = this.lastPing === null ? "" : `，最後一次 ${fmtDur(performance.now() - this.lastPing)} 前`;
-    return `${perTopic}；心跳 ${this.pings} 次${last}`;
+    return [...this.frames].map(([k, f]) => `${k} ${f.n} 筆／${fmtBytes(f.bytes)}`).join("、") || "沒有資料";
   }
 
   private maybeSummary(): void {
@@ -253,11 +225,11 @@ export interface SseManager {
 interface SseFrame {
   event?: string;
   data: string;
-  /** A `:` comment line — an SSE heartbeat, if the server sends one. */
+  /** A `:` comment line. Parsed because a comment is valid SSE; nothing reads it. */
   comment?: string;
 }
 
-/** One SSE block. `:` comments (the server's `: ping`) carry no data. */
+/** One SSE block. A `:` comment carries no data, and VREM-NET sends none. */
 function parseFrame(block: string): SseFrame {
   let event: string | undefined;
   let comment: string | undefined;
@@ -347,7 +319,7 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
     const alive = () => {
       clearTimeout(stale);
       stale = setTimeout(() => {
-        conn.outcome = `${fmtDur(STALE_MS)} 沒有任何資料（心跳 60s 一次），視為斷線`;
+        conn.outcome = `${fmtDur(STALE_MS)} 沒有任何資料（健康訊框每 30 秒一次），視為斷線`;
         attempt.abort();
       }, STALE_MS);
     };
@@ -375,7 +347,6 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
           alive();
           if (attempt === active) state.last = performance.now();
           for (const frame of split(value)) {
-            if (frame.comment?.startsWith("ping")) conn.ping(frame.comment);
             if (!frame.data && !frame.event) continue;
             if (!up) {
               up = true;
