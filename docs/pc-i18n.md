@@ -34,32 +34,63 @@ So the rule applied is **call-site based**: a CJK literal inside a
 `log|logger|logStore.info|warn|error|debug` call, or in a comment, is out of
 scope. Everything else is in.
 
-### Counts (measured, not estimated)
+### Counts — re-measured with a parser, on `main @ a0836b3`
 
-Measured on **`main @ e63e78b`**, i.e. after the NET binding merged. The merge
-changed this lane's inputs, so the numbers are stated post-merge:
+The first sweep used a regex over lines. That was wrong twice over: it shredded
+multi-line template literals into fragments, and it counted comment prose. This
+sweep parses each file with the TypeScript AST (`ts.createSourceFile`) and walks
+string and template nodes, so comments are trivia rather than findings and a
+template stays one finding.
 
-| Measure | Count |
-|---|---|
-| **Volunteer-visible quoted literals** | **191 occurrences** |
-| …distinct strings | **164** |
-| …files touched | **20** |
-| Excluded: comments + logger call sites | 96 |
+| Measure | regex @ `e63e78b` | **parser @ `a0836b3`** |
+|---|---|---|
+| Volunteer-visible occurrences | 191 | **226** |
+| …distinct strings | 164 | **195** |
+| …files | 20 | **20** |
+| Log / out of scope | 96 | 218 occurrences, 208 distinct |
 
-Pre-merge these were 198 / 171 / 21. The binding's own commits cleared seven
-strings, and one file left this lane's set entirely:
+Files scanned: 38. CJK literals of any kind: 444.
 
-Raw CJK *run* counting gives a larger and misleading number (1,248 runs across
-50 files) because it counts unquoted fragments, template-literal interiors and
-comment prose. 164 distinct strings is the real translation weight.
+The parser finds **35 more** occurrences than the regex did, not fewer — which
+is the tell that template-literal capture matters more here than comment
+exclusion. The log total rises for the same reason: long `log.info` template
+calls were previously counted one fragment at a time.
 
-**Known limit:** template literals spanning several lines are split by this
-extraction into fragments (e.g. `} 報 ${kind} M${e.eq?.mag ?? `). The count is
-therefore accurate for single-line quoted literals and an *under*-count for
-multi-line templates. Step 4 should re-measure with a proper parser — and
-**must re-measure again**, because both the binding and the map lanes change
-these files underneath it. This document was re-measured once already: the
-binding merge moved it from 198/171/21 to 191/164/20.
+Two files left the lane's set since the regex sweep: `lib/constants.ts` (0 CJK;
+the intensity tables are MMI now) and, in practice, `features/map/map.ts`.
+
+**The classifier was audited, not trusted.** Spot-dumping one file shows the
+split is real rather than assumed — `dataHttp.ts` LOG rows are genuine
+`log.info()` calls (交接完成, 啟動即時連線, 網路恢復); its VIS rows are genuine UI
+strings (沒有收到任何資料, 尚未取得測站資料).
+
+### The translation weight, per file
+
+```
+ 83  features/settings/SettingsApp.tsx     6  overlays/TimeBar.tsx
+ 28  lib/speechClient.ts                    6  overlays/WarningBanners.tsx
+ 22  lib/notificationClient.ts              5  features/settings/StationPicker.tsx
+ 18  features/data/dataHttp.ts              4  features/data/data.ts
+ 18  preview.tsx                            4  features/focus/focus.ts
+ 12  overlays/EewInfoBox.tsx                3  overlays/NavBar.tsx
+  7  features/pip/PipView.tsx               3  overlays/ReportPanel.tsx
+```
+
+The shape matches what the baseline screenshots show: settings is the heaviest
+single surface, and `preview.tsx` — GLM's live map harness — is the runner-up.
+
+### Two surfaces that arrived with step 2
+
+- **`features/data/dataHttp.ts` — 18 volunteer-visible strings**, in the file
+  DeepSeek rewrote for the SSE swap. They are connection-state messages a
+  volunteer reads: 沒有收到任何資料, 內沒有收到任何訊框，放棄這條連線, 尚未取得測站資料.
+  That file is now simultaneously a binding-lane file and a language-lane
+  string surface.
+- **`vrem/stream.ts:139`** — `` `${evt.type} 的 data 不是一筆 record` ``. Small,
+  but it matters more than its size, because **diagnostic `why` strings are
+  rendered**: `overlays/TimeBar.tsx:82` does `why={title("EEW", eew.ok, eew.why)}`.
+  So a `why` is not developer-only by default. Whether *this* one reaches the
+  TimeBar is unverified; the pattern is the finding.
 
 ### Two named surfaces beyond plain labels
 
@@ -132,6 +163,35 @@ is why `5弱/5強` and the `INTENSITY_LIST` table are not in the key scheme at a
    data is retained — but nothing exposes it. Wave 3's visual gate therefore
    expects **no zh-TW on default surfaces**, which this lane satisfies.
 
+### Verified while re-measuring: the SSE staleness window is sound
+
+Checking the connection-state strings in `dataHttp.ts` raised a hypothesis that
+the client would declare the stream dead during a quiet period. **The
+hypothesis is wrong, and the check is worth recording so nobody re-raises it.**
+
+- `dataHttp.ts:56` `STALE_MS = 90_000`.
+- `net/src/index.ts:312` `HEALTH_INTERVAL_MS = 30_000`, and its single
+  `setInterval` broadcasts `{type:"health"}` plus node health every tick.
+
+So the stream is **not** silent — it emits a health frame every 30 s — and 90 s
+is three missed ticks of slack. That is correct, defensive design, not a bug.
+The earlier premise that "`/stream` sends no heartbeat" is still literally true
+(there is no ping frame and no timestamp) but is **not** operationally
+consequential, because frame arrival is the liveness signal.
+
+Two small residue items in `dataHttp.ts`, both DeepSeek's file and neither
+urgent:
+
+- `dataHttp.ts:73` comments *"伺服器固定 60 秒送一次"* — the server sends every
+  **30 s**, not 60 s. `PING_GAP_WARN_MS = 75_000` is still safe against a 30 s
+  cadence; only the stated cadence is stale.
+- `PING_SKEW_WARN_S = 5` warns on clock skew against a frame that carries no
+  timestamp, so it can never fire. It is the leftover of the archived N30 clock
+  question, dead by construction rather than by accident.
+
+Neither is in this lane. They are recorded because a future reader comparing
+the client against `net/` will otherwise find the same apparent contradiction.
+
 ---
 
 ## 4. Not this lane
@@ -148,13 +208,20 @@ is why `5弱/5強` and the `INTENSITY_LIST` table are not in the key scheme at a
 ## 5. Collision note
 
 Step 4 is last *because* this lane touches files the other lanes own —
-`lib/constants.ts`, `features/map/map.ts`, `features/data/data.ts`,
-`features/data/dataHttp.ts`, `lib/types.ts`. Running it in parallel guarantees a
-collision; serialising it is what makes a single writer possible.
+`features/data/dataHttp.ts`, `features/data/data.ts`, `lib/types.ts`,
+`vrem/stream.ts`. Running it in parallel guarantees a collision; serialising it
+is what makes a single writer possible.
 
-**Re-measure immediately before writing.** After the binding merge
-`lib/constants.ts` holds zero CJK and has left the file set, and `map.ts` is
-down to 11 lines — so the overlap is smaller than planned and the numbers above
-are already one merge stale. The one file set that cannot shrink is
-`lib/speechClient.ts`: the binding edited it but left the speech copy, which is
-this lane's to write.
+`lib/constants.ts` and `features/map/map.ts` have left the set — the former holds
+no CJK, the latter's labels derive from `INTENSITY_LIST`. The overlap shrank
+relative to what the ordering was written against, but `dataHttp.ts` **grew into
+it**: it was a binding file and is now also a language surface with 18
+volunteer-visible strings.
+
+**Re-measure immediately before writing.** Done twice now — regex at
+`e63e78b`, parser at `a0836b3` — and it will be one step-3 merge stale again by
+the time step 4 runs. The scanner is a throwaway AST walk, not a committed tool;
+re-running it costs one `bun install` and one script.
+
+The one surface that cannot shrink is `lib/speechClient.ts`: the binding edited
+the file and deliberately left the speech copy, which is this lane's to write.
