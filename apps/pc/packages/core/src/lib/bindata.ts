@@ -115,23 +115,34 @@ export interface BoxData {
   features: BoxFeature[];
 }
 
-/** Decode box.bin → a GeoJSON-shaped FeatureCollection (single-ring polygons). */
+/** Decode box.bin → a GeoJSON-shaped FeatureCollection (single-ring polygons).
+ *
+ * Version 2 stores coordinates as zigzag-signed varints — Venezuela spans
+ * lon −73.4…−59.8, which a plain varint cannot carry. Version 1 (upstream,
+ * Taiwan-only) kept raw unsigned varints; both stay decodable. */
 export function decodeBox(buf: ArrayBuffer | Uint8Array): BoxData {
   const r = new Reader(bytes(buf));
-  r.varint(); // version
+  const version = r.varint();
   const scale = r.varint();
   const numFeatures = r.varint();
+  const signed = version >= 2;
+  const coord = () => (signed ? zigzag(r.varint()) : r.varint()) / scale;
   const features: BoxFeature[] = [];
   for (let i = 0; i < numFeatures; i++) {
     const ID = r.varint();
     const n = r.varint();
     const ring: number[][] = new Array(n);
     for (let k = 0; k < n; k++) {
-      const lon = r.varint() / scale;
-      const lat = r.varint() / scale;
+      const lon = coord();
+      const lat = coord();
       ring[k] = [lon, lat];
     }
     features.push({ geometry: { type: "Polygon", coordinates: [ring] }, properties: { ID } });
   }
   return { type: "FeatureCollection", features };
+}
+
+/** protobuf zigzag: 0,-1,1,-2,2 … → 0,1,2,3,4 */
+function zigzag(n: number): number {
+  return n % 2 === 0 ? n / 2 : -((n + 1) / 2);
 }

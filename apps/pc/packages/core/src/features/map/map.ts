@@ -147,7 +147,7 @@ function buildMap(container: HTMLElement): MlMap {
         },
       ],
     },
-    center: [121.6, 23.5],
+    center: MAP.CENTER,
     zoom: 6.8,
     attributionControl: false,
     pitchWithRotate: false,

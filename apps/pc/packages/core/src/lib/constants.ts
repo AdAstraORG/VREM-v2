@@ -107,10 +107,14 @@ export const EEW_AUTHOR = ["vrem"] as const;
 export const REPORT_LIMIT = 75;
 
 export const MAP = {
+  // Venezuela mainland + Guayana Esequiba, [lon, lat] like upstream's Taiwan
+  // box. The default view IS the territory this client serves.
   BOUNDS: [
-    [118.0, 21.2],
-    [124.0, 25.8],
+    [-73.4, 0.65],
+    [-59.8, 12.2],
   ] as [[number, number], [number, number]],
+  // Boot camera before the first fit settles (upstream hardcoded Taipei).
+  CENTER: [-66.6, 6.43] as [number, number],
   OPTIONS: { padding: 20, duration: 0 },
 } as const;
 
