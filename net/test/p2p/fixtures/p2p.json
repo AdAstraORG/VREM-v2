@@ -1,0 +1,7 @@
+{
+  "p2p_version": 1,
+  "origin": "0f0e0d0c-0b0a-4938-8726-35d4c9b1a2f3",
+  "listen": { "enabled": true, "port": 8790 },
+  "advertise": "ws://this-relay.example.ve:8788/p2p",
+  "seeds": ["ws://seed.example.ve:8788"]
+}
