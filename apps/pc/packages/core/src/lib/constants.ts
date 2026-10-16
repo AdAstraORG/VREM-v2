@@ -88,8 +88,21 @@ export const HTTP_TIMEOUT = {
 } as const;
 
 export const LAST_DATA_TIMEOUT_ERROR = 3000;
-/** The EEWs this app shows: CWA's. The feed also carries other agencies'. */
-export const EEW_AUTHOR = ["cwa"] as const;
+/**
+ * The EEWs this app shows.
+ *
+ * Upstream shipped `["cwa"]`: the Taiwan feed carries several agencies' EEWs
+ * and the app shows the weather bureau's. On VREM the feed is VREM-NET, whose
+ * own trigger policy has already decided what is worth showing — `mayTrigger`
+ * admits anchor/confirm sources at `live`, and a `verify` source never triggers
+ * whatever its state. So the client admits the one author that can appear: the
+ * NET itself, which is the issuer to the client under D1.
+ *
+ * Leaving `["cwa"]` here would silently drop **every** VREM alert, because the
+ * mapped record's author is `vrem` and not an agency name (`vrem/record.ts`).
+ * The upstream agency is not lost — it rides in `AlertRecord.sources[]`.
+ */
+export const EEW_AUTHOR = ["vrem"] as const;
 /** Reports in the list: the panel's length, and each full fetch's. */
 export const REPORT_LIMIT = 75;
 
@@ -103,6 +116,21 @@ export const MAP = {
 
 export const SHOW_REPORT = true;
 
-/** CWA intensity labels 0..9. */
-export const INTENSITY_LIST = ["0", "1", "2", "3", "4", "5⁻", "5⁺", "6⁻", "6⁺", "7"];
+/**
+ * Intensity labels, indexed 0..9 — **MMI, not CWA shindo**.
+ *
+ * Upstream shipped `["0","1","2","3","4","5⁻","5⁺","6⁻","6⁺","7"]`: the Chinese
+ * weather bureau's grades, with half-step sub-grades. VREM computes MMI, the
+ * scale FUNVISIS publishes. The sub-grades do not exist in it, so carrying them
+ * would assert a resolution no VREM measurement produces; the em dash at 0 is
+ * `physics/mmi.ts`'s deliberate marker for "not a Mercalli level", because "0"
+ * is not one.
+ *
+ * Written out rather than imported from `vrem/intensity.ts` because this module
+ * is a leaf that most of the app pulls in, and that import reaches outside the
+ * fork's own tree. The two tables are pinned together by `scale-lockstep.test.ts`
+ * — the discipline `test_code_lockstep` applies to the D6 vocabulary — so they
+ * cannot drift apart in silence.
+ */
+export const INTENSITY_LIST = ["—", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 

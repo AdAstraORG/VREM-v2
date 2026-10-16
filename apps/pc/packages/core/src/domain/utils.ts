@@ -3,6 +3,7 @@
  * Pure functions + a couple of browser (Image/SVG) helpers used for map sprites.
  */
 import { COLOR } from "@/lib/constants";
+import { labelForDisplayIndex } from "@/vrem/intensity";
 
 import { region } from "./region";
 
@@ -97,11 +98,22 @@ export function intensity_float_to_int(float: number): number {
   return float < 0 ? 0 : float < 4.5 ? Math.round(float) : float < 6.5 ? Math.floor(float * 2) - 4 : 9;
 }
 
-/** Levels 5-9 by name; the rest are their number. */
-const LEVEL_NAMES: Record<number, string> = { 5: "5弱", 6: "5強", 7: "6弱", 8: "6強", 9: "7級" };
-
+/**
+ * The label for a measured intensity index.
+ *
+ * This used to name the Chinese weather bureau's grades — `5弱`, `5強`, `6弱`,
+ * `6強`, `7級` — which is the substitution `physics/mmi.ts` records as a
+ * correctness bug and as fixed for the web client. It is fixed here the same
+ * way: **the index does not move** (it feeds the colour ramp, the box overlay,
+ * LPGM and the RTS state machine) and only the naming does, through
+ * `vrem/intensity.ts`, which is the one place allowed to know the
+ * correspondence.
+ *
+ * A user in Caracas reading a notification is being told how hard the ground
+ * moved; it has to be the scale FUNVISIS publishes.
+ */
 export function int_to_string(max: number): string {
-  return LEVEL_NAMES[max] ?? `${max}級`;
+  return labelForDisplayIndex(max);
 }
 
 export function extractLocation(loc: string): string {
