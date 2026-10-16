@@ -1,0 +1,58 @@
+{
+  "net_url": "http://127.0.0.1:8787/stream",
+  "stream": { "stall_timeout_s": 90, "backoff_base_s": 2, "backoff_max_s": 300 },
+  "communities": [
+    {
+      "id": "carupano",
+      "name": "Carúpano",
+      "enabled": true,
+      "locale": "es-VE",
+      "webhook_url": "https://discord.com/api/webhooks/000000000000000000/REPLACE_ME",
+      "username": "VREM",
+      "location": {
+        "latitude": 10.6722,
+        "longitude": -63.2517,
+        "state": "Sucre",
+        "municipio": "Bermúdez"
+      },
+      "thresholds": {
+        "min_magnitude_post": 4.0,
+        "min_predicted_mmi_post": 0,
+        "min_interval_s": 60
+      },
+      "quiet_hours": {
+        "enabled": true,
+        "start": "22:00",
+        "end": "06:00",
+        "utc_offset_min": -240,
+        "quiet_override_magnitude": 5.5
+      }
+    },
+    {
+      "id": "caracas-en",
+      "name": "Caracas",
+      "enabled": false,
+      "locale": "en-US",
+      "webhook_url": "https://discord.com/api/webhooks/000000000000000000/REPLACE_ME",
+      "username": "VREM",
+      "location": {
+        "latitude": 10.4806,
+        "longitude": -66.9036,
+        "state": "Distrito Capital",
+        "municipio": "Libertador"
+      },
+      "thresholds": {
+        "min_magnitude_post": 4.5,
+        "min_predicted_mmi_post": 0,
+        "min_interval_s": 90
+      },
+      "quiet_hours": {
+        "enabled": true,
+        "start": "23:00",
+        "end": "06:00",
+        "utc_offset_min": -240,
+        "quiet_override_magnitude": 5.5
+      }
+    }
+  ]
+}

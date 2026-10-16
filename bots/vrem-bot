@@ -1,0 +1,108 @@
+#!/usr/bin/env bun
+/** vrem-bot — the VREM community chat bot (MPR family), standalone process.
+ *
+ *   bun bots/vrem-bot --config bots/config.json
+ *
+ * Zero npm dependencies: Bun (or Node >= 20 with type stripping) plus the
+ * repository's own physics and NET types. Consumes the NET's /stream SSE and
+ * posts per-community messages through a Discord webhook. The contract is
+ * docs/chat-bot.md.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { BotEngine, type EngineDeps } from "./src/engine.ts";
+import { loadConfig } from "./src/config.ts";
+import { DiscordWebhookSender } from "./src/sender-discord.ts";
+import { StreamClient } from "./src/stream.ts";
+import type { BotConfig, Community, Sender } from "./src/types.ts";
+
+function log(line: string): void {
+  console.log(`${new Date().toISOString()} [bots] ${line}`);
+}
+
+function configPath(): string {
+  const i = process.argv.indexOf("--config");
+  if (i !== -1 && process.argv[i + 1]) return path.resolve(process.argv[i + 1]);
+  return path.resolve(process.cwd(), "bots", "config.json");
+}
+
+function readConfig(): BotConfig {
+  const file = configPath();
+  if (!existsSync(file)) {
+    console.error(`config not found: ${file}`);
+    console.error("copy bots/config.example.json to bots/config.json, or pass --config <path>");
+    process.exit(1);
+  }
+  try {
+    return loadConfig(readFileSync(file, "utf8"));
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+}
+
+const cfg = readConfig();
+log(
+  `vrem-bot starting: ${cfg.communities.length} community(ies), stream ${cfg.net_url}, stall ${cfg.stream.stall_timeout_s}s, backoff ${cfg.stream.backoff_base_s}s..${cfg.stream.backoff_max_s}s`,
+);
+
+const senders = new Map<string, Sender>();
+for (const community of cfg.communities) {
+  senders.set(
+    community.id,
+    new DiscordWebhookSender(community.webhook_url, {
+      username: community.username,
+      deadlineMs: community.send_deadline_s * 1000,
+      now: Date.now,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      log: (line) => log(`[${community.id}] ${line}`),
+    }),
+  );
+}
+
+const deps: EngineDeps = {
+  senderFor: (community: Community) => senders.get(community.id)!,
+  now: Date.now,
+  log,
+};
+const engine = new BotEngine(cfg, deps);
+
+const shutdown = new AbortController();
+const onSignal = () => {
+  log("shutdown signal received");
+  shutdown.abort();
+};
+process.on("SIGINT", onSignal);
+process.on("SIGTERM", onSignal);
+
+const client = new StreamClient(
+  cfg.net_url,
+  {
+    onEvent: (evt) => {
+      void engine.handle(evt).catch((e) => log(`engine error: ${e instanceof Error ? e.message : String(e)}`));
+    },
+    onState: (state, detail) => {
+      if (state === "live" && detail.attempt > 0) {
+        const secs = Math.max(1, Math.round(detail.outageMs / 1000));
+        log(`stream live again after ${secs} s outage`);
+        void engine.notifyRecovery(detail.outageMs).catch((e) => log(`recovery notice failed: ${e}`));
+        return;
+      }
+      log(`stream ${state}${detail.attempt ? ` (attempt ${detail.attempt})` : ""}`);
+    },
+  },
+  {
+    fetchFn: fetch,
+    now: Date.now,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    signal: shutdown.signal,
+    stallTimeoutMs: cfg.stream.stall_timeout_s * 1000,
+    backoffBaseMs: cfg.stream.backoff_base_s * 1000,
+    backoffMaxMs: cfg.stream.backoff_max_s * 1000,
+    log,
+  },
+);
+
+await client.run();
+log("stopped");
