@@ -13,6 +13,7 @@
 
 import { detectionEvent } from "./detect.ts";
 import { FeltIngest } from "./felt.ts";
+import { PushPublisher } from "../push/publisher.ts";
 import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
@@ -31,6 +32,13 @@ const cfg = await loadConfig();
 const geo = await Geography.load(cfg.region);
 const store = new RecordStore(cfg.region);
 const healths = new Map<string, SourceHealth>();
+
+// Phone push (docs/push.md): the NET is the only ntfy publisher — D1 on the
+// way out. Floors are the region's own alert thresholds, reused not re-derived.
+const push = new PushPublisher({
+  minAlertM: cfg.region.thresholds.min_magnitude_alert,
+  neighbourAlertM: cfg.region.thresholds.min_magnitude_alert_neighbour,
+});
 
 const subscribers = new Set<(evt: StreamEvent) => void>();
 const alertSubscribers = new Set<(evt: StreamEvent) => void>();
@@ -59,6 +67,7 @@ const nodes = new NodeIngest(await loadNodeRegistry(), {
             alertSubscribers.delete(send);
           }
         }
+        push.onAlert(outcome.record);
       }
 
       // Phase-2 exit (docs/phase2-exit.md): the same record, named for the
@@ -155,6 +164,7 @@ function startPollers(): void {
                   alertSubscribers.delete(send);
                 }
               }
+              push.onAlert(row.record);
             }
           }
         },
@@ -267,6 +277,9 @@ data: ${JSON.stringify(evt)}
     if (url.pathname === "/felt/aggregate") {
       return felt.handleAggregate(url, now);
     }
+    if (url.pathname === "/push/health") {
+      return Response.json(push.views(now));
+    }
     if (url.pathname === "/records") {
       return Response.json({ records: store.all().slice(0, Number(url.searchParams.get("limit") ?? 50)) });
     }
@@ -285,6 +298,7 @@ data: ${JSON.stringify(evt)}
           "/node/observations?node_id=",
           "POST /felt (felt reports — docs/felt-reports.md)",
           "/felt/aggregate (per-municipio decayed aggregates)",
+          "/push/health (phone push — docs/push.md)",
         ],
         rule: "N clients must never become N upstream requests (D1)",
       });
@@ -365,6 +379,7 @@ if (replayIdx !== -1) {
     const outcome = store.ingest(record);
     broadcast({ type: "record", data: outcome.record, meta: { replay: true } });
     if (mayTrigger(outcome.record, () => true)) broadcast({ type: "alert", data: outcome.record });
+    push.onAlert(outcome.record);
     n += 1;
   }
   console.log(`replayed ${n} records from ${file}`);

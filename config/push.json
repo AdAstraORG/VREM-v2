@@ -1,0 +1,43 @@
+{
+  "registry_version": 1,
+  "publisher_id": "vrem-push",
+  "enabled": true,
+  "note": "the phone push bridge (docs/push.md). Adding or renaming a topic is editing this file, never code (O2); the file is re-checked on every alert by mtime. An absent or unreadable file means publisher disabled, never a boot failure.",
+  "endpoints": [
+    {
+      "tier": "primary",
+      "name": "ntfy autohospedado",
+      "url": "http://127.0.0.1",
+      "token": "",
+      "enabled": true,
+      "timeout_s": 10,
+      "note": "your own `ntfy serve` — set the real URL (and a token if the topic requires auth) before expecting a phone to receive anything; the JSON publish form POSTs to this root URL with the topic in the body"
+    },
+    {
+      "tier": "fallback",
+      "name": "ntfy.sh (public instance)",
+      "url": "https://ntfy.sh",
+      "token": "",
+      "enabled": false,
+      "timeout_s": 10,
+      "note": "disabled by default (docs/push.md §2): on ntfy the topic name IS the credential — pointing a deployment at the public instance publishes every alert to whoever knows the topic. Enable deliberately, with topics.prefix renamed to a secret."
+    }
+  ],
+  "topics": {
+    "prefix": "vrem-ve-dev",
+    "national": "national",
+    "state_prefix": "state",
+    "note": "final topic names are {prefix}-national and {prefix}-{state_prefix}-<VE-xx lowercased>; rename the prefix per deployment and keep it secret — topics act as passwords on ntfy (docs/push.md §2)"
+  },
+  "publish": {
+    "min_interval_s": 60,
+    "strong_m": 5.0,
+    "max_m": 6.0,
+    "click_url": "",
+    "max_ledger": 500,
+    "note": "the alert FLOORS (min_magnitude_alert / min_magnitude_alert_neighbour) are region policy and live in data/region/venezuela.json — they arrive through the wiring, not here"
+  },
+  "health": {
+    "offline_after_failures": 3
+  }
+}

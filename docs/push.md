@@ -278,10 +278,13 @@ records that already passed `mayTrigger` (an anchor/confirm source at
    "cancelled"` publishes **one** cancellation — and only if we actually
    pushed before; there is no louder way to say nothing.
 3. **Per-topic minimum interval** (`publish.min_interval_s`, default 60 s):
-   a topic that just carried a message suppresses lower-or-equal priority
-   messages until the interval elapses. **Priority 5 is never suppressed** —
-   an M6 is never silenced by an M4.2 from thirty seconds ago. Suppressions
-   are counted per topic and visible in `/push/health`, never silent.
+   a topic that just carried a message suppresses lower-or-equal-priority
+   *alert* messages until the interval elapses. Two messages are **never
+   suppressed**: a priority-5 alert (an M6 is never silenced by an M4.2 from
+   thirty seconds ago) and a cancellation — retracting a false alarm is the
+   rarest, most important correction a topic can carry, and it must always
+   get through. Suppressions are counted per topic and visible in
+   `/push/health`, never silent.
 
 The ledger is bounded (`publish.max_ledger`, default 500, oldest evicted):
 a NET that runs for months must not grow a push ledger without bound.
