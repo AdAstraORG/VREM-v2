@@ -165,7 +165,14 @@ const server = Bun.serve({
 
     // VREM-NET passthrough. Same-origin, so the browser sees no cross-origin
     // request and needs no CORS grant that the NET does not send.
-    if (path === "/stream" || path === "/alerts" || path === "/health" || path === "/records") {
+    if (
+    path === "/stream" ||
+    path === "/alerts" ||
+    path === "/health" ||
+    path === "/records" ||
+    path === "/felt" ||
+    path === "/felt/aggregate"
+  ) {
       try {
         return await proxy(req, path);
       } catch (e) {
