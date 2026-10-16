@@ -156,7 +156,7 @@ mesh carries live flow, not history replay.
   recently, and are not itself. A relay that learns nothing new dials nothing
   new.
 - **Advertise.** A listening relay states its own URL in configuration
-  (`advertise`, §10) - the address it tells peers to dial. Without it the mesh
+  (`advertise`, §10) — the address it tells peers to dial. Without it the mesh
   cannot grow past its seeds: a discovered peer knows a socket exists but not
   where. A relay that does not listen (or is not publicly reachable) advertises
   nothing, is never exchanged, and loses nothing but inbound capacity.
