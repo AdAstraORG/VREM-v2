@@ -9,7 +9,7 @@ just a database. Each phase makes the previous one more trustworthy.
  1  Authoritative feed   the feed adapter + VREM-NET spine          ✓ complete
  2  Detection            community sensor mesh + SeedLink daemon    ✓ code complete
  3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports   ✓ built (handset proof open)
- 4  Trust & transparency snapshots, replay catalog, blind-zone docs   ◀ in flight
+ 4  Trust & transparency snapshots, replay catalog, blind-zone docs   ✓ complete
 ```
 
 ---
@@ -166,13 +166,36 @@ both server paths now ship (direct SSE and the p2p mesh carrying every record;
 push one topic away), but the proof needs the handset wave, so the exit stays
 honestly open until an app subscribes and a delivery is measured.
 
-## Phase 4 — Trust & transparency
+## Phase 4 — Trust & transparency — complete 2026-10-16 (wave 3)
 
-- [ ] Snapshot releases (stable + weekly).
-- [ ] Replay / verification catalog.
-- [ ] Publish our blind zones honestly, with the method behind every number.
+- [x] Snapshot releases (stable + weekly) — **MERGED `3a0ca3a`**: `tool/release.sh`
+      cuts `vX.Y.Z` / `snapshot/YYYY.WW` from the log, reads its notes grammar
+      straight out of `tool/check/commits.sh` (one grammar, two consumers),
+      refuses to tag on a red gate, dry-run by default; hermetic 27-assertion
+      fixture suite in the gate; `release.yml` drafts weekly, a human publishes.
+      `docs/release-channels.md`.
+- [x] Replay / verification catalog — **MERGED `2e9a401`** (`826836f`,
+      `95c3a67`): `data/replay/` holds real upstream bytes with provenance
+      (sha256, fetch date, validators-or-honest-note); `tool/replay/verify.ts`
+      replays them through the **real** `index.ts --replay` seam under a
+      loopback-only harness (no live interleaving, no public push), golden
+      byte-compared after run-stamp normalisation; tamper-probed (one flipped
+      byte ⇒ FAIL, restored ⇒ GREEN), consumed by the gate (18 assertions).
+- [x] Publish our blind zones honestly — **MERGED `2e9a401`**:
+      `docs/blind-zones.md`, every number from the shipped physics over
+      `config/nodes.json`, with the method attached. The stark findings are
+      printed, not buried: a Caracas-basin event gives the lone node **1.3 s**
+      of theoretical warning; Cariaco/Carúpano/Boconó-class events leave it at
+      MMI 3 / tier `none`; the only early-warning path that exists today is the
+      USGS anchor at ~3 minutes — negative warning time at exactly the coast
+      that gets hit. Shrink paths named (the dormant Mérida cluster sits on the
+      Boconó fault; Caracas density; phones-as-detectors).
 
-**Exit:** an outsider can audit what the system would have said, and when.
+**Exit:** met — an outsider can audit what the system would have said, and
+when: release notes assembled verbatim from gate-judged commits, a replay
+catalog that proves the pipeline's output against preserved upstream bytes,
+and a blind-zone atlas whose every number carries its method and its
+reproduce command.
 
 ---
 
