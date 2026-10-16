@@ -24,6 +24,8 @@
 #   schema   py    >= 12   (the records this repo ships + the reference's own
 #                          output + every schema's $refs + the NET's registry
 #                          contract, vs node-frame.schema)
+#   replay   bun   >= 18   (the replay catalog: provenance + the real NET
+#                          replayed end to end, goldens byte-compared)
 #   release  bash  >= 27   (the release cutter against a fixture repo: tag
 #                          derivation, bilingual verbatim notes, refusals)
 #
@@ -295,7 +297,30 @@ android_suite "android parity" 4
 # The records and the contracts are the ones that must never drop: they are
 # what "a record its own schema rejects turns the gate red" is made of.
 schema_suite "schema records" 16
+# The replay/verification catalog (Phase 4). bun tool/replay/verify.ts boots
+# the REAL NET in-process with --replay and a loopback-only harness: boot-time
+# pollers cannot interleave, the push publisher cannot publish, and the store
+# holds exactly what the replay put there. Per entry it checks the provenance
+# (sha256, fields, validators-or-honest-note) and compares what the NET said
+# to the entry's golden after run-stamps are normalised. The floor is the
+# assertion count with the entries committed today; a DROPPING count means the
+# catalog lost checks -- a finding, not a floor to lower.
+replay_suite() { # label floor
+  local out status pass
+  section "$1 (catalog)"
+  out=$(bun tool/replay/verify.ts 2>&1)
+  status=$?
+  echo "$out" | tail -2
+  pass=$(echo "$out" | grep -oE 'replay-verify: ALL GREEN \([0-9]+ assertions' | grep -oE '[0-9]+' | head -1)
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass assertions, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} assertions < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
 release_suite "release cutter" 27
+replay_suite "replay catalog" 18
 
 section "verdict"
 printf '%s' "$summary"
