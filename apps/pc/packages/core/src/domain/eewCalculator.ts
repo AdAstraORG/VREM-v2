@@ -1,8 +1,10 @@
 /**
  * Seismology math — P/S wave travel distance from the depth time-table.
  *
- * The town-level predicted intensity (`eewAreaIntensity`, the ML model v1) runs
- * natively in Rust (src-tauri/src/math.rs, wrapped by src/domain/eewMath.ts).
+ * The town-level predicted intensity is VREM's own — `vrem/area.ts`, the
+ * closed form in `physics/shaking.ts` evaluated over the municipio grid. The
+ * Taiwan ML model v1 this comment used to point at (`eewAreaIntensity` in
+ * `domain/eewMath.ts`, evaluated in Rust) is out of the delivery path.
  * The JS port of the attenuation formula it replaced plus several never-wired
  * helpers (eewAreaPgv, distance, p/sWaveTimeByDistance, calculateWaveTime,
  * pga↔intensity conversions, intensityToNumberString) were removed as dead

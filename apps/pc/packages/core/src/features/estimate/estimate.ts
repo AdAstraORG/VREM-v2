@@ -1,14 +1,14 @@
 // Ported from legacy/src/js/index/core/estimate.js
 
 import { INTENSITY_LIST } from "@/lib/constants";
-import { inTauri } from "@/lib/env";
 import { events } from "@/lib/events";
 import { createLogger, fmtDur } from "@/lib/logger";
 import type { Ans, EewData } from "@/lib/types";
 import { variable } from "@/lib/variable";
-import { eewAreaIntensity, prepareIntensityModel, type EewArea } from "@/domain/eewMath";
+import type { EewArea } from "@/domain/eewMath";
 import { search_loc_name, townColors } from "@/domain/utils";
 import { paintTowns } from "@/lib/mapSource";
+import { vremAreaIntensity, type AreaEstimate, type AreaProvenance } from "@/vrem/area";
 
 /** Predicted level for one town after merging the eq's reported area. */
 interface MergedTown {
@@ -27,24 +27,49 @@ const log = createLogger("estimate");
 /** Cities we've already fired an `EewNewAreaAlert` for this episode. */
 const alertedCities = new Set<string>();
 
+/** Whether the model's provenance has been stated this session. */
+let provenanceStated = false;
+
+/**
+ * N18 travels with the numbers.
+ *
+ * The predicted field is calibrated for Venezuela only partial, and a screen
+ * that shows it without saying so implies a precision the model does not have.
+ * Stated once per session, at info, so it sits in the log beside every run
+ * rather than repeated under each report — the caveat is a property of the
+ * model, not of one earthquake.
+ */
+function stateProvenance(provenance: AreaProvenance): void {
+  if (provenanceStated) return;
+  provenanceStated = true;
+  log.info(
+    `${provenance.ref}（${provenance.note}）：校準 ${provenance.calibrated}；未校準 ${provenance.uncalibrated.join("、")}`,
+  );
+}
+
 async function updateEewArea(ans: Ans<EewData>): Promise<void> {
-  // The ML model runs in Rust (src-tauri/src/math.rs, ml_intensity.rs).
-  let area: EewArea["area"];
+  // The predicted field is VREM's own closed-form attenuation over the
+  // Venezuelan municipio grid (`vrem/area.ts`). The Taiwan ONNX model this used
+  // to call — and the 14 MB download it needed at startup — is out of the
+  // delivery path.
+  let estimate: AreaEstimate;
   const started = performance.now();
   const which = `預警 ${ans.data.id} 第 ${ans.data.serial} 報`;
   try {
-    ({ area } = await eewAreaIntensity(
+    estimate = await vremAreaIntensity(
       ans.data.eq.lat,
       ans.data.eq.lon,
       ans.data.eq.depth,
       ans.data.eq.mag,
-    ));
+    );
   } catch (e) {
     log.warn(`${which} 的預估震度算不出來，地圖不上色：`, e);
     return;
   }
+  const { area } = estimate;
+  stateProvenance(estimate.provenance);
 
-  // Rust calculation can finish after an update, end, or replay transition.
+  // The calculation can finish after an update, end, or replay transition.
   // Only the still-active matching serial is allowed to repaint the new mode.
   const stillActive = variable.data.eew.some(
     (item) => item.id === ans.data.id && item.serial === ans.data.serial && !item.EewEnd,
@@ -176,8 +201,9 @@ function processIntensityAreas(): Record<string, number> {
 
 /** Register the eew lifecycle subscriptions (was the require-time singleton). */
 export function initEstimate(): void {
-  // The web fetches and builds the model now, not when the first EEW comes.
-  if (!inTauri) void prepareIntensityModel().catch(() => {});
+  // Nothing is prepared at startup any more: the predictor is a closed form
+  // over the region grid, so there is no model to fetch and no 14 MB download
+  // to warm before the first earthquake.
   events.on("EewRelease", (ans) => void updateEewArea(ans));
   events.on("EewUpdate", (ans) => void updateEewArea(ans));
   events.on("EewEnd", (ans) => {
