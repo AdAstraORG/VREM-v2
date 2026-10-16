@@ -18,6 +18,7 @@
  *     datos".
  */
 
+import { mountFelt } from "./felt";
 import { frontsGeo } from "./fronts";
 import { MapView, type GeoCollection, type MapViewOptions } from "./map";
 import { DEFAULT_TIERS, mmiDescription, mmiRoman } from "../../physics/mmi";
@@ -1111,6 +1112,16 @@ async function bootInner(): Promise<void> {
 
   renderAll();
 
+  // Felt reports (Phase 3, docs/felt-reports.md): the "¿Lo sentiste?" control,
+  // its submissions, and the per-municipio overlay on this same map. felt.ts
+  // owns its DOM and its strings; the language switch reaches it through
+  // <html lang>, and the socket is the one the Stream opened.
+  mountFelt({
+    map: mapView.map,
+    getSocket: () => (window.__vremSources?.[0] as unknown as import("./felt").FeltEventSourceLike | null) ?? null,
+    getViewerPoint: () => viewerPoint,
+    getSelectedEvent: () => selectedId,
+  });
   // The Stream's own watchdog re-evaluates time-derived state; this one
   // refreshes the age readouts, which change every second whether or not a
   // frame arrives. Ten seconds is often enough for a person and not enough
