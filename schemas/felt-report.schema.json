@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:felt-report:1",
+  "title": "VREM felt report (v1)",
+  "description": "What one person reports to VREM-NET in one POST /felt - 'did you feel it?'. The cheapest sensor is a person: a report is an OBSERVATION of the ground, never an alert, and structurally cannot ground one (it never reaches the record store or mayTrigger). Design record and the settled stances: docs/felt-reports.md. This schema is the record; alert-record.schema.json's kind=felt-report stays reserved and unused by this lane - a felt report has no origin time, no magnitude and usually no depth, and forcing it into the alert record would make required fields lie (docs/felt-reports.md 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "nonce", "client_id", "felt_at_utc", "intensity"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Bump, never bend (data-model.md: 'the shape is versioned, not stretchable')."
+    },
+    "nonce": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client-generated idempotency key, and the report's identity everywhere. The NET remembers the last 10000 nonces; a retried POST with a nonce it already accepted answers 200 duplicate:true and counts once - which is what makes 'retry forever' safe. Dedupe runs BEFORE the rate limiter, so a retry never costs a token (docs/felt-reports.md 4.3)."
+    },
+    "client_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Stable per browser (localStorage). Self-claimed rate-limit identity and the audit handle that makes a manufactured cluster legible: every report traces to a random uuid, never to a person. Published on the stream on purpose (docs/felt-reports.md 4.5)."
+    },
+    "felt_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was felt - which is the submission instant: the form does not ask for a remembered time, because recall is a fabrication with an error bar larger than the aggregation decay. ADVISORY ONLY: arrival is stamped by the NET's clock (received_at_utc) and nothing here can move it, the same rule as node frames (node-transport.md 5). Bounded by the NET: more than 5 min in the future is malformed (felt-at-in-future), more than 24 h old is outside the retention window (felt-too-old)."
+    },
+    "intensity": {
+      "enum": ["not-felt", "weak", "light", "moderate", "strong", "severe"],
+      "description": "Observed intensity as an MMI BAND, never a level - a citizen cannot self-assess VII vs VIII, and one level would be false precision collected at the source. Bands are ordinal; the aggregate's median is a band, never a number. Band -> MMI mapping, the one table the code runs is FELT_BAND_MMI in net/src/felt-aggregate.ts: not-felt = I, weak = II-III, light = IV-V, moderate = VI-VII, strong = VIII-IX, severe = X-XII (docs/felt-reports.md 2). A human observation: stamped provenance {kind: measured, source_ref: felt:<client_id>}."
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latitude", "longitude"],
+      "description": "OPTIONAL, and the only precise field in the document. Used once, to resolve the nearest municipio centroid (data/ve-region.json, within place_naming.nearest_fallback_km), then discarded - it is never stored, logged or broadcast. What is published is the municipio and its PUBLIC centroid; the privacy stance is municipio-level coarsening, decided for coarse over jitter (docs/felt-reports.md 3). Absent = accepted and counted, aggregated nowhere.",
+      "properties": {
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "event_record_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "OPTIONAL. An O1 record_id from /stream the reporter links this report to. Reports also matter without an event, so it is nullable in spirit and omissible in fact. Held as an opaque uuid: whether the referenced record is still in the NET's 50-record snapshot says nothing about whether it existed (docs/data-model.md)."
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 280,
+      "description": "Free text, public from the moment it is accepted. Retained but NOT displayed in this wave: showing people's text to the public is a moderation surface, and opening one without an operator behind it is how a safety tool gets vandalised (docs/felt-reports.md 7)."
+    }
+  }
+}
