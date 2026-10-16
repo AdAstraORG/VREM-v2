@@ -134,12 +134,15 @@ stream directly. See `docs/sensor-inventory.md`.
 
 > **Owner ruling, later the same day:** the product surface is the
 > **TREM-Lite fork** (`apps/pc`), not from-scratch sites. The scratch web
-> client is removed (`04b203a`); the flywheel surfaces below are being ported
-> INTO the fork as app-layer lanes (felt-in-app, voice-in-app via TREM-Lite's
-> own audio system, desktop notifications), each verified VISUALLY with the
-> playwright harness (`tool/shot.ts`, evidence in `probes/screens/`). The NET
-> endpoints are unchanged -- every client, including the fork and the phone,
-> consumes the same records.
+> client is removed (`04b203a`); the flywheel surfaces below are IN the fork
+> (apps/pc), each verified VISUALLY with the playwright harness (`tool/shot.ts`,
+> evidence in `probes/screens/`): felt reports in the UI, the spoken countdown
+> through TREM-Lite's own audio system, desktop notifications, the es-VE sweep
+> -- and the fork boots VENEZUELA-FIRST: CARTO dark basemap with the repo's
+> own states/municipios/faults rendered, report list on VREM-NET /records,
+> zero runtime ExTech calls (test-enforced). The NET endpoints are unchanged
+> -- every client, including the fork, the phone and the bot, consumes the
+> same records.
 
 - [x] P2P relay via `TREM-Core-p2p` — **MERGED `1c1a7ed`**: `net/p2p/` gossip
       mesh (Bun WS, zero deps), exactly-once by frame identity, seen-set + TTL
