@@ -2,6 +2,7 @@ import { AlertTriangle, WifiOff } from "lucide-react";
 
 import { ui } from "@/lib/variable.ui";
 import { useRerenderIf } from "@/hooks/useTremEvent";
+import { t } from "@/vrem/i18n";
 
 /** Top-right warning banners (ports warning-message-box): no-internet + unstable. */
 export function WarningBanners() {
@@ -13,16 +14,16 @@ export function WarningBanners() {
       {ui.internetError && (
         <Banner
           icon={<WifiOff className="h-[25px] w-[25px]" />}
-          title="網路異常"
-          lines={["網路連線異常", "請待稍後重試"]}
+          title={t("ui.banners.net.title")}
+          lines={[t("ui.banners.net.line1"), t("ui.banners.net.line2")]}
           tone="error"
         />
       )}
       {ui.unstable && (
         <Banner
           icon={<AlertTriangle className="h-[25px] w-[25px]" />}
-          title="不穩定"
-          lines={["受地震活動的影響", "觀測點可能不穩定"]}
+          title={t("ui.banners.unstable.title")}
+          lines={[t("ui.banners.unstable.line1"), t("ui.banners.unstable.line2")]}
           tone="warn"
         />
       )}

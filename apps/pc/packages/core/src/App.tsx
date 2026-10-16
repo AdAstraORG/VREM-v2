@@ -9,6 +9,7 @@ import { EewInfoBox } from "@/overlays/EewInfoBox";
 import { IntensityLegend } from "@/overlays/IntensityLegend";
 import { MaxIntensity } from "@/overlays/MaxIntensity";
 import { NavBar } from "@/overlays/NavBar";
+import { t } from "@/vrem/i18n";
 import { ReportPanel } from "@/overlays/ReportPanel";
 import { RtsIntensityList } from "@/overlays/RtsIntensityList";
 import { StationReadout } from "@/overlays/StationReadout";
@@ -42,7 +43,7 @@ export function App() {
   if (!ready) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-background text-muted-foreground">
-        載入中…
+        {t("ui.app.loading")}
       </div>
     );
   }

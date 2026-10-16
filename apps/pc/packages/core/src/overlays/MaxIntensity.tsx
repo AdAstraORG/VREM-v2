@@ -1,6 +1,7 @@
 import { IntensityBadge } from "@/components/IntensityBadge";
 import { ui } from "@/lib/variable.ui";
 import { useRerenderIf } from "@/hooks/useTremEvent";
+import { t } from "@/vrem/i18n";
 
 // Static styles, made once: the max PGA changes on most RTS frames, and each
 // render then reuses these objects.
@@ -23,7 +24,7 @@ export function MaxIntensity() {
         className="legacy-max-intensity flex flex-col items-center rounded-[5px] p-2"
         style={CARD}
       >
-        <span className="text-[14px]">最大觀測震度</span>
+        <span className="text-[14px]">{t("ui.max.intensity")}</span>
         <IntensityBadge
           i={ui.maxIntensity.i}
           blankAtZero
@@ -36,7 +37,7 @@ export function MaxIntensity() {
         className="legacy-max-pga mt-[3px] flex flex-col justify-center rounded-[5px] text-center"
         style={CARD}
       >
-        <span className="text-[14px]">最大加速度</span>
+        <span className="text-[14px]">{t("ui.max.pga")}</span>
         <div
           className="mt-[5px] flex h-5 flex-col justify-center rounded-b-[5px] text-[12px]"
           style={{

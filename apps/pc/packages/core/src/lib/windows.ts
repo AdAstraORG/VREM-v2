@@ -3,6 +3,7 @@ import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { BackgroundThrottlingPolicy } from "@tauri-apps/api/window";
 import { inTauri } from "./env";
 import { createLogger } from "./logger";
+import { t } from "@/vrem/i18n";
 
 const log = createLogger("window");
 
@@ -23,7 +24,7 @@ export async function openSettings(): Promise<void> {
   log.info("開啟設定視窗");
   new WebviewWindow("settings", {
     url: "settings.html",
-    title: "TREM-Lite 設定",
+    title: t("ui.window.settings"),
     width: 970,
     height: 590,
     center: true,
@@ -42,7 +43,7 @@ async function createPipWindow(): Promise<WebviewWindow> {
     url: "pip.html",
     // Fixed, and without the version: OBS finds a captured window by its
     // title, and an update must not lose it. Unset, it was "Tauri App".
-    title: "TREM Lite PiP",
+    title: t("ui.window.pip"),
     width: 276,
     height: 147,
     minWidth: 276,

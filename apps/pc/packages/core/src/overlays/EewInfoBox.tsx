@@ -4,6 +4,7 @@ import { useRerenderIf } from "@/hooks/useTremEvent";
 import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
 import { ui } from "@/lib/variable.ui";
 import { cn } from "@/lib/utils";
+import { t } from "@/vrem/i18n";
 
 interface EewPanelProps {
   eew: EewDisplay | null;
@@ -41,7 +42,7 @@ export function EewPanel({ eew, trigger = null, variant = "main" }: EewPanelProp
     ? `${unitPrefix(eew)}${eew.unitText}`
     : trigger
       ? triggerLabel(trigger.max)
-      : "暫無生效中的地震預警";
+      : t("ui.eew.idle");
 
   return (
     <div className={cn("legacy-eew-panel", `is-${stateClass}`, variant === "pip" && "is-pip")}>
@@ -70,21 +71,21 @@ function EewDetails({ eew }: { eew: EewDisplay }) {
     <div className="legacy-eew-details">
       <div className="legacy-eew-intensity-wrap">
         <IntensityBadge i={eew.max} className="legacy-eew-intensity" />
-        <div className="legacy-eew-intensity-label">預估最大震度</div>
+        <div className="legacy-eew-intensity-label">{t("ui.eew.max.intensity")}</div>
       </div>
 
       <div className="legacy-eew-more">
         <div className="legacy-eew-location">{eew.loc}</div>
         <div className="legacy-eew-time">
           <span className="tabular-nums">{formatTime(eew.time)}</span>
-          <span>發震</span>
+          <span>{t("ui.eew.origin")}</span>
         </div>
         <div className="legacy-eew-mag-depth">
-          <Measurement label="規模">
+          <Measurement label={t("ui.eew.magnitude")}>
             <span className="legacy-measure-prefix">𝖬</span>
             {eew.mag.toFixed(1)}
           </Measurement>
-          <Measurement label="深度">
+          <Measurement label={t("ui.eew.depth")}>
             {eew.depth}
             <span className="legacy-measure-suffix">㎞</span>
           </Measurement>
@@ -104,18 +105,18 @@ function Measurement({ label, children }: { label: string; children: React.React
 }
 
 function unitPrefix(eew: EewDisplay): string {
-  if (eew.statusClass === "eew-alert") return "緊急地震速報 ";
-  if (eew.statusClass === "eew-cancel") return "取消報 ";
-  return "地震速報 ";
+  if (eew.statusClass === "eew-alert") return t("ui.eew.urgent") + " ";
+  if (eew.statusClass === "eew-cancel") return t("ui.eew.prefix.cancel") + " ";
+  return t("ui.eew.prefix.warning") + " ";
 }
 
 function reportNumber(eew: EewDisplay): string {
-  const suffix = eew.statusClass === "eew-cancel" ? "(取消)" : eew.final ? "(最終報)" : "";
-  return `第${eew.serial}報${suffix}`;
+  const suffix = eew.statusClass === "eew-cancel" ? t("ui.eew.suffix.cancel") : eew.final ? t("ui.eew.suffix.final") : "";
+  return t("ui.eew.report.no", { n: eew.serial, suffix });
 }
 
 function triggerLabel(max: number): string {
-  if (max > 3) return "強震檢測";
-  if (max > 1) return "震動檢測";
-  return "弱反應";
+  if (max > 3) return t("ui.eew.trigger.strong");
+  if (max > 1) return t("ui.eew.trigger.mid");
+  return t("ui.eew.trigger.soft");
 }

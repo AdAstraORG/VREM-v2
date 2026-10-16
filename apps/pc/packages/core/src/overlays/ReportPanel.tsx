@@ -12,6 +12,7 @@ import {
 } from "@/features/report/report";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
+import { t } from "@/vrem/i18n";
 import { cn } from "@/lib/utils";
 
 /** Right-side report list, including the legacy survey and replay-highlight states. */
@@ -30,7 +31,7 @@ export function ReportPanel() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        title="地震報告"
+        title={t("ui.reports.title")}
         className="legacy-report-toggle"
       >
         <ChevronLeft className={cn("h-4 w-4", open && "rotate-180")} />
@@ -56,10 +57,10 @@ function SurveyCard({ time, int }: { time: number; int: number }) {
       <div className="legacy-report-featured-content">
         <div className="flex flex-col items-center">
           <IntensityBadge i={int} className="legacy-report-featured-badge h-[80px] w-[80px] rounded-[12px] text-[48px]" />
-          <div className="legacy-report-featured-label mt-[0.3em] text-center text-[13px] font-bold">觀測最大震度</div>
+          <div className="legacy-report-featured-label mt-[0.3em] text-center text-[13px] font-bold">{t("ui.reports.observed.max")}</div>
         </div>
         <div className="ml-2 flex min-w-0 flex-1 flex-col">
-          <div className="legacy-report-featured-loc truncate text-[28px] font-bold leading-tight">震源調查中</div>
+          <div className="legacy-report-featured-loc truncate text-[28px] font-bold leading-tight">{t("ui.reports.surveying")}</div>
           <div className="legacy-report-featured-time text-[13px] font-bold">{formatReportTime(time)}</div>
         </div>
       </div>
@@ -78,7 +79,7 @@ function FeaturedReport({ report }: { report: ReportListItem }) {
       <div className="legacy-report-featured-content">
         <div className="flex flex-col items-center">
           <IntensityBadge i={report.int ?? 0} className="legacy-report-featured-badge h-[80px] w-[80px] rounded-[12px] text-[48px]" />
-          <div className="legacy-report-featured-label mt-[0.3em] text-center text-[13px] font-bold">觀測最大震度</div>
+          <div className="legacy-report-featured-label mt-[0.3em] text-center text-[13px] font-bold">{t("ui.reports.observed.max")}</div>
         </div>
 
         <div className="ml-2 flex min-w-0 flex-1 flex-col">
@@ -142,10 +143,10 @@ function ReportActions({ item }: { item: ReportListItem }) {
   return (
     <div className="legacy-report-actions">
       <button type="button" onClick={() => openReportUrl(item)}>
-        {item.trem ? "檢知" : "報告"}
+        {item.trem ? t("ui.reports.detect") : t("ui.reports.report")}
       </button>
       <button type="button" onClick={() => replayReport(item)}>
-        重播
+        {t("ui.reports.replay")}
       </button>
     </div>
   );

@@ -1,6 +1,7 @@
 import { IntensityBadge } from "@/components/IntensityBadge";
 import { ui } from "@/lib/variable.ui";
 import { useRerenderIf } from "@/hooks/useTremEvent";
+import { t } from "@/vrem/i18n";
 
 // Static styles, made once: this station's readings change on most RTS
 // frames, and each render then reuses these objects.
@@ -34,11 +35,11 @@ export function StationReadout() {
           </div>
           <div className="flex justify-between text-[14px] font-bold">
             <div className="flex gap-1">
-              <span>震度</span>
+              <span>{t("ui.station.intensity")}</span>
               <span>{s ? s.rawI.toFixed(1) : "---"}</span>
             </div>
             <div className="flex gap-1">
-              <span>加速度</span>
+              <span>{t("ui.station.pga")}</span>
               <span>{s ? s.pga.toFixed(2) : "---"}</span>
             </div>
           </div>

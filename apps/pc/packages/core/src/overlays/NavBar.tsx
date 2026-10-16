@@ -6,6 +6,7 @@ import { inTauri } from "@/lib/env";
 import { openSettings } from "@/lib/windows";
 import { focus_reset, isAutoFocusLocked } from "@/features/focus/focus";
 import { useTremEvent } from "@/hooks/useTremEvent";
+import { t } from "@/vrem/i18n";
 
 import { TimeBar } from "./TimeBar";
 
@@ -26,11 +27,11 @@ export function NavBar() {
       className="legacy-nav absolute bottom-[5px] left-[3px] z-30 flex flex-row items-center gap-[3px] text-[15px] font-medium"
       style={{ color: "var(--light)" }}
     >
-      <NavPanelButton title="設定" onClick={() => (inTauri ? void openSettings() : setSettingsOpen(true))}>
+      <NavPanelButton title={t("ui.nav.settings")} onClick={() => (inTauri ? void openSettings() : setSettingsOpen(true))}>
         <Settings className="h-5 w-5" />
       </NavPanelButton>
       <NavPanelButton
-        title={locked ? "定位（自動追蹤已暫停，點按恢復）" : "定位"}
+        title={locked ? t("ui.nav.locate.locked") : t("ui.nav.locate")}
         onClick={() => focus_reset(true)}
       >
         <Crosshair className="h-5 w-5" style={locked ? { color: "#ff4d4d" } : undefined} />

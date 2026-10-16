@@ -1,6 +1,7 @@
 import { IntensityBadge } from "@/components/IntensityBadge";
 import { useRerenderIf } from "@/hooks/useTremEvent";
 import { ui } from "@/lib/variable.ui";
+import { t } from "@/vrem/i18n";
 
 /** Bottom-right ranking of each town's 60-second peak (see features/rts/townPeaks.ts). */
 export function RtsIntensityList() {
@@ -13,7 +14,7 @@ export function RtsIntensityList() {
     <div className="legacy-rts-list pointer-events-none absolute bottom-[3px] right-[19.5rem] mr-2 flex max-h-[300px] min-h-[180px] w-[145px]">
       <div className="z-[1001] flex min-h-0 flex-1 flex-col justify-end text-[var(--light)]">
         <div className="flex min-h-0 flex-col gap-[5px] rounded-[5px] bg-[var(--panel-bg)] p-1.5">
-          <div className="text-center text-sm font-bold">各地震度排序</div>
+          <div className="text-center text-sm font-bold">{t("ui.rtslist.title")}</div>
           <div className="legacy-rts-list-scroll flex min-h-0 flex-col gap-1 overflow-y-hidden rounded hover:overflow-y-auto">
             {rows.map((row, index) => (
               <div

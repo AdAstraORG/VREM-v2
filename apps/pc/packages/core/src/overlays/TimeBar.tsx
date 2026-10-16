@@ -5,6 +5,7 @@ import { now } from "@/lib/ntp";
 import { ui } from "@/lib/variable.ui";
 import { variable } from "@/lib/variable";
 import { useRerenderOn, useTick } from "@/hooks/useTremEvent";
+import { t } from "@/vrem/i18n";
 
 /**
  * Bottom-left clock + connection state (ports the #time element of loop.js).
@@ -44,10 +45,10 @@ export function TimeBar() {
 
   const eew = streamStatus("eew");
   const rts = streamStatus("trem");
-  const rtsWhy = rts.ok ? (error ? "超過 3 秒沒有即時測站資料" : "") : rts.why;
+  const rtsWhy = rts.ok ? (error ? t("ui.timebar.rts.stale") : "") : rts.why;
   const light = (ok: boolean) => (replay ? "paused" : ok ? "ok" : "down");
   const title = (name: string, ok: boolean, why: string) =>
-    replay ? `重播中，${name} 即時連線暫停` : ok ? `${name} 連線正常` : `${name} 異常：${why}`;
+    replay ? t("ui.timebar.replay.paused", { name }) : ok ? t("ui.timebar.ok", { name }) : t("ui.timebar.down", { name, why });
 
   // Legacy `.connect #time` sits INSIDE the nav-bar row right after the buttons,
   // so this renders as an inline pill (NavBar owns the absolute positioning).
@@ -61,16 +62,16 @@ export function TimeBar() {
           <button
             type="button"
             onClick={restartForUpdate}
-            title="重新啟動以完成更新"
+            title={t("ui.timebar.restart")}
             className="absolute bottom-full left-0 mb-[3px] whitespace-nowrap rounded-[4px] bg-[var(--panel-bg)] px-[5px] py-[1px] text-[11px] font-medium text-[#8fd18f] hover:text-white"
           >
-            新版本 {ui.updateReady} 已下載・點此重新啟動
+            {t("ui.timebar.update.ready", { version: ui.updateReady })}
           </button>
         )}
         <span
           className="text-[15px] font-bold tabular-nums"
           style={{ color: timeColor }}
-          title={error ? "連線中斷的時間" : undefined}
+          title={error ? t("ui.timebar.lost.at") : undefined}
         >
           {formatTime(error && lost ? lost : now())}
         </span>

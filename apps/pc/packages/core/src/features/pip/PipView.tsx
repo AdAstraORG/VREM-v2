@@ -8,6 +8,7 @@ import type { PipPayload } from "@/lib/pipBridge";
 import { inTauri } from "@/lib/env";
 import type { EewDisplay, RtsTriggerDisplay } from "@/lib/variable.ui";
 import { EewPanel } from "@/overlays/EewInfoBox";
+import { t } from "@/vrem/i18n";
 
 /** Compact always-on-top window using the exact same EEW renderer as main. */
 export function PipView() {
@@ -43,14 +44,14 @@ export function PipView() {
     <div data-tauri-drag-region="deep" className="legacy-pip-shell h-screen w-screen overflow-hidden">
       <EewPanel eew={eew} trigger={trigger} variant="pip" />
       <div className="legacy-pip-controls">
-        <button type="button" title="返回主視窗" onClick={() => {
+        <button type="button" title={t("ui.pip.focus.main")} onClick={() => {
           if (!inTauri) return;
           void invoke("window_focus").catch(() => {});
           void getCurrentWindow().hide().catch(() => {});
         }}>
           <ExternalLink />
         </button>
-        <button type="button" title="關閉子母畫面" onClick={() => {
+        <button type="button" title={t("ui.pip.close")} onClick={() => {
           if (inTauri) void getCurrentWindow().hide().catch(() => {});
         }}>
           <X />
