@@ -1,7 +1,34 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+/**
+ * Serves the repository's geography at /data/<file>.json, same-origin —
+ * the same files net/src/geo.ts classifies epicentres with, so the map's
+ * polygons and the NET's scoping come from one source of truth
+ * (data/README.md holds the provenance). Read-only, json only, dev-only:
+ * production mounts the same directory next to the bundle.
+ */
+function vremData(): Plugin {
+  const ROOT = resolve(__dirname, "../../../data");
+  const MIME: Record<string, string> = { ".json": "application/json; charset=utf-8" };
+  return {
+    name: "vrem-data",
+    configureServer(server) {
+      server.middlewares.use("/data", (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? "").replace(/^\//, "").split("?")[0]);
+        if (!/^[\w.-]+\.json$/.test(name)) return next();
+        const file = join(ROOT, name);
+        if (!existsSync(file) || !statSync(file).isFile()) return next();
+        res.setHeader("content-type", MIME[".json"]);
+        res.setHeader("cache-control", "public, max-age=3600");
+        createReadStream(file).pipe(res);
+      });
+    },
+  };
+}
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { resolve } from "node:path";
 
 // The web shell reuses the shared @trem/core frontend, but ships ONLY the main
 // window (no Tauri pip/settings windows) and runs in a real browser tab. Native
@@ -12,7 +39,7 @@ const coreRoot = resolve(__dirname, "../../packages/core");
 
 export default defineConfig({
   root: coreRoot,
-  plugins: [react(), tailwindcss()],
+  plugins: [vremData(), react(), tailwindcss()],
   resolve: {
     alias: { "@": resolve(coreRoot, "src") },
   },

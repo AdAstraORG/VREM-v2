@@ -11,6 +11,7 @@ import { initNotifications } from "@/lib/notificationClient";
 import { initAppPush } from "@/vrem/appPush/notifications";
 import { initSpeech } from "@/lib/speechClient";
 
+import { initVenezuelaMap } from "./map/venezuela";
 import { initEventLog } from "./log/eventLog";
 import { initData } from "./data/data";
 import { initResource } from "./data/resource";
@@ -42,6 +43,9 @@ function guard(name: string, fn: () => void) {
 export function initFeatures(): void {
   // First: every event is logged before any module acts on it.
   guard("event-log", initEventLog);
+  // FIRST of the map features: the country is the bottom of the paint
+  // order, and MapLoad handlers stack in subscription order.
+  guard("venezuela-map", initVenezuelaMap);
   guard("autostart", initAutostart);
   guard("audio", initAudio);
   guard("notifications", initNotifications);

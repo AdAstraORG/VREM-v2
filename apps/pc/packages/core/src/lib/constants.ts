@@ -7,8 +7,16 @@ export const COLOR = {
   MAP: {
     // The raster basemap carries its own colours; this is the canvas behind
     // it, shown while tiles travel. The Taiwan town/county fills died with
-    // the vector tiles they coloured.
+    // the vector tiles they coloured. The VE_* palette paints the
+    // repository's own geometry (features/map/venezuela.ts): the country in
+    // the theme's dark, states a step lighter, municipios as whispers, and
+    // the faults in the warm accent that says "this is why it shakes".
     BACKGROUND: "#1f2025",
+    VE_LAND: "#20262e",
+    VE_STATE_FILL: "#2a3340",
+    VE_STATE_OUTLINE: "#8fa3bd",
+    VE_MUNICIPIO_OUTLINE: "#3d4854",
+    VE_FAULT: "#d97742",
   },
   INTENSITY: {
     0: "#202020",
