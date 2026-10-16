@@ -22,6 +22,11 @@ import { RtsIntensityList } from "@/overlays/RtsIntensityList";
 import { StationReadout } from "@/overlays/StationReadout";
 import { VersionBadge } from "@/overlays/VersionBadge";
 import { WarningBanners } from "@/overlays/WarningBanners";
+import { AlertBanner } from "@/vrem/appPush/Banner";
+import { announceEew, rememberAlert } from "@/vrem/appPush/notifications";
+import { bannerReset } from "@/vrem/appPush/store";
+import { toEewData } from "@/vrem/record";
+import type { AlertRecord } from "@/vrem/types";
 
 // ---- mock live state (quiet by default; query states exercise every branch) ----
 const previewState = new URLSearchParams(window.location.search).get("state") ?? "idle";
@@ -64,6 +69,50 @@ if (previewState === "trigger") {
     { i: 3, name: "宜蘭縣" },
     { i: 2, name: "臺東縣" },
   ];
+}
+
+// --- app-push banner states -------------------------------------------------
+/** A Carúpano-2018-shaped record whose origin is NOW, so the preview never
+ * fights the state machine's 240 s expiry. The announcement path is the real
+ * one: remember → announce → policy → store; only the OS sink is absent. */
+function previewVremRecord(status: AlertRecord["status"]): AlertRecord {
+  const issued = new Date();
+  return {
+    schema_version: 3,
+    record_id: "preview-vrem-0001",
+    kind: "authoritative-event",
+    status,
+    event: {
+      origin_time_utc: new Date(issued.getTime() - 20_000).toISOString(),
+      location: { latitude: 10.7731, longitude: -62.9019, depth_km: 146.8, depth_constrained: false },
+      magnitude: {
+        value: 7.3,
+        type: "mww",
+        uncalibrated: false,
+        provenance: { kind: "source", source_ref: "usgs:us1000gez7" },
+      },
+      place: { raw: "43 km NNE of Carupano, Venezuela", scope_class: "venezuela-offshore", state_code: "VE-R", state_name_es: "Sucre" },
+    },
+    sources: [
+      { source_id: "usgs", source_event_id: "us1000gez7", retrieved_at_utc: issued.toISOString(), freshness: "live", role: "anchor" },
+    ],
+    derived: {},
+    issued_at_utc: issued.toISOString(),
+  };
+}
+
+if (previewState === "apppush-alert" || previewState === "apppush-cancel" || previewState === "apppush-advisory") {
+  bannerReset();
+  const status: AlertRecord["status"] = previewState === "apppush-cancel" ? "cancelled" : "confirmed";
+  const mapped = toEewData(previewVremRecord(status), { event: "alert", serial: 1 });
+  rememberAlert(mapped);
+  if (previewState === "apppush-advisory") {
+    // A record frame the NET did not raise: no banner, no notification.
+    announceEew({ ...mapped.eew, status: 0 });
+  } else {
+    announceEew({ ...mapped.eew, status: 1 });
+    if (previewState === "apppush-cancel") announceEew({ ...mapped.eew, status: 3 });
+  }
 } else if (previewState === "warnings") {
   ui.internetError = true;
   ui.unstable = true;
@@ -107,6 +156,7 @@ function PreviewApp() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden" style={{ background: "#1f2025" }}>
+      <AlertBanner />
       <EewInfoBox />
       <IntensityLegend />
       <MaxIntensity />

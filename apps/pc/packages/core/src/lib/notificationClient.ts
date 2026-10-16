@@ -12,6 +12,7 @@ import { createLogger } from "./logger";
 import type { EewData, ReportListItem } from "./types";
 import { variable } from "./variable";
 import { t } from "@/vrem/i18n";
+import { VREM_AUTHOR } from "@/vrem/record";
 
 let initialized = false;
 let permission: boolean | null = null;
@@ -65,6 +66,11 @@ export function initNotifications(): void {
   initialized = true;
 
   const eewNotice = (data: EewData) => {
+    // VREM-authored alerts are announced by @/vrem/appPush with the push
+    // contract's grammar and ladder (docs/push.md); this upstream renderer
+    // keeps the Taiwan announcements, which are inert while the only author
+    // is VREM-NET.
+    if (data.author === VREM_AUTHOR) return;
     const kind = data.status === 1 ? t("notice.eew.urgent") : t("notice.eew.warning");
     void sendDesktopNotification(
       t("notice.eew.title", { kind, n: data.serial }),
@@ -81,6 +87,7 @@ export function initNotifications(): void {
   events.on("EewRelease", ({ data }) => eewNotice(data));
   events.on("EewUpdate", ({ data }) => eewNotice(data));
   events.on("EewCancel", ({ data }) => {
+    if (data.author === VREM_AUTHOR) return; // see eewNotice
     void sendDesktopNotification(
       t("notice.eew.cancel.title", { n: data.serial }),
       t("notice.eew.cancel.body", { time: formatTimestamp(data.eq.time), loc: data.eq.loc }),

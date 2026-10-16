@@ -40,6 +40,7 @@ import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
 import { realNow } from "@/lib/ntp";
 import { mark } from "@/lib/perf";
 import type { RtsData } from "@/lib/types";
+import { rememberAlert } from "@/vrem/appPush/notifications";
 import { netUrl } from "@/vrem/net";
 import { rtsFromNodes } from "@/vrem/nodes";
 import { parseFeltFrame, type FeltStreamReport } from "@/vrem/felt";
@@ -454,6 +455,9 @@ export function init(options: SseHandlers = {}): SseManager {
               `${conn.label} 收到 ${action.event}：${eew.id} 第 ${eew.serial} 報 M${eew.eq.mag}` +
                 `${magnitude.uncalibrated ? "（未校準）" : ""} ${eew.eq.loc}（${fmtBytes(frame.data.length)}）`,
             );
+            // The record is remembered while it is in hand: the announce path
+            // (after the state machine's dedup) needs the fields EewData drops.
+            rememberAlert(action.mapped);
             onEew?.([eew]);
             return;
           }

@@ -17,6 +17,7 @@ import { StationReadout } from "@/overlays/StationReadout";
 import { VersionBadge } from "@/overlays/VersionBadge";
 import { WarningBanners } from "@/overlays/WarningBanners";
 import { WebWelcome } from "@/overlays/WebWelcome";
+import { AlertBanner } from "@/vrem/appPush/Banner";
 
 const log = createLogger("app");
 
@@ -58,6 +59,7 @@ export function App() {
         <MapView />
 
         {/* overlays */}
+        <AlertBanner />
         <EewInfoBox />
         {/* felt reports: the entry point and its panel (docs/felt-reports.md) */}
         <FeltPanel />

@@ -8,6 +8,7 @@ import { initAutostart } from "@/lib/autostartClient";
 import { createLogger } from "@/lib/logger";
 import { initPipBridge } from "@/lib/pipBridge";
 import { initNotifications } from "@/lib/notificationClient";
+import { initAppPush } from "@/vrem/appPush/notifications";
 import { initSpeech } from "@/lib/speechClient";
 
 import { initEventLog } from "./log/eventLog";
@@ -44,6 +45,7 @@ export function initFeatures(): void {
   guard("autostart", initAutostart);
   guard("audio", initAudio);
   guard("notifications", initNotifications);
+  guard("app-push", initAppPush);
   guard("speech", initSpeech);
   guard("resource", initResource);
   guard("focus", initFocus);

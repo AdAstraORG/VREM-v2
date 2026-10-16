@@ -119,6 +119,13 @@ export interface MappedAlert {
   sources: SourceRef[];
   /** The record's lifecycle status, which `eew.status` does not carry. */
   recordStatus: RecordStatus;
+  /**
+   * The record itself, verbatim. The announcement surfaces (app-push, docs/
+   * push.md grammar) derive the ladder priority from the scope class and the
+   * derived escalations — fields `EewData` has no room for — and the rule
+   * this module exists to enforce is that facts ride beside the mapping, not
+   * behind it. */
+  record: AlertRecord;
 }
 
 /**
@@ -168,6 +175,7 @@ export function toEewData(record: AlertRecord, options: VremEewOptions): MappedA
   };
 
   return {
+    record,
     eew,
     magnitude: {
       value: magnitude.value,
