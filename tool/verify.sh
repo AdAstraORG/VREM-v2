@@ -16,6 +16,8 @@
 #   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
+#   pc       bun   >= 123  (the PC client fork's own suite: intensity mapping,
+#                          NET adapter, stream, nodes, area, bin v2, CJK sweep)
 #   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
 #   schema   py    >= 12   (the records this repo ships + the reference's own
 #                          output + every schema's $refs + the NET's registry
@@ -91,6 +93,52 @@ py_suite() { # label floor runner...
 }
 
 section() { printf '\n=== %s ===\n' "$1"; }
+
+# The PC client suite -- the fork's own tests, run in place.
+#
+# It is deliberately NOT self-contained. `src/vrem/physics.ts` imports this
+# repository's reference physics (`physics/mmi`, `physics/shaking`) and
+# `src/vrem/types.ts` imports `net/src/types`: both are the house
+# drift-protection pattern, importing the reference instead of re-declaring it.
+# The consequence is that this suite cannot be run from an isolated copy of
+# `apps/pc` -- proved, not assumed: copied to a temp dir without the repo above
+# it, it drops from 123 tests to 57 and fails on `physics/mmi`. That is a
+# feature for a merge gate. It is the only thing that pins the fork's predicted
+# intensity to VREM's physics and its wire types to the NET's, so it is exactly
+# the suite that should run before this wave's largest diff lands.
+#
+# No install step is required: every module the tests reach imports nothing from
+# node_modules, so `bun test` runs on a clean checkout. Probed by running the
+# suite with node_modules absent. The skip condition is therefore deliberately
+# narrow -- a missing bun or a missing fork is SKIPPED, but a missing
+# `physics/` or `net/` is a FAILED suite, because that is a real break.
+#
+# The floor is 123. A DROPPING count means the fork's own tests stopped running,
+# which is a finding to report, never a floor to lower.
+pc_suite() { # label floor
+  local dir="apps/pc/packages/core" out status pass
+  section "$1 (bun test)"
+  if ! command -v bun >/dev/null 2>&1; then
+    echo "bun is not on PATH -- the PC suite cannot run"
+    summary+="  $1: SKIPPED (no bun on PATH)"$'\n'
+    return
+  fi
+  if [ ! -d "$dir/test" ]; then
+    echo "no $dir/test -- the PC client is not present in this checkout"
+    summary+="  $1: SKIPPED (no apps/pc test directory)"$'\n'
+    return
+  fi
+  out=$(cd "$dir" && bun test 2>&1)
+  status=$?
+  echo "$out" | tail -4
+  pass=$(echo "$out" | count_bun_passes)
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass pass, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} pass < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
 
 # The schema suite -- the arbiter for "accepted by $defs/calibrationRecord".
 #
@@ -183,6 +231,13 @@ rust_suite "physics" "physics rust twin" 13
 # to lower the floor.
 py_suite   "node suite" 393 node/run_all.py
 bun_suite  "web"      "web suite"         97
+# 123 = the PC client fork's own suite (8 files): the intensity mapping and its
+# scale lockstep, the NET record adapter, the SSE stream, the node/station
+# layer, the predicted-intensity area, bin v2's negative coordinates, and the
+# source sweep that keeps CWA sub-grade glyphs out of live code. Those tests
+# read VREM's physics/ and net/ on purpose, so this floor is only honest from
+# inside the repository -- see pc_suite's comment for the probe that proved it.
+pc_suite   "pc suite" 123
 # 4 = the golden-vector scenarios in the suite today. This is the pin between
 # the Kotlin port and the Python reference, so a DROPPING count means the pin
 # got looser -- a finding, not a floor to lower. Regenerating the vectors to
