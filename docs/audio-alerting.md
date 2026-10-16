@@ -1,7 +1,61 @@
 # Audio alerting — the countdown ingredient
 
-**Status:** finding + prototype. Nothing here is wired into VREM yet, and the
-wording is a proposal, not a decision.
+**Status:** shipped in the web client (Phase 3, `agent/voice`), as a spoken
+countdown engine, with the wording still a proposal (§7.3.1) and the TTS-engine
+question still open (§7.3.2). What this document records below is unchanged:
+the finding, the prototype pipeline and the licence boundary. What follows
+here is what actually shipped.
+
+## 0. What shipped — the spoken countdown in `web/src/audio/`
+
+The web client now speaks the countdown out loud, no screen and no
+interaction needed, driven by the `/stream` records it already consumes:
+
+* `grammar.ts` — the §3 long-countdown schedule exactly: the first announced
+  value in full, multiples of ten in full, the final ten digit by digit, a
+  ping (not a word) in between, one arrival cue at zero. Whole phrases per
+  §7.1; the committed wording is repeated character-for-character from
+  `assets/audio/es-VE/lines.txt`, and a test re-parses `lines.txt` and fails
+  the build if the two drift. Values the table does not cover (a first value
+  like 27) get a generated whole-phrase Spanish numeral — still one string in
+  one utterance, never clip assembly.
+* `gate.ts` — the speak-gate. Relevance is the predicted intensity at the
+  listener's own point (`predictAt` — the same model the detail panel and the
+  felt-area layer read), speaking for `DEFAULT_TIERS`' `soft` (MMI IV) and
+  `alert` (MMI V+), never below. The S-arrival comes from the shared
+  iasp91 table (`physics/countdown.ts`) — the voice, the map rings and the
+  panel cannot disagree. The speak window is 90 s, the reference countdown's
+  own validity rule.
+* `engine.ts` — the state machine. A run starts at detection (announcement,
+  then the first value in full); ticks are clock-driven and de-duplicated on
+  the last value announced; a climbing ETA is a revision spoken in full; a
+  cancellation stops the run and kills the utterance in flight; an event
+  detected beyond the window is held unstarted and promoted at the 90 s line;
+  a snapshot replay of an already-arrived event never speaks.
+* `backend.ts` — Web Speech API first. The degrade is honest: no synthesis,
+  or no es/en voice installed, means NOTHING is spoken — pings included — and
+  the reason is surfaced once in the notice log. The ping is the §8.3
+  licence-clean sound synthesised live with WebAudio; no audio asset is
+  committed.
+* `wire.ts` — one mute toggle in the map's control row (persisted in
+  `localStorage`; muting cancels in-flight speech and resumes in full on
+  unmute), the degrade notices, and a visibility-change resync for
+  background-tab timer throttling.
+
+Decisions this lane made (all inside the doc's frame): the phrases follow the
+picked voice, so a run never mixes languages — the voice ranking is exact
+`es-VE`, then any Spanish voice, then English (the app's own fallback), and
+with none of those the engine stays silent; a Venezuelan countdown with only
+an English voice installed speaks English rather than Spanish text through an
+English voice. `main.ts` gained eleven additive lines: the import, the
+handle, and the calls feeding records, point and locale changes.
+
+Known limits, honestly: some browsers refuse speech before a first user
+gesture, and background tabs throttle timers — the countdown recovers on
+return, but a phone screen-off is a delivery problem (§7.3.5), not an audio
+one. The rendered-WAV prototype path (§5, §7.2) stays exactly as documented:
+untracked, blocked on the wording review, and still the right shape for
+environments without Web Speech.
 
 **Where it came from.** `D:\dev\gq-countdown-cn` — a Java `-javaagent` plugin
 for GlobalQuake that speaks a spoken countdown before the S-wave arrives. It is
