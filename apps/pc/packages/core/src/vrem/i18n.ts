@@ -38,6 +38,9 @@ export const RETAINED = "zh-TW" as const;
 export const DICT = {
   // --- the app shell ---------------------------------------------------
   "ui.app.loading": ["Cargando…", "載入中…"],
+  // app-push banner (docs/push.md grammar): the only authored copy on the
+  // banner is the dismissal control — title and headline are wire data.
+  "ui.apppush.dismiss": ["Cerrar aviso", "關閉通知"],
 
   // --- window identity (the brief product-identity sites) --------------
   "ui.window.settings": ["Configuración de VREM", "TREM-Lite 設定"],

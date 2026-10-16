@@ -15,6 +15,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { t } from "@/vrem/i18n";
+
 import { bannerView, dismissBanner, subscribeBanner } from "./store";
 
 const TONES: Record<number, { border: string; accent: string }> = {
@@ -55,7 +57,7 @@ export function AlertBanner() {
         <button
           type="button"
           data-testid="vrem-alert-banner-dismiss"
-          aria-label="Cerrar aviso"
+          aria-label={t("ui.apppush.dismiss")}
           onClick={dismissBanner}
           className="ml-auto rounded px-1.5 text-[14px] opacity-70 hover:opacity-100"
         >
