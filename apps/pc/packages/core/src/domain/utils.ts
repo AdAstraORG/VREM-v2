@@ -143,11 +143,30 @@ export function createIntensityIconSquare(
     <svg width="60" height="60" xmlns="http://www.w3.org/2000/svg">
       <rect x="2" y="2" width="56" height="56" rx="10" ry="10"
         fill="${backgroundColor}" stroke="${strokeColor}" stroke-width="3" />
-      <text x="30" y="35" font-size="36" font-weight="bold" fill="${textColor}"
+      <text x="30" y="35" font-size="${spriteFontSize(intensity)}" font-weight="bold" fill="${textColor}"
         text-anchor="middle" dominant-baseline="middle"
         font-family="Manrope, Noto Sans TC, sans-serif">${intensity}</text>
     </svg>
   `);
+}
+
+/**
+ * Sprite text size for an intensity label.
+ *
+ * The sprites are 60×60 with a 56 px disc, and upstream's labels were at most
+ * two characters wide (`5⁻`, `5⁺`), which fits at 36 px. MMI numerals run to
+ * four (`VIII`), and at 36 px that is roughly twice the disc's width — the
+ * glyphs would spill outside the circle. So the size steps down with the
+ * label, and every level stays inside its marker.
+ *
+ * Presentation only: nothing here asserts anything about the intensity, and
+ * the label it is sizing comes from `INTENSITY_LIST`.
+ */
+function spriteFontSize(label: string | number): number {
+  const length = String(label).length;
+  if (length <= 2) return 36;
+  if (length === 3) return 26;
+  return 20;
 }
 
 export function createIntensityIcon(
@@ -160,7 +179,7 @@ export function createIntensityIcon(
     <svg width="60" height="60" xmlns="http://www.w3.org/2000/svg">
       <circle cx="30" cy="30" r="28"
         fill="${backgroundColor}" stroke="${strokeColor}" stroke-width="3" />
-      <text x="30" y="35" font-size="36" font-weight="bold" fill="${textColor}"
+      <text x="30" y="35" font-size="${spriteFontSize(intensity)}" font-weight="bold" fill="${textColor}"
         text-anchor="middle" dominant-baseline="middle"
         font-family="Manrope, Noto Sans TC, sans-serif">${intensity}</text>
     </svg>

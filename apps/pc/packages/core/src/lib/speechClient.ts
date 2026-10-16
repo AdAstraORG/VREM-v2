@@ -215,7 +215,12 @@ export function initSpeech(): void {
       }
       state.lastIntensity = state.intensity;
       const intensity = state.intensity ? INTENSITY_LIST[state.intensity] : "不明";
-      speak(`預估最大震度${intensity?.replace("⁻", "弱").replace("⁺", "強")}`);
+      // The label is already the one to speak. Upstream spelled the CWA
+      // sub-grades out here — `.replace("⁻", "弱").replace("⁺", "強")` — because
+      // a synthesiser reads a superscript poorly. MMI has no sub-grades, so the
+      // chain can no longer match anything and is removed rather than left as
+      // code that silently does nothing.
+      speak(`預估最大震度${intensity}`);
     }
   }, 3000);
 }

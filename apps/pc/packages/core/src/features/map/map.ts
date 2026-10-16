@@ -10,7 +10,7 @@ import cross1Png from "@/assets/map/cross1.png";
 import cross2Png from "@/assets/map/cross2.png";
 import cross3Png from "@/assets/map/cross3.png";
 import cross4Png from "@/assets/map/cross4.png";
-import { COLOR, MAP } from "@/lib/constants";
+import { COLOR, INTENSITY_LIST, MAP } from "@/lib/constants";
 import { proxied, registerMapProtocol } from "@/lib/http/mapProtocol";
 import { events } from "@/lib/events";
 import { createLogger } from "@/lib/logger";
@@ -239,18 +239,14 @@ async function addPng(map: MlMap, id: string, url: string) {
 
 /** Register the generated intensity sprites + bundled cross/gps PNGs. */
 async function addImages(map: MlMap) {
-  const icons = [
-    { id: "0", i: 0 },
-    { id: "1", i: 1 },
-    { id: "2", i: 2 },
-    { id: "3", i: 3 },
-    { id: "4", i: 4 },
-    { id: "5⁻", i: 5 },
-    { id: "5⁺", i: 6 },
-    { id: "6⁻", i: 7 },
-    { id: "6⁺", i: 8 },
-    { id: "7", i: 9 },
-  ];
+  // The sprite labels come from `INTENSITY_LIST` rather than from a fourth
+  // hand-written copy of the table. Upstream wrote the ten labels out here a
+  // second time, which is exactly how the app ended up with two tables that
+  // disagreed — `5⁻`/`5⁺` in this list, `5弱`/`5強` in `int_to_string()` — and
+  // a third naming in `INTENSITY_LIST`. One table, walked in order: the array
+  // position IS the sprite contract (`intensity-${index}`), so this never
+  // reorders and never renames.
+  const icons = INTENSITY_LIST.map((id, i) => ({ id, i }));
 
   icons.forEach((icon, index) => {
     const bg = COLOR.INTENSITY[icon.i];
