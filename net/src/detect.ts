@@ -68,7 +68,9 @@ export interface DetectionEventMeta {
 export interface DetectionStreamEvent extends StreamEvent {
   type: typeof DETECTION_EVENT_TYPE;
   data: AlertRecord;
-  meta: DetectionEventMeta;
+  /** The named meta plus the envelope's open bookkeeping slot (StreamEvent.meta
+   * carries an index signature; a detection frame stays assignable to it). */
+  meta: DetectionEventMeta & { [k: string]: unknown };
 }
 
 /** True when a record is a local detection — O1's own kind ("Phase 2's slot,
