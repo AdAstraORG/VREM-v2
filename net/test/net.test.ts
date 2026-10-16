@@ -4,7 +4,14 @@
  * The 2018 Carúpano fixture is a real USGS response (see the file's note);
  * its expected scope_class/VE code are pinned in fixtures/scenarios/ — the
  * normaliser must reproduce them from the live datasets, not from hardcoded
- * coordinates. */
+ * coordinates.
+ *
+ * Port 0 asks the OS for a free port before any import of index.ts (which
+ * reads VREM_NET_PORT at module load and boots the whole NET): without it two
+ * concurrent gate runs collide on 8787 and the suite dies mid-boot — seen for
+ * real twice during the Phase-3 wave. node.test.ts has done this since birth. */
+
+process.env["VREM_NET_PORT"] ??= "0";
 
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
