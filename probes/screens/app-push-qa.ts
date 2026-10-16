@@ -95,10 +95,12 @@ if (mode === "preview") {
       netCalls.push(`${r.status()} ${u.pathname}`);
   });
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 45_000 });
-  check("the app reached VREM-NET same-origin", netCalls.some((c) => c.startsWith("200 /stream")), netCalls.slice(0, 4).join(" | "));
   console.log(`waiting up to ${liveWaitMs} ms for a live alert frame…`);
   try {
     await banner.waitFor({ timeout: liveWaitMs });
+    // the same-origin check reads the responses the WHOLE wait accumulated —
+    // a streaming /stream response has no headers to count at domcontentloaded.
+    check("the app reached VREM-NET same-origin", netCalls.some((c) => c.startsWith("200 /stream")), netCalls.slice(0, 4).join(" | "));
     await assertAlertContent();
     await page.screenshot({ path: "probes/screens/app-push-banner-live.png" });
   } catch {

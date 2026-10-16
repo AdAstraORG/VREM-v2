@@ -1,10 +1,7 @@
-[preview] 2026-10-16T21:11:44.357Z
+[live] 2026-10-16T21:25:05.779Z
+PASS the app reached VREM-NET same-origin — 200 /node/health | 200 /stream | 200 /node/health | 200 /node/health
 PASS banner title is the contract's p5 title — ALERTA SÍSMICA M7.3
 PASS banner first line stands alone — M7.3 · frente a la costa de Sucre · prof. 147 km
 PASS banner priority is 5 — 5
 PASS no page errors while the banner is up
-PASS dismiss removes the banner from the DOM
-PASS cancelled banner carries the retraction title — Cancelado M7.3
-PASS cancelled banner is marked cancelled at priority 2 — cancelled=true priority=2
-PASS an advisory shows no banner
 page errors: (none)
