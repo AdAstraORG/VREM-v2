@@ -132,6 +132,15 @@ stream directly. See `docs/sensor-inventory.md`.
 
 ## Phase 3 — Delivery flywheel — built 2026-10-16 (wave 3)
 
+> **Owner ruling, later the same day:** the product surface is the
+> **TREM-Lite fork** (`apps/pc`), not from-scratch sites. The scratch web
+> client is removed (`04b203a`); the flywheel surfaces below are being ported
+> INTO the fork as app-layer lanes (felt-in-app, voice-in-app via TREM-Lite's
+> own audio system, desktop notifications), each verified VISUALLY with the
+> playwright harness (`tool/shot.ts`, evidence in `probes/screens/`). The NET
+> endpoints are unchanged -- every client, including the fork and the phone,
+> consumes the same records.
+
 - [x] P2P relay via `TREM-Core-p2p` — **MERGED `1c1a7ed`**: `net/p2p/` gossip
       mesh (Bun WS, zero deps), exactly-once by frame identity, seen-set + TTL
       loop prevention proven on an A→B→C→A loop, dial-out NAT posture,
