@@ -18,6 +18,7 @@ import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
 import { NodeIngest } from "./node.ts";
+import { attachP2P, p2pBootLine, type P2PRelay } from "../p2p/attach.ts";
 import { Poller } from "./poller.ts";
 import { WaveformProber } from "./prober.ts";
 import { enabledSources, iso, loadConfig, reloadIfChanged, type LoadedConfig } from "./registry.ts";
@@ -42,6 +43,7 @@ const push = new PushPublisher({
 
 const subscribers = new Set<(evt: StreamEvent) => void>();
 const alertSubscribers = new Set<(evt: StreamEvent) => void>();
+let p2p: P2PRelay | null = null; // the P2P relay mesh (docs/p2p-relay.md); null = configured off
 
 // Community sensor nodes → the NET (docs/node-transport.md). A node is not an
 // upstream: it creates no per-client path to anything, and D1 is unchanged.
@@ -109,6 +111,7 @@ function broadcastNodeHealth(): void {
 }
 
 function broadcast(evt: StreamEvent): void {
+  if (evt.type === "record" && !evt.meta?.["snapshot"]) p2p?.publish(evt.data as AlertRecord);
   for (const send of subscribers) {
     try {
       send(evt);
@@ -306,6 +309,32 @@ data: ${JSON.stringify(evt)}
     return new Response("not found", { status: 404 });
   },
 });
+
+// --- P2P relay mesh (docs/p2p-relay.md). Off unless configured: with no
+// config/p2p.json and no VREM_P2P_SEEDS the NET constructs no relay and
+// behaves exactly as before — direct SSE fan-out, no sockets. Configured, it
+// gossips every locally broadcast record (see broadcast()) and feeds mesh
+// arrivals through the same store + trigger policy as every other path.
+try {
+  p2p = await attachP2P({
+    store,
+    broadcast,
+    mayTrigger,
+    isLive: (id) => healths.get(id)?.current === "live" && !id.startsWith("node:"),
+    onAlert: (evt) => {
+      for (const send of alertSubscribers) {
+        try {
+          send(evt);
+        } catch {
+          alertSubscribers.delete(send);
+        }
+      }
+    },
+  });
+  console.log(p2pBootLine(p2p));
+} catch {
+  console.log(`${iso(new Date())} p2p config unreadable — relay stays off (degrade path unchanged)`);
+}
 
 /** One POST from a sensor node. Every refusal carries a machine-readable
  * `reason` the node can act on — see docs/node-transport.md §8. A node cannot
