@@ -325,10 +325,36 @@ export class FeltIngest {
     return this.rows.map((r) => r.view);
   }
 
-  /** The §5 aggregate. Deterministic given the reports and `now`. */
+  /** The §5 aggregate. Deterministic given the reports and `now`.
+   *
+   * The views are mapped onto `FeltReportLike` here — and only here — because
+   * the published place carries the contract's §6 fields (no `key`, no
+   * `state`), while the aggregation buckets BY key. Deriving the key from the
+   * published fields, at the boundary, is what keeps six reports in three
+   * municipios from collapsing into the first report's bucket: the wire shape
+   * stays the contract's, and the aggregation still gets the identity it
+   * buckets by. */
   aggregate(now = Date.now(), windowS: number = FELT_WINDOW_S): ReturnType<typeof aggregateFelt> {
     const clamped = Math.min(86_400, Math.max(FELT_MIN_WINDOW_S, Math.round(windowS)));
-    return aggregateFelt(this.reports(now), now, clamped);
+    return aggregateFelt(
+      this.reports(now).map((view) => ({
+        nonce: view.nonce,
+        intensity: view.intensity,
+        felt_at_utc: view.felt_at_utc,
+        place:
+          view.place && view.place.municipio && view.place.latitude !== null && view.place.longitude !== null
+            ? {
+                key: `${view.place.state_name_es ?? ""}/${view.place.municipio}`,
+                state: view.place.state_name_es ?? "",
+                municipio: view.place.municipio,
+                latitude: view.place.latitude,
+                longitude: view.place.longitude,
+              }
+            : null,
+      })),
+      now,
+      clamped,
+    );
   }
 
   /** The HTTP handler. Malformed JSON is refused before anything else: a

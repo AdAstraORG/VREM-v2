@@ -215,6 +215,54 @@ describe("acceptance and coarsening", () => {
   });
 });
 
+// --- 2.5 the aggregate over ACCEPTED views (the bucketing regression) ----------
+
+describe("aggregating accepted views", () => {
+  /** The regression this pins: FeltView.place carries the contract's §6
+   *  fields and NOT the aggregation's key/state — so the aggregate endpoint
+   *  must map at the boundary, or every report collapses into the first
+   *  report's bucket (found live: six reports in two municipios, one circle). */
+  it("two municipios stay two buckets, with their own states", async () => {
+    const f = await FeltIngest.load({ region: cfg.region, geo });
+    const meridaTable = table["Mérida"]["Libertador"];
+    const first = f.ingest(
+      JSON.stringify(report()).length,
+      report({ nonce: uuid() }),
+      "203.0.113.20",
+      NOW,
+    );
+    const second = f.ingest(
+      JSON.stringify(report({ location: { latitude: meridaTable.lat, longitude: meridaTable.lon } })).length,
+      report({ location: { latitude: meridaTable.lat, longitude: meridaTable.lon }, nonce: uuid() }),
+      "203.0.113.21",
+      NOW,
+    );
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const agg = f.aggregate(NOW);
+    expect(agg.total_reports).toBe(2);
+    expect(agg.municipios).toHaveLength(2);
+    const keys = agg.municipios.map((m) => m.key).sort();
+    expect(keys).toEqual(["Distrito Capital/Libertador", "Mérida/Libertador"]);
+    const merida = agg.municipios.find((m) => m.state === "Mérida");
+    expect(merida?.municipio).toBe("Libertador");
+    expect(merida?.latitude).toBe(meridaTable.lat);
+  });
+
+  it("the accepted view stays the contract's §6 wire shape — no aggregate plumbing leaks", () => {
+    const out = ingest(report());
+    const place = out.report!.place! as unknown as Record<string, unknown>;
+    expect(Object.keys(place).sort()).toEqual([
+      "latitude",
+      "longitude",
+      "municipio",
+      "nearest_km",
+      "scope_class",
+      "state_code",
+      "state_name_es",
+    ]);
+  });
+});
 // --- 3. rate limits ------------------------------------------------------------
 
 describe("rate limits", () => {
