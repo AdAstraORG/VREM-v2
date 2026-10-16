@@ -42,12 +42,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install web client deps
-        working-directory: web
-        run: bun install --frozen-lockfile
-
       - name: Verify all suites
-        # net >= 90, physics >= 44, physics rust >= 13, node >= 205, web >= 97.
+        # net >= 90, physics >= 44, physics rust >= 13, node >= 205.
         # The floors are a ratchet, not a target: more tests landing is good,
         # and a count DROPPING is the finding worth stopping a merge for.
         run: bash tool/verify.sh

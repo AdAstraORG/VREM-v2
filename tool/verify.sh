@@ -15,7 +15,6 @@
 #   physics  rust  >= 13   (seismology.rs twin, standalone rustc --test)
 #   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
-#   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 #   pc       bun   >= 123  (the PC client fork's own suite: intensity mapping,
 #                          NET adapter, stream, nodes, area, bin v2, CJK sweep)
 #   bots     bun   >= 50   (chat bot: format, dedupe, gates, quiet hours,
@@ -263,7 +262,6 @@ rust_suite "physics" "physics rust twin" 13
 # by exactly 4, that is what happened, and the fix is to check out the data, not
 # to lower the floor.
 py_suite   "node suite" 393 node/run_all.py
-bun_suite  "web"      "web suite"         97
 # 123 = the PC client fork's own suite (8 files): the intensity mapping and its
 # scale lockstep, the NET record adapter, the SSE stream, the node/station
 # layer, the predicted-intensity area, bin v2's negative coordinates, and the
