@@ -1,0 +1,6 @@
+# The net suite must not collide with a live VREM-NET (the coordinator's
+# NET-A on 8787) or with itself: every suite that boots one gets port 0 —
+# see test/port0.preload.ts for why this has to be a preload rather than the
+# per-file guards it makes redundant.
+[test]
+preload = ["./test/port0.preload.ts"]
