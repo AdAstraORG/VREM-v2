@@ -84,18 +84,14 @@ pub fn run() {
                 std::env::args().skip(1).collect::<Vec<_>>(),
             );
             awake::log_state();
-            // The intensity model: read from the app's data, or downloaded
-            // there on first launch, then built ahead of the first EEW.
-            match app.path().app_local_data_dir() {
-                Ok(dir) => {
-                    let client = tauri_plugin_http::reqwest::Client::builder()
-                        .user_agent(concat!("TREM-Lite/", env!("CARGO_PKG_VERSION")))
-                        .build()
-                        .unwrap_or_default();
-                    tauri::async_runtime::spawn(ml_intensity::prepare(dir.join("models"), client));
-                }
-                Err(e) => log::error!("no data dir for the intensity model: {e}"),
-            }
+            // The intensity model is deliberately NOT downloaded at startup.
+            // Nothing has called `math::eew_area_intensity` since the predicted
+            // field became VREM's own physics (`packages/core/src/vrem/area.ts`),
+            // so the fetch only ever cost 14.7 MB on a desktop's first launch.
+            // The command and `ml_intensity.rs` stay in place, dormant: reviving
+            // them is restoring the `ml_intensity::prepare` spawn here, and the
+            // model comes from `ml_intensity::SOURCES` (upstream), never the
+            // repository.
             // Every buffered HTTP request in the app goes through this proxy
             // (ETag revalidation + gzip + 250 MB SQLite LRU). If it can't open
             // its database the app must still run, so failure only logs.

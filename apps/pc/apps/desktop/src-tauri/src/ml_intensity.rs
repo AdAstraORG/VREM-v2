@@ -21,6 +21,13 @@
 //!
 //! Loading is strict: any op, attribute or tree shape this evaluator does not
 //! implement is rejected rather than approximated.
+//!
+//! **Dormant.** Nothing calls [`prepare`] since the startup spawn was removed
+//! (`lib.rs`): the downloader and the ONNX parser below are reachable only from
+//! it, so rustc reports that path as dead code. That is the intended state, not
+//! a break — the module is kept rather than deleted, and reviving it is
+//! restoring the spawn. [`model`] and the feature/level helpers stay live for
+//! `math::eew_area_intensity`, which is still registered and still dormant.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

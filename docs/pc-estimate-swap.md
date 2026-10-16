@@ -147,15 +147,17 @@ possible fourth change — and the directive is explicit that a lane reports and
 waits. If the ruling is "swap it", the work is one new module plus one changed
 import, blocked on GLM's grid.
 
-## 8. Open: the desktop still downloads it
+## 8. Resolved: the desktop no longer downloads it
 
 The swap removed the **web's** eager download — `initEstimate()` no longer calls
-`prepareIntensityModel()`. The **desktop's** is in Rust and is untouched:
-`lib.rs:95` spawns `ml_intensity::prepare(dir.join("models"), client)` on every
-startup, so a desktop install still fetches 14.7 MB on first launch for a
-command (`math::eew_area_intensity`, registered at `lib.rs:206`) that nothing
-invokes any more. Deleting the repository's copy does not stop it: `prepare`
-fetches from the upstream URLs in `SOURCES`, and the SHA-256 it checks is the
-same file. Removing that path is a Rust change — the spawn, the registered
-command, `ml_intensity.rs` and `math.rs` — not a payload one, so it is the
-owner's call and not this lane's.
+`prepareIntensityModel()`. The **desktop's** was in Rust and survived it:
+`lib.rs:95` spawned `ml_intensity::prepare(dir.join("models"), client)` on every
+startup, so a desktop install fetched 14.7 MB on first launch for a command
+(`math::eew_area_intensity`, registered at `lib.rs:206`) that nothing invokes any
+more. Deleting the repository's copy did not stop it — `prepare` fetches from the
+upstream URLs in `SOURCES`, and the SHA-256 it checks is the same file.
+
+**That spawn is now gone** (owner's order, after the model deletion landed). The
+command and `ml_intensity.rs` are left **dormant** rather than deleted: reviving
+them is restoring the spawn, and whether to extirpate the whole Rust path is the
+owner's call after the wave. The absence is stated in the code, not implied.
