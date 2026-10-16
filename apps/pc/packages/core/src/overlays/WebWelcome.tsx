@@ -7,7 +7,7 @@ import { unlockSpeech } from "@/lib/speechClient";
 import { webAudio } from "@/lib/webAudio";
 import { t } from "@/vrem/i18n";
 
-const REPO = "https://github.com/ExpTechTW/TREM-Lite";
+const REPO = "https://github.com/xdfkenny/VREM";
 
 /**
  * The web's welcome, shown at every load and closed only by its button. A

@@ -82,7 +82,7 @@ const WINDOW_EVENTS: [string, string][] = [
   ["show-window-report", t("ui.settings.windowevent.report")],
 ];
 
-const REPO = "https://github.com/ExpTechTW/TREM-Lite";
+const REPO = "https://github.com/xdfkenny/VREM";
 
 function loadCachedStations(): Record<string, Station> {
   try {
