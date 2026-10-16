@@ -1,4 +1,9 @@
-/** zh-TW speech announcements corresponding to the legacy speak-tts wiring. */
+/** Speech announcements. The legacy wiring spoke zh-TW; VREM speaks es-VE --
+ * and the text and the voice changed together (docs/pc-i18n.md 1): announcing
+ * Spanish text through a zh-TW voice is exactly the bilingual failure this
+ * sweep exists to remove. The copy routes through the string layer like every
+ * other user-visible surface; the log lines below stay as they are, per the
+ * call-site rule. */
 import { extractLocation, int_to_string, search_loc_name } from "@/domain/utils";
 
 import { INTENSITY_LIST } from "./constants";
@@ -7,6 +12,7 @@ import { events } from "./events";
 import { createLogger } from "./logger";
 import type { ReportListItem } from "./types";
 import { variable } from "./variable";
+import { t, PRIMARY } from "@/vrem/i18n";
 
 interface EewSpeechState {
   lastLoc: string;
@@ -37,7 +43,13 @@ function speak(text: string, queue = true, onEnd?: () => void): void {
   if (!queue) window.speechSynthesis.cancel();
   log.info(`語音${queue ? "" : "（插隊，先停掉正在念的）"}：${text}`);
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "zh-TW";
+  utterance.lang = PRIMARY;
+  // Voice selection rides with the language: prefer an exact es-VE voice,
+  // then any Spanish one. getVoices() may be empty until the synth warms up,
+  // so the lang hint above stays the fallback that still steers most platforms.
+  const voices = window.speechSynthesis.getVoices();
+  const voice = voices.find((v) => v.lang === "es-VE") ?? voices.find((v) => v.lang.startsWith("es"));
+  if (voice) utterance.voice = voice;
   utterance.rate = 1;
   utterance.onend = () => onEnd?.();
   utterance.onerror = (e) => {
@@ -56,24 +68,24 @@ export function unlockSpeech(): void {
   if (available()) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
 }
 
-/** Drop what is being said and what is queued — at a live/replay boundary. */
+/** Drop what is being said and what is queued -- at a live/replay boundary. */
 export function stopSpeech(): void {
   log.info("停止語音（念到一半的與排隊中的）");
   if (available()) window.speechSynthesis.cancel();
 }
 
-function chineseTime(timestamp: number): string {
+/** Spoken date-time. Spanish reads digits and the colon fine, so the zh-TW
+ * glyph-substitution hacks (the old pronunciation(): 二點, 三弟門, 圍) are
+ * gone with the language they served -- there is no Spanish equivalent to
+ * spell around. */
+function spokenTime(timestamp: number): string {
   const date = new Date(timestamp);
-  return `${date.getMonth() + 1}月${date.getDate()}日${date.getHours()}點${date.getMinutes()}分`;
-}
-
-function pronunciation(text: string): string {
-  return text
-    .replace("2.", "二點")
-    .replaceAll(".2", "點二")
-    .replaceAll("三地門", "三弟門")
-    .replaceAll(".", "點")
-    .replaceAll("為", "圍");
+  return t("speech.time", {
+    date: date.getDate(),
+    month: date.getMonth() + 1,
+    hour: date.getHours(),
+    minute: date.getMinutes(),
+  });
 }
 
 /** How long an update is shown when there is no speech to wait for. */
@@ -90,23 +102,23 @@ function announceReport(data: ReportListItem, update: boolean, onEnd?: () => voi
   }
 
   let text = [
-    update ? "地震報告更新" : "地震報告",
-    chineseTime(data.time),
-    `發生最大震度 ${int_to_string(maximum)} 地震`,
-    `震央位於 ${extractLocation(data.loc)}`,
-    `震央深度為 ${data.depth}公里`,
-    `地震規模為 ${data.mag.toFixed(1)}`,
-  ].join("，");
+    update ? t("speech.report.updated") : t("speech.report.new"),
+    spokenTime(data.time),
+    t("speech.report.max.intensity", { roman: int_to_string(maximum) }),
+    t("speech.report.epicentre", { loc: extractLocation(data.loc) }),
+    t("speech.report.depth", { depth: data.depth }),
+    t("speech.report.magnitude", { mag: data.mag.toFixed(1) }),
+  ].join(", ");
 
   let described = 0;
   for (let intensity = 9; intensity >= 1 && described < 3; intensity--) {
     const places = stations[intensity];
     if (!places?.length) continue;
-    const lead = described === 0 ? "這次地震，最大" : described === 1 ? "此外" : "";
-    text += `，${lead}震度 ${int_to_string(intensity)} 地區 ${places.join("，")}`;
+    const lead = described === 0 ? "first" : described === 1 ? "more" : "extra";
+    text += `, ${t(`speech.report.area.${lead}`, { roman: int_to_string(intensity), places: places.join(", ") })}`;
     described++;
   }
-  speak(pronunciation(text), false, onEnd);
+  speak(text, false, onEnd);
 }
 
 function announceLpgm(data: { id: number; time: number; list: { id: number; lpgm: number }[] }): void {
@@ -125,16 +137,16 @@ function announceLpgm(data: { id: number; time: number; list: { id: number; lpgm
     }
   }
 
-  let text = `長週期地震動觀測資訊，${chineseTime(data.id)}，${maxCity}觀測到最大長週期地震動階級${maximum}`;
+  let text = t("speech.lpgm.head", { time: spokenTime(data.id), city: maxCity, level: maximum });
   let described = 0;
   for (let level = 4; level >= 1 && described < 3; level--) {
     const places = stations[level];
     if (!places?.length) continue;
-    const lead = described === 0 ? "這次地震，最大" : described === 1 ? "此外" : "";
-    text += `，${lead}長週期地震動階級 ${level} 地區 ${places.join("，")}`;
+    const lead = described === 0 ? "first" : described === 1 ? "more" : "extra";
+    text += `, ${t(`speech.lpgm.area.${lead}`, { level, places: places.join(", ") })}`;
     described++;
   }
-  speak(pronunciation(text), false);
+  speak(text, false);
 }
 
 export function initSpeech(): void {
@@ -169,7 +181,7 @@ export function initSpeech(): void {
     if (!enabled()) return;
     areaAlertSpeaking = true;
     speak(
-      `緊急地震速報，${data.city_alert_list.join("、")}，慎防強烈搖晃`,
+      t("speech.eew.area.alert", { places: data.city_alert_list.join(", ") }),
       false,
       () => {
         areaAlertSpeaking = false;
@@ -186,15 +198,14 @@ export function initSpeech(): void {
       if (location) cities.add(location.city);
     }
     const locations = [...cities];
-    speak(
-      `震度速報，震度${INTENSITY_LIST[max] ?? max}${locations.length ? `，${locations.join("、")}` : ""}`,
-    );
+    const places = locations.length ? t("speech.intensity.places", { places: locations.join(", ") }) : "";
+    speak(t("speech.intensity.head", { roman: INTENSITY_LIST[max] ?? max }) + places);
   };
   events.on("IntensityRelease", ({ data }) => announceIntensity(data));
   events.on("IntensityUpdate", ({ data }) => announceIntensity(data));
   // An update stays on the map until its announcement ends (see report.ts),
-  // so the end is always reported: when spoken, when cut off, or — with speech
-  // off — after as long as reading it would take.
+  // so the end is always reported: when spoken, when cut off, or -- with
+  // speech off -- after as long as reading it would take.
   events.on("ReportRelease", ({ data, update }) => {
     const done = update ? () => events.emit("ReportSpeechEnd", { id: data.id }) : undefined;
     if (!enabled()) {
@@ -211,16 +222,16 @@ export function initSpeech(): void {
       if (state.intensity <= state.lastIntensity) continue;
       if (state.loc !== state.lastLoc) {
         state.lastLoc = state.loc;
-        speak(`${state.loc}發生地震`);
+        speak(t("speech.eew.loc.event", { loc: state.loc }));
       }
       state.lastIntensity = state.intensity;
-      const intensity = state.intensity ? INTENSITY_LIST[state.intensity] : "不明";
+      const intensity = state.intensity ? INTENSITY_LIST[state.intensity] : t("speech.unknown");
       // The label is already the one to speak. Upstream spelled the CWA
-      // sub-grades out here — `.replace("⁻", "弱").replace("⁺", "強")` — because
+      // sub-grades out here -- `.replace("⁻", "弱").replace("⁺", "強")` -- because
       // a synthesiser reads a superscript poorly. MMI has no sub-grades, so the
       // chain can no longer match anything and is removed rather than left as
       // code that silently does nothing.
-      speak(`預估最大震度${intensity}`);
+      speak(t("speech.max.estimate", { roman: intensity }));
     }
   }, 3000);
 }
