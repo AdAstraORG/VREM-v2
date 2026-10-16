@@ -79,6 +79,46 @@ strings (沒有收到任何資料, 尚未取得測站資料).
 The shape matches what the baseline screenshots show: settings is the heaviest
 single surface, and `preview.tsx` — GLM's live map harness — is the runner-up.
 
+### `preview.tsx` measured: dev-only, so 18 strings leave the sweep
+
+Its own header claims *"Not shipped (dev-only entry)"*. A comment is not a
+measurement, so two independent checks:
+
+1. **Build inputs.** `packages/core/vite.config.ts` lists exactly three —
+   `index.html`, `pip.html`, `settings.html`. `preview.html` is not among them,
+   so `preview.tsx` cannot be an entry.
+2. **The built bundle.** After a clean `bun run build:core`, `dist/` contains
+   only those three HTML files, and `preview.tsx`'s unique mock value
+   (`歸仁區`) appears in **no** dist asset.
+
+Both agree, so under the owner's criterion — *"excluded if and only if you
+measure it is dev-only"* — **`preview.tsx` is excluded and its 18 occurrences
+leave the sweep.** Re-scanned with it removed, the working figure becomes
+**208 occurrences / 185 distinct / 19 files** (its 18 occurrences held 10
+distinct strings, so the distinct count does not fall by 18).
+
+### But the same check found something that is *not* dev-only
+
+`preview.tsx` is genuinely unbuilt. **`PipView.tsx` is not**, and it carries
+Taiwan mock data in production:
+
+```ts
+PipView.tsx:14   const [data, setData] = useState<PipPayload>(() => previewPayload());
+PipView.tsx:66   const state = new URLSearchParams(window.location.search).get("state");
+```
+
+`pip.html` **is** a production build input, so `previewPayload()` ships. Its
+mock place names — 花蓮縣秀林鄉, 宜蘭縣南澳鄉, 臺東縣海端鄉 — are confirmed present
+in `dist/assets/pip-*.js`, reachable at `pip.html?state=trigger|eew|cancel`.
+
+This is **not copy**, so it is not this lane's to translate: it is Taiwan *data*
+in a shipped bundle, which belongs to the binding lane, and it is exactly the
+residue the Wave 3 visual gate exists to catch. Recorded here because the
+measurement was requested for `preview.tsx` and the honest answer is that the
+dev-only surface is clean while a production one next to it is not.
+
+The remaining `PipView.tsx` strings stay in the sweep on their own merit.
+
 ### Two surfaces that arrived with step 2
 
 - **`features/data/dataHttp.ts` — 18 volunteer-visible strings**, in the file
@@ -229,6 +269,9 @@ per-file distribution. Step 3 is *invisible* to this lane — `vrem/area.ts` (18
 new lines) contributes zero CJK, and the diff adds exactly one CJK literal,
 the calibration-provenance summary in `estimate.ts`, which is log-classified.
 Total CJK moved 444 → 446, all of it out of scope.
+
+After the `preview.tsx` exclusion measured below, the figure step 4 works from
+is **208 / 185 / 19**.
 
 That also means the two commits queued ahead of step 4 should not move these
 numbers: deleting the ONNX model removes no string, and the `dataHttp.ts`
