@@ -12,6 +12,7 @@
  */
 
 import { detectionEvent } from "./detect.ts";
+import { FeltIngest } from "./felt.ts";
 import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
@@ -67,6 +68,17 @@ const nodes = new NodeIngest(await loadNodeRegistry(), {
     }
   },
   onHealthChange: () => broadcastNodeHealth(),
+});
+// Felt reports — "¿Lo sentiste?" (Phase 3, docs/felt-reports.md). A person is
+// the cheapest sensor. A report is an observation, never an alert: it is
+// broadcast under its own named event and never reaches mayTrigger, so no
+// report, and no flood of reports, can manufacture an alert.
+const felt = await FeltIngest.load({
+  region: cfg.region,
+  geo,
+  onReports: (rows) => {
+    for (const row of rows) broadcast(felt.feltEvent(row));
+  },
 });
 
 /** config/nodes.json — data, not code, exactly as config/sources.json is (O2).
@@ -249,6 +261,12 @@ data: ${JSON.stringify(evt)}
         observations: nodes.observations(node_id, Number(url.searchParams.get("limit") ?? 200)),
       });
     }
+    if (url.pathname === "/felt" && req.method === "POST") {
+      return felt.handlePost(req, now);
+    }
+    if (url.pathname === "/felt/aggregate") {
+      return felt.handleAggregate(url, now);
+    }
     if (url.pathname === "/records") {
       return Response.json({ records: store.all().slice(0, Number(url.searchParams.get("limit") ?? 50)) });
     }
@@ -265,6 +283,8 @@ data: ${JSON.stringify(evt)}
           "POST /ingest/node (community sensor node frames — docs/node-transport.md)",
           "/node/health",
           "/node/observations?node_id=",
+          "POST /felt (felt reports — docs/felt-reports.md)",
+          "/felt/aggregate (per-municipio decayed aggregates)",
         ],
         rule: "N clients must never become N upstream requests (D1)",
       });
