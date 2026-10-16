@@ -111,11 +111,16 @@ section() { printf '\n=== %s ===\n' "$1"; }
 # intensity to VREM's physics and its wire types to the NET's, so it is exactly
 # the suite that should run before this wave's largest diff lands.
 #
-# No install step is required: every module the tests reach imports nothing from
-# node_modules, so `bun test` runs on a clean checkout. Probed by running the
-# suite with node_modules absent. The skip condition is therefore deliberately
-# narrow -- a missing bun or a missing fork is SKIPPED, but a missing
-# `physics/` or `net/` is a FAILED suite, because that is a real break.
+# INSTALL REQUIREMENT (corrected 2026-10-16): apps/pc now reaches
+# @tauri-apps/api/core -- a DECLARED dependency -- so the pc suite needs
+# `bun install --frozen-lockfile` in apps/pc on a fresh checkout. A tree
+# without node_modules fails pc at 108/123 with "Cannot find module"; main
+# passes only because its checkout already has node_modules. Found
+# independently by three lanes during the Phase-3 wave; every worktree gate
+# run after this note needs the install first. The skip condition is still
+# deliberately narrow -- a missing bun or a missing fork is SKIPPED, but a
+# missing `physics/` or `net/` is a FAILED suite, because that is a real
+# break.
 #
 # The floor is 123. A DROPPING count means the fork's own tests stopped running,
 # which is a finding to report, never a floor to lower.
