@@ -29,12 +29,23 @@ const log = createLogger("map");
 // through the HTTP proxy instead of the WebView's own network stack. Tiles
 // are the biggest winner from the 250 MB ETag LRU: large, near-static, and
 // re-requested every launch.
-const BASEMAP_TILE_URL = proxied("https://static.lb.exptech.dev/api/v1/map/tiles/{z}/{x}/{y}.pbf");
-const BASEMAP_SOURCE_MAX_ZOOM = 9;
-const TERRAIN_TILE_URL = proxied("https://static.lb.exptech.dev/api/v1/map/terrain/{z}/{x}/{y}.png");
-const TERRAIN_SOURCE_MAX_ZOOM = 11;
-const TERRAIN_SOURCE_ID = "terrain";
-const TERRAIN_HILLSHADE_LAYER_ID = "terrain-hillshade";
+/**
+ * The basemap: CARTO's dark raster tiles — global (Venezuela included at every
+ * zoom), no API key, no account. Upstream's vector tiles were Taiwan-only
+ * (their `global`/`city`/`town` source-layers ended at the strait), so a
+ * Venezuela-first client could not render its own country on them. The DEM
+ * hillshade died with them: ExpTech's terrain tiles were likewise
+ * Taiwan-bounded, and there is no keyless global replacement worth shipping.
+ *
+ * The attribution is a licence term, not a courtesy: the tiles are CARTO's,
+ * the data underneath is OpenStreetMap's, and both names are rendered by the
+ * map's own attribution control.
+ */
+const BASEMAP_TILES = (["a", "b", "c", "d"] as const).map((sub) =>
+  proxied(`https://${sub}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png`),
+);
+const BASEMAP_MAX_ZOOM = 20;
+const BASEMAP_ATTRIBUTION = "© OpenStreetMap contributors © CARTO";
 
 function buildMap(container: HTMLElement): MlMap {
   // Must happen before the Map is constructed — the style references trem:// URLs.
@@ -54,102 +65,36 @@ function buildMap(container: HTMLElement): MlMap {
     fadeDuration: 0,
     style: {
       version: 8,
-      name: "ExpTech Studio",
+      name: "VREM",
       sources: {
-        map: {
-          type: "vector",
-          // Inline the tile template (from .../tiles/tiles.json) instead of a
-          // remote `url`. MapLibre must fetch a source's TileJSON before the
-          // style can finish loading; through a slow/interfering system proxy
-          // (e.g. Surge) that fetch intermittently stalls, so `isStyleLoaded()`
-          // never turns true and `MapLoad` — which gates the ENTIRE data/render
-          // pipeline (dots, reports, layers) — never fires. Inlining removes
-          // that blocking dependency so the style parses synchronously.
-          tiles: [BASEMAP_TILE_URL],
-          minzoom: 0,
-          maxzoom: BASEMAP_SOURCE_MAX_ZOOM,
-          // Towns are coloured by feature state, keyed by town code (paintTowns).
-          promoteId: { town: "CODE" },
-        },
-        [TERRAIN_SOURCE_ID]: {
-          type: "raster-dem",
-          tiles: [TERRAIN_TILE_URL],
-          encoding: "mapbox",
-          tileSize: 512,
-          minzoom: 0,
-          maxzoom: TERRAIN_SOURCE_MAX_ZOOM,
-          // Deliberately wider than Taiwan so the edge of the DEM never appears
-          // as a hard line while the user pans around the supported viewport.
-          bounds: [110, 10, 132, 35],
+        // Raster, not vector: no source-layers to lose at a border, and the
+        // whole planet behind every pan. The town/county fills upstream drew
+        // from their vector tiles (and coloured by feature-state) have no
+        // global equivalent — the mapSource town painting no-ops without the
+        // source, and VREM has no town-level intensity to paint yet anyway.
+        "carto-dark": {
+          type: "raster",
+          tiles: BASEMAP_TILES,
+          tileSize: 256,
+          maxzoom: BASEMAP_MAX_ZOOM,
+          attribution: BASEMAP_ATTRIBUTION,
         },
       },
       sprite: "",
-      glyphs: proxied("https://cdn.jsdelivr.net/gh/exptechtw/map-assets/{fontstack}/{range}.pbf"),
       layers: [
         { id: "background", type: "background", paint: { "background-color": COLOR.MAP.BACKGROUND } },
         {
-          id: "global",
-          type: "fill",
-          source: "map",
-          "source-layer": "global",
-          paint: { "fill-color": COLOR.MAP.GLOBAL_FILL, "fill-opacity": 1 },
-        },
-        {
-          id: "county",
-          type: "fill",
-          source: "map",
-          "source-layer": "city",
-          paint: { "fill-color": COLOR.MAP.TW_COUNTY_FILL, "fill-opacity": 1 },
-        },
-        {
-          id: "town",
-          type: "fill",
-          source: "map",
-          "source-layer": "town",
-          paint: {
-            "fill-color": ["coalesce", ["feature-state", "color"], COLOR.MAP.TW_TOWN_FILL],
-            "fill-opacity": 1,
-          },
-        },
-        {
-          id: TERRAIN_HILLSHADE_LAYER_ID,
-          type: "hillshade",
-          source: TERRAIN_SOURCE_ID,
-          paint: {
-            "hillshade-illumination-direction": 335,
-            "hillshade-exaggeration": 0.3,
-          },
-        },
-        {
-          id: "town-outline",
-          type: "line",
-          source: "map",
-          "source-layer": "town",
-          paint: {
-            "line-color": COLOR.MAP.TW_TOWN_OUTLINE,
-            "line-width": 0.4,
-            "line-opacity": 0.7,
-          },
-        },
-        {
-          id: "county-outline",
-          type: "line",
-          source: "map",
-          "source-layer": "city",
-          paint: { "line-color": COLOR.MAP.TW_COUNTY_OUTLINE },
-        },
-        {
-          id: "tsunami",
-          type: "line",
-          source: "map",
-          "source-layer": "tsunami",
-          paint: { "line-opacity": 0, "line-width": 3 },
+          id: "carto-dark",
+          type: "raster",
+          source: "carto-dark",
+          paint: { "raster-opacity": 1 },
         },
       ],
-    },
-    center: MAP.CENTER,
+    },    center: MAP.CENTER,
     zoom: 6.8,
-    attributionControl: false,
+    // The tiles are CARTO's over OpenStreetMap data: the attribution is a
+    // licence term and must render (compact toggle, MapLibre's default).
+    attributionControl: { compact: true },
     pitchWithRotate: false,
     dragRotate: false,
     maxZoom: 12,

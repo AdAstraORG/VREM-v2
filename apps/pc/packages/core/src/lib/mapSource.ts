@@ -25,6 +25,13 @@ export function paintTowns(map: MlMap, colors: Record<number, string> | null): v
 }
 
 function applyTowns(map: MlMap, colors: Record<number, string> | null): void {
+  // The town fills lived in upstream's Taiwan vector tiles, whose `map`
+  // source died with the Taiwan basemap (the raster world has no
+  // source-layers to colour). Until VREM ships its own admin overlay, there
+  // is nothing to paint and this must not throw — an RTS frame calling
+  // setFeatureState against a missing source would take down the frame's
+  // whole handler chain.
+  if (!map.getSource(TOWNS.source)) return;
   map.removeFeatureState(TOWNS);
   for (const [code, color] of Object.entries(colors ?? {})) {
     map.setFeatureState({ ...TOWNS, id: Number(code) }, { color });

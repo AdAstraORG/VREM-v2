@@ -5,12 +5,10 @@
 
 export const COLOR = {
   MAP: {
+    // The raster basemap carries its own colours; this is the canvas behind
+    // it, shown while tiles travel. The Taiwan town/county fills died with
+    // the vector tiles they coloured.
     BACKGROUND: "#1f2025",
-    TW_COUNTY_FILL: "#3F4045",
-    TW_TOWN_FILL: "#3F4045",
-    TW_COUNTY_OUTLINE: "#a9b4bc",
-    TW_TOWN_OUTLINE: "#6A6B72",
-    GLOBAL_FILL: "#3F4045",
   },
   INTENSITY: {
     0: "#202020",

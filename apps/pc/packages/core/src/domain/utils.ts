@@ -191,7 +191,7 @@ export function townColors(area: Record<string, number>, lpgm = false): Record<n
   const colors: Record<number, string> = {};
   const palette = lpgm ? COLOR.LPGM : COLOR.INTENSITY;
   for (const [code, level] of Object.entries(area)) {
-    colors[parseInt(code)] = level ? palette[level] : COLOR.MAP.TW_COUNTY_FILL;
+    colors[parseInt(code)] = level ? palette[level] : COLOR.MAP.BACKGROUND;
   }
   return colors;
 }
