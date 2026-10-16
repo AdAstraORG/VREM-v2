@@ -393,3 +393,48 @@ with Wave 1's report than before it, say so and it moves.
 - Everything in §1, §2, §3 and §4 is a reading of the two trees, with the
   file and line named at each claim. Nothing here is from memory or inference
   except where it is labelled a question (§8).
+
+---
+
+## 10. The region ruling's two open questions, answered
+
+`docs/pc-region-pipeline.md` — the owner's ruling that Venezuela routes through
+`region.json` and never through `box.bin` — leaves two questions to this lane.
+Both are measured against the tree **after** the binding landed
+(`agent/pc-net`, `396d6a0`).
+
+### 10.1 Does the Venezuelan path consume `rts.v1`? — No.
+
+The ruling asks whether bypassing `box.bin` costs a **capability** or only some
+paint, because `box.bin` has two consumers: the drawn overlay, and `boxOf()` —
+"the `rts.v1` reader to tell which box a triggered station stands in".
+
+`boxOf`'s **only** caller is `features/data/rtsV1.ts:105`, and `rtsV1.ts` now
+has **no importers at all**: the binding replaced the `rts.v1` stream with
+`/stream` + `/node/health`, and the readings come from `vrem/nodes.ts`. So the
+station→box lookup is unreachable, and bypassing `box.bin` costs the VREM path
+**nothing functional**. What is left is the drawn overlay — the accepted visual
+cost — and `rtsFromNodes` emits `box: {}`, so nothing is highlighted. That is
+the absence the ruling carves out for the Wave 3 gate.
+
+### 10.2 Does the binding still consume `time.bin`? — Yes, and it is not
+Taiwan geography.
+
+`features/eew/waves.ts:18` builds its `EEWCalculator` from
+`decodeTimeTable(time.bin)`, and `waves.ts` is live: `eew.ts`, `box.ts` and
+`cross.ts` all import it. So `time.bin` is still consumed — by the P/S arrival
+rings and the countdown, which the directive keeps.
+
+That is fine, and worth stating plainly: `time.bin` is a **depth → P/S/R/D
+travel-time relation** from a velocity model, not a Taiwanese place-name table.
+It carries no geography, so no Venezuelan data needs to displace it — and, by
+the ruling's own test, its values are non-negative, so it does not meet the
+unsigned-varint constraint that stops `box.bin`.
+
+### 10.3 Dead readers, named
+
+`features/data/rtsV1.ts` and `features/data/intensityV1.ts` now have no
+importers. They are the ExpTech wire readers for the two streams the binding
+replaced. They are left in place here — deleting upstream modules is a separate,
+independently revertable change — but they are dead, and a later commit should
+remove them rather than leave them reading as live.
