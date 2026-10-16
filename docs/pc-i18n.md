@@ -223,5 +223,28 @@ volunteer-visible strings.
 the time step 4 runs. The scanner is a throwaway AST walk, not a committed tool;
 re-running it costs one `bun install` and one script.
 
+**Confirmed stable across step 3.** Re-measured at `main @ b11943f` (the
+`estimate.ts` swap): **226 / 195 / 20, unchanged**, with an identical
+per-file distribution. Step 3 is *invisible* to this lane — `vrem/area.ts` (187
+new lines) contributes zero CJK, and the diff adds exactly one CJK literal,
+the calibration-provenance summary in `estimate.ts`, which is log-classified.
+Total CJK moved 444 → 446, all of it out of scope.
+
+That also means the two commits queued ahead of step 4 should not move these
+numbers: deleting the ONNX model removes no string, and the `dataHttp.ts`
+hygiene commit removes dead code and corrects a comment, neither of which is a
+volunteer-visible literal. So **226 / 195 / 20 is the working figure for step 4**,
+verified twice — but re-measure anyway, because the cost is one script.
+
+### A note on provenance vocabulary
+
+Step 3's new log line reads 校準 / 未校準 — calibrated / uncalibrated, the exact
+provenance concepts the binding is required to surface. Their Spanish already
+exists: `web/src/i18n.ts` carries "calibración parcial para Venezuela (N18)", and
+the Android app renders these through `ReasonLabels` as code + Spanish label.
+This is the **third** time the Spanish for a needed concept turned out to be
+already written — after `MMI_DESCRIPTION_ES` and the roman-numeral tiers. The
+pattern holds: this lane wires words that exist, and authors almost none.
+
 The one surface that cannot shrink is `lib/speechClient.ts`: the binding edited
 the file and deliberately left the speech copy, which is this lane's to write.
