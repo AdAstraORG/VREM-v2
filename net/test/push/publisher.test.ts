@@ -13,6 +13,7 @@
  */
 
 import { afterAll, describe, expect, it } from "bun:test";
+import { join } from "node:path";
 
 import type { NtfyMessage, PushConfig, PushThresholds } from "../../push/ntfy.ts";
 import { loadPushConfig, PushPublisher } from "../../push/publisher.ts";
@@ -443,7 +444,7 @@ describe("health degradation and recovery (§7)", () => {
 
 describe("the shipped config and the disabled shape (§8)", () => {
   it("config/push.json parses, primary enabled, public fallback disabled by default", async () => {
-    const { config: cfg } = await loadPushConfig("D:/AdAstraORG/wt-push/config/push.json");
+    const { config: cfg } = await loadPushConfig(join(import.meta.dir, "..", "..", "..", "config", "push.json"));
     expect(cfg.enabled).toBe(true);
     expect(cfg.endpoints.length).toBe(2);
     expect(cfg.endpoints[0].tier).toBe("primary");
