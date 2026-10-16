@@ -183,8 +183,6 @@ export function speakText(
   return "spoken";
 }
 
-function chineseTime(timestamp: number): string {
-
 /** How long an update is shown when there is no speech to wait for. */
 const UNSPOKEN_UPDATE_MS = 15_000;
 

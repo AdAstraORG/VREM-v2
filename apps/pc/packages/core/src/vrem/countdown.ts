@@ -238,14 +238,16 @@ export class CountdownVoice {
     }
     const verdict = this.gate(data, point);
     const mine = this.run?.geo.id === data.id;
-    if (mine && !verdict.speak) {
+    if (mine && (!verdict.speak || verdict.tier === null)) {
       // A revision dropped it below the threshold: stop dead, quietly.
       this.stopRun(false);
       this.armed.delete(data.id);
       this.opts.onStatus?.();
       return;
     }
-    if (!verdict.speak) {
+    // A null tier is the gate refusing (it only rides speak=false); naming it
+    // here narrows the type for everything below without inventing a tier.
+    if (!verdict.speak || verdict.tier === null) {
       this.armed.delete(data.id);
       this.opts.onStatus?.();
       return;
