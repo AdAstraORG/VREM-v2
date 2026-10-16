@@ -11,19 +11,6 @@ import { resolve } from "node:path";
 const coreRoot = resolve(__dirname, "../../packages/core");
 
 export default defineConfig({
-  // VREM-NET, same-origin (the NET sends no CORS headers by design): the dev
-  // server routes the NET paths to the local instance exactly as a production
-  // reverse proxy would. Desktop needs none of this -- Tauri fetch is native.
-  server: {
-    proxy: {
-      "/stream": "http://127.0.0.1:8787",
-      "/alerts": "http://127.0.0.1:8787",
-      "/health": "http://127.0.0.1:8787",
-      "/records": "http://127.0.0.1:8787",
-      "/felt": "http://127.0.0.1:8787",
-      "/node": "http://127.0.0.1:8787",
-    },
-  },
   root: coreRoot,
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -44,6 +31,19 @@ export default defineConfig({
     // Web is single-window: only the main entry, not pip/settings.
     rollupOptions: { input: resolve(coreRoot, "index.html") },
   },
-  server: { port: 5173 },
+  // VREM-NET, same-origin (the NET sends no CORS headers by design): the dev
+  // server routes the NET paths to the local instance exactly as a production
+  // reverse proxy would. Desktop needs none of this -- Tauri fetch is native.
+  server: {
+    port: 5173,
+    proxy: {
+      "/stream": "http://127.0.0.1:8787",
+      "/alerts": "http://127.0.0.1:8787",
+      "/health": "http://127.0.0.1:8787",
+      "/records": "http://127.0.0.1:8787",
+      "/felt": "http://127.0.0.1:8787",
+      "/node": "http://127.0.0.1:8787",
+    },
+  },
   envPrefix: ["VITE_"],
 });
