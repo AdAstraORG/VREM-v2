@@ -19,6 +19,7 @@
  */
 
 import { mountFelt } from "./felt";
+import { wireVoice, type VoiceHandle } from "./audio/wire";
 import { frontsGeo } from "./fronts";
 import { MapView, type GeoCollection, type MapViewOptions } from "./map";
 import { DEFAULT_TIERS, mmiDescription, mmiRoman } from "../../physics/mmi";
@@ -141,6 +142,7 @@ let notices: string[] = [];
 let picking = false;
 let mapView: MapView | null = null;
 let stream: Stream | null = null;
+let voice: VoiceHandle | null = null;
 
 // --- provenance chips ---------------------------------------------------
 
@@ -845,6 +847,7 @@ function onFrame(frame: Frame): void {
   const record = asRecord(frame);
   if (!record) return;
   upsertRecord(state, record, Date.now());
+  voice?.onRecord(record);
   if (record.status === "cancelled") {
     // A cancellation is propagated, never silently dropped. Deleting what we
     // once said is how a system quietly lies (`docs/data-model.md`).
@@ -926,6 +929,7 @@ function renderChrome(): void {
 function setLocale(next: LocaleOf): void {
   locale = next;
   t = makeTranslator(next);
+  voice?.onLocaleChange();
   try {
     localStorage.setItem(LOCALE_KEY, next);
   } catch {
@@ -950,6 +954,7 @@ function setPicking(on: boolean): void {
 
 function setViewerPoint(point: Point | null): void {
   viewerPoint = point;
+  voice?.onPointChange();
   writePoint(point);
   $("ctl-clear-point").hidden = point === null;
   renderAll();
@@ -1055,6 +1060,12 @@ async function bootInner(): Promise<void> {
   renderChrome();
   renderLegend();
   wireControls();
+  voice = wireVoice({
+    getPoint: () => viewerPoint,
+    getLocale: () => locale,
+    getRecords: () => orderedRecords(state),
+    onNotice: addNotice,
+  });
   setLocale(locale);
 
   // Geography first, then the map. The map is constructed once, with real
