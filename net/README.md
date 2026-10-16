@@ -60,6 +60,12 @@ relocated out of the TREM-Lite fork, and nothing of ours lives in `../repos/`.
   not code, but `config/**` was read-only for the wave that built this endpoint,
   so the loader treats its absence as zero registered nodes. Until it exists,
   nothing a node sends can reach the record store.
-- **Node cross-corroboration** — what promotion to `trusted` requires is
-  specified in the contract doc; the mechanism needs the reference instruments
-  ingested first (slagg).
+- **Node cross-corroboration** — the contract (`docs/node-transport.md` §3) and
+  the comparison (`src/corroborate.ts`) are implemented; the **energy axis** is
+  not. The probers reach the reference but its payload is Steim-2 MiniSEED with
+  no ASCII route (`probes/r1818-dataselect-probe.json`), so the prober is the
+  *availability* source and never the *energy* source. The energy axis is a port
+  (`ReferencePort`) for the D4 Python/ObsPy sidecar; until it is wired, every
+  report reads `not-measurable` **with its reason stated** — never a silent
+  "0 events". A report is data; promotion to `trusted` stays a human registry
+  edit.

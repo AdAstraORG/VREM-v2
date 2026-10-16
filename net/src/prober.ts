@@ -22,6 +22,49 @@ import type { SourceHealth } from "./health.ts";
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** The source's primary HTTP dataselect endpoint, or null when it has none
+ * (FUNVISIS today). Shared with the corroborator so both callers resolve the
+ * endpoint by the same rule. */
+export function dataselectEndpoint(source: SourceDescriptor): string | null {
+  const eps = source.endpoints.filter((e) => e.purpose === "waveform" && e.url.startsWith("http"));
+  return (eps.find((e) => e.tier === "primary") ?? eps[0])?.url ?? null;
+}
+
+/** Fill a dataselect URL's probe tokens from ABSOLUTE times.
+ *
+ * Factored out of the prober so the corroborator (N11) can ask the reference
+ * the SAME question the prober asks — "were there bytes in this bracket?" — and
+ * an availability answer cannot drift between two callers wearing one name.
+ * `windowStartMs` defaults to `fromMs`; the health prober passes its own
+ * 10-minute anchor to keep its brackets byte-identical to before. */
+export function fillDataselectUrl(url: string, fromMs: number, toMs: number, windowStartMs = fromMs): string {
+  const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "");
+  return url
+    .replace("{probe_start_iso}", iso(fromMs))
+    .replace("{probe_end_iso}", iso(toMs))
+    .replace("{window_start_iso}", iso(windowStartMs));
+}
+
+/** One dataselect bracket query in ABSOLUTE time — the shared primitive.
+ * Returns the byte count for a 200, and 0 for 204/404 (no data in the window is
+ * a measurement, not a failure). Byte count tracks SAMPLE COUNT, not amplitude
+ * (probes/r1818-dataselect-probe.json), so this answers availability and never
+ * energy — which is exactly why the corroborator's energy axis is a port. */
+export async function dataselectBytes(
+  source: SourceDescriptor,
+  fromMs: number,
+  toMs: number,
+  fetchImpl: FetchLike = fetch,
+): Promise<number> {
+  const url = dataselectEndpoint(source);
+  if (!url) return 0;
+  const res = await fetchImpl(fillDataselectUrl(url, fromMs, toMs), {
+    signal: AbortSignal.timeout((source.poll.timeout_s ?? 30) * 1000),
+  });
+  if (res.status === 200) return (await res.arrayBuffer()).byteLength;
+  return 0;
+}
+
 export class WaveformProber {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
@@ -66,20 +109,13 @@ export class WaveformProber {
   }
 
   private httpDataselectUrl(): string | null {
-    const eps = this.source.endpoints.filter(
-      (e) => e.purpose === "waveform" && e.url.startsWith("http"),
-    );
-    return (eps.find((e) => e.tier === "primary") ?? eps[0])?.url ?? null;
+    return dataselectEndpoint(this.source);
   }
 
   private async probeWindow(url: string, now: number, startAgeS: number, endAgeS: number): Promise<number> {
     // The prober fills its OWN tokens — substituteTemplates' probe defaults
     // (120s/0s) would silently turn every bracket into a tail probe.
-    const isoAgo = (ageS: number) => new Date(now - ageS * 1000).toISOString().replace(/\.\d{3}Z$/, "");
-    const filled = url
-      .replace("{probe_start_iso}", isoAgo(startAgeS))
-      .replace("{probe_end_iso}", isoAgo(endAgeS))
-      .replace("{window_start_iso}", isoAgo(600));
+    const filled = fillDataselectUrl(url, now - startAgeS * 1000, now - endAgeS * 1000, now - 600_000);
     const res = await this.fetchImpl(filled, {
       signal: AbortSignal.timeout((this.source.poll.timeout_s ?? 30) * 1000),
     });

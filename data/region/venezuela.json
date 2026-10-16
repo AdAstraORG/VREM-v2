@@ -15,6 +15,16 @@
     "restart_freshness_guard_s": 900,
     "note": "cross-author dedup thresholds, inherited from the legacy server.cjs and now data, not constants (docs/health-model.md rule 5)"
   },
+  "corroboration": {
+    "max_reference_km": 25,
+    "pre_s": 5,
+    "post_s": 120,
+    "transient_floor_multiple": 3,
+    "energy_tolerance_dex": 1.0,
+    "min_events": 3,
+    "min_window_h": 24,
+    "note": "the observed->trusted corroboration contract (N11, docs/node-transport.md 3), implemented in net/src/corroborate.ts. Data, not constants, the same as `correlation`. `max_reference_km` is the SPATIAL gate: AM.R1818 sits ~6.3 km from the one registered node and qualifies; IU.SDV ~500 km away in Merida does not, so one Merida station cannot corroborate a Caracas phone. The ENERGY axis (transient_floor_multiple, energy_tolerance_dex) is not measurable until the D4/5.3 Python+ObsPy sidecar is wired, so reports read not-measurable until then."
+  },
   "place_naming": {
     "adm1_polygons": "ve-states.json",
     "municipios": "ve-region.json",

@@ -262,6 +262,133 @@ events or ≥24 h). A node that never disagrees with its neighbours is not there
 trusted — that is what a broken accelerometer does. **The promotion is recorded
 in the registry as a human act with a name attached.**
 
+### The corroboration contract (N11)
+
+The paragraph above is the shape; this is the contract. It exists so that
+*"may this node be promoted?"* is **measured** rather than argued, and so the
+measurement is a piece of data a human reads rather than a decision a program
+makes. Implemented in `net/src/corroborate.ts`.
+
+**What corroboration is.** A node's detection is corroborated when a **reference
+instrument near it independently recorded the same shaking at the same time**.
+Three axes, all three required:
+
+| Axis | Question | Source |
+|---|---|---|
+| **Spatial** | Is the reference close enough that the same ground motion is expected? | registry coordinates + `greatCircleKm` |
+| **Temporal** | Was the reference recording, and did it see a transient in the bracket around the node's pick? | prober (availability) **+ decoder (energy)** |
+| **Energy** | Did the two transients agree within tolerance? | decoder |
+
+**Why axes and not a vote.** A vote count is what an attacker controls. The axes
+are what the *ground* controls: proximity, simultaneity and amplitude are
+physical facts a forged frame cannot manufacture without also being a working
+seismometer.
+
+#### The axes, concretely
+
+**Spatial.** The reference must lie within `corroboration.max_reference_km`
+(default **25 km**). This is the load-bearing gate and it decides which
+references are even candidates: **AM.R1818 is ~6.3 km** from the one registered
+node (`hxy-a9pro-caracas-01`), so it qualifies; **IU.SDV is ~500 km** away in
+Mérida and does not — one station in Mérida cannot corroborate a Caracas phone,
+and the contract says so by geometry rather than by opinion. The nearest
+in-range instrument is consulted first, and an unreachable one falls through to
+the next.
+
+**Temporal.** A single-station `origin_time_utc` carries the picker's
+uncertainty, and a regional S wave arrives after the node's P pick. So the
+reference is asked about the bracket `[T − pre_s, T + post_s]` (defaults
+**5 s / 120 s**), not the instant `T`.
+
+**Energy — the honest limit.** This is the axis the probers cannot supply, and
+it is stated rather than papered over:
+
+> **Measured (N11, `probes/r1818-dataselect-probe.json`).** The probers reach
+> the reference and its bytes (HTTP 200) — but the payload is **Steim-2
+> MiniSEED** (`encoding=11`, 512-byte records) and there is **no ASCII route**
+> (`format=ascii` → 400; the IRIS `timeseries` service → 404, retired). Byte
+> count tracks **sample count, not amplitude**: 15 fixed-length records cover a
+> 30 s window however hard the ground moved. So the prober can answer *"did this
+> instrument have data covering instant T"* and **cannot** answer *"how hard did
+> it shake"*.
+
+**The consequence, stated plainly: the prober is the AVAILABILITY source, not
+the corroboration source.** Availability is necessary and not sufficient. A
+reference that was recording is a reference that *could* have disagreed, not one
+that did. A report reading `corroborated` from availability alone would be the
+exact false-confidence failure D6 exists to prevent, one layer up — so there is
+no code path that does it.
+
+**The energy axis belongs to the sidecar the architecture already mandates.**
+D4 / §5.3: *waveform physics = Python + ObsPy as a sidecar, never in the hot
+path.* That is not a dependency invented for N11 — it is the prescribed home for
+exactly this, and `calibration/build_dataset.py` already decodes real MiniSEED
+that way (`obspy.read(..., format="MSEED")`) to produce `pairs.csv`. The net
+lane (zero npm dependencies) owns the **comparison and the report**; the sidecar
+owns **decoding**. Neither blocks the other. Until the sidecar is wired the
+energy axis is a port that returns `null`, and every report reads
+`not-measurable` **with its reason stated** — the D6 rule applied to
+corroboration itself.
+
+#### The report — data, never a mutation
+
+Corroboration produces a **`CorroborationReport`**, not a trust change. It is
+the evidence a human reads before editing the registry; it never edits the
+registry itself. `promotes` is always `false`.
+
+```
+report
+├── node_id, window{start,end}
+├── verdict            corroborated | refuted | insufficient | not-measurable
+├── reason             ALWAYS present — why this verdict, in words
+├── events[]           one row per detection: the three axes, measured
+├── references_used[]  which instruments were in range and reachable
+├── never_disagreed    §3's rule, mechanised (below)
+└── promotes: false    the report is advisory; the registry edit is the act
+```
+
+Each `events[]` row carries both `co_detected` (did the reference see a transient?
+`null` when the axis was unreadable) and `agreement`. They are kept apart on
+purpose: a co-detection whose **amplitude** differs is still a co-detection, and
+collapsing the two would let an amplitude error read as *"the reference saw
+nothing"* — a different, stronger claim.
+
+The verdict vocabulary follows **"absence with a stated reason"** — the same D6
+rule, applied to corroboration. There is no silent verdict and no default:
+
+- **`corroborated`** — ≥ `min_events` (default 3) **agreed** detections, or ≥
+  `min_window_h` (default 24 h), with the energy axis measured. (Agreement, not
+  mere co-detection: §3 requires the peaks to *agree*.)
+- **`refuted`** — the reference had data and saw **no** transient where the node
+  claims shaking.
+- **`insufficient`** — too few agreed detections over too short a window to
+  judge. Stated, not implied by a zero.
+- **`not-measurable`** — the energy axis could not be read. **This is the state
+  today, until the sidecar lands**, and it is stated out loud with its reason,
+  never rendered as a quiet "0 events".
+
+**`never_disagreed` — §3's rule, mechanised.** "A node that never disagrees with
+its neighbours is not thereby trusted — that is what a broken accelerometer
+does." So the report counts disagreements, and a run of co-detections with **no
+disagreement at all** is flagged in the reason, not celebrated. The flag is
+**not folded into the verdict** — the verdict reports the measurement, the flag
+qualifies it, and that is exactly D6's `status` + `caveats` split. The human
+weighs both.
+
+**Why a single disagreement is not automatically damning.** A phone on a table
+can catch a local footstep 6 km from the reference and be right to. So the report
+*records* disagreements and never converts one into a refusal on its own — the
+pattern over many events is the signal, and reading a pattern is a human act.
+
+#### The promotion
+
+Unchanged, and it is the whole point of separating report from act: **a human
+reads the report and writes `trust: "trusted"` into `config/nodes.json`, with
+their name in `registered_by`.** The NET cannot promote a node, the report
+cannot promote a node, and no amount of frame content changes a node's `role`
+(§ above). Corroboration makes the *evidence* for a human decision reproducible;
+it does not make the decision.
+
 ---
 
 ## 4. Buffer and reconnect — **the core semantics**
@@ -593,9 +720,29 @@ correct response to a retried POST is to move on, not to retry harder.
 5. **Frame-level signing is absent.** TLS plus a per-node bearer token is the
    authentication model for v1. Frame signatures only become necessary when a
    relay carries frames — and §1 rules relays out for exactly that reason.
-6. **Cross-node corroboration is not implemented.** §3 describes what promotion
-   to `trusted` requires; the mechanism needs the reference instruments to be
-   ingested first, which is slagg's work (A3/N3).
+6. **Cross-node corroboration — the contract and the comparison are implemented;
+   the ENERGY axis is not, and that is a stated limit, not a block.** §3 now
+   carries the implementable contract, and `net/src/corroborate.ts` implements
+   it: the spatial gate, the temporal bracket, the report and the verdict
+   vocabulary, with tests. What is missing is the **reference-instrument
+   decoder** — the probers reach the reference but its payload is Steim-2
+   MiniSEED with no ASCII route (measured,
+   `probes/r1818-dataselect-probe.json`), so the prober is the *availability*
+   source and never the *energy* source. The energy axis is a port
+   (`ReferencePort`); until the D4/§5.3 Python+ObsPy sidecar implements it, every
+   report reads `not-measurable` **with its reason stated** — the D6 rule
+   applied to corroboration itself. This is deliberately **not** "blocked on
+   slagg": the probers *are* the reference, they are already ingested, and
+   R1818's ~1 h latency is irrelevant to an offline check. The missing piece is
+   a decoder, and it has a prescribed home.
+7. **The reference port needs the reference's POSITION, which the source
+   descriptor does not carry.** `config/sources.json` gives a waveform source a
+   `coverage.bbox`, not a station position, so `dataselectReferencePort` takes
+   lat/lon as arguments and the caller must supply them. Wiring the corroborator
+   into a route therefore needs one more piece of data — a station position per
+   waveform source — which is a `config/` + `source-descriptor.schema.json`
+   change for their owner, not this task's. The comparison itself does not
+   depend on it, which is why `net/src/corroborate.ts` is testable today.
 
 ---
 

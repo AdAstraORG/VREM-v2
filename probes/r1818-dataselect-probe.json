@@ -1,0 +1,47 @@
+{
+  "probe": "reference-instrument energy reachability (N11)",
+  "measured_at_utc": "2026-10-15T17:51:00Z",
+  "question": "Can a reference instrument's amplitude be read without a MiniSEED decoder?",
+  "instrument": "AM.R1818 (Raspberry Shake 4D, greater Caracas)",
+  "window": { "start_utc": "2026-10-15T16:00:00Z", "end_utc": "2026-10-15T16:00:30Z" },
+  "attempts": [
+    {
+      "method": "fdsnws-dataselect (the endpoint config/sources.json already carries)",
+      "url": "https://data.raspberryshake.org/fdsnws/dataselect/1/query?network=AM&station=R1818&channel=EHZ&location=00&start=2026-10-15T16:00:00&end=2026-10-15T16:00:30",
+      "http": 200,
+      "bytes": 7680,
+      "content_type": "application/vnd.fdsn.mseed",
+      "verdict": "reachable; data present; NOT ascii"
+    },
+    {
+      "method": "same endpoint, format=ascii",
+      "url": "https://data.raspberryshake.org/fdsnws/dataselect/1/query?network=AM&station=R1818&channel=EHZ&location=00&start=2026-10-15T16:00:00&end=2026-10-15T16:00:30&format=ascii",
+      "http": 400,
+      "body": "Error 400: Bad Request / invalid value in parameter: format",
+      "verdict": "dataselect has no ascii format — the decoded samples cannot be obtained as text"
+    },
+    {
+      "method": "IRIS timeseries service, format=ascii",
+      "url": "https://service.iris.edu/irisws/timeseries/1/query?net=AM&sta=R1818&loc=00&cha=EHZ&starttime=2026-10-15T16:00:00&endtime=2026-10-15T16:00:30&format=ascii",
+      "http": 404,
+      "body": "This service has been retired",
+      "verdict": "dead route"
+    }
+  ],
+  "mseed_header_decode": {
+    "record_length_bytes": 512,
+    "records": 15,
+    "sequence": "000000",
+    "quality": "D",
+    "station": "R1818",
+    "location": "00",
+    "channel": "EHZ",
+    "network": "AM",
+    "first_record_start_utc": "2026-10-15T15:59:58Z",
+    "beginning_of_data": 64,
+    "first_blockette": 48,
+    "blockette_1000": { "encoding": 11, "encoding_name": "Steim-2", "word_order": 1, "record_length_exp": 9 }
+  },
+  "conclusion": "The probers reach the instrument and its bytes (200), but the payload is Steim-2 MiniSEED and no ASCII route exists (400, 404). Byte count tracks SAMPLE COUNT, not amplitude: 15 fixed-length 512-byte records cover the 30 s window regardless of ground motion. So the prober can answer 'did this instrument have data covering instant T' and cannot answer 'how hard did it shake'. The energy axis of docs/node-transport.md §3 needs a decoder.",
+  "note": "The binary window was not committed: this record is the measurement, and the decoder that consumes the bytes is the next step (see the contract's energy axis)."
+}

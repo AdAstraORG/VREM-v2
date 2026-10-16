@@ -57,6 +57,21 @@ export interface RegionConfig {
     magnitude_delta: number;
     restart_freshness_guard_s: number;
   };
+  /** The `observed` → `trusted` corroboration contract (N11,
+   *  docs/node-transport.md §3). Data, not constants, the same as
+   *  `correlation`. Optional: a region file without it falls back to
+   *  `DEFAULT_CORROBORATION` in corroborate.ts, so an older config still
+   *  loads — degraded, not dead. */
+  corroboration?: {
+    max_reference_km: number;
+    pre_s: number;
+    post_s: number;
+    transient_floor_multiple: number;
+    energy_tolerance_dex: number;
+    min_events: number;
+    min_window_h: number;
+    note?: string;
+  };
   place_naming: {
     adm1_polygons: string;
     municipios: string;
