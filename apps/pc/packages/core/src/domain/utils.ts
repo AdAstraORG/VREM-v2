@@ -117,13 +117,12 @@ export function int_to_string(max: number): string {
 }
 
 export function extractLocation(loc: string): string {
+  // The 位於…) form was upstream's report strings ("位於臺東縣…）"). VREM's
+  // rows carry the scoping decision's Spanish state name — "Distrito
+  // Capital", "La Guaira" — which must survive whole, not be cut at the
+  // first space the way the legacy town strings were.
   const match = loc.match(/位於(.+)(?=\))/);
-  let extracted = match ? match[1] : loc;
-  const spaceIndex = extracted.indexOf(" ");
-  if (spaceIndex !== -1) {
-    extracted = extracted.substring(0, spaceIndex);
-  }
-  return extracted;
+  return match ? match[1] : loc;
 }
 
 /** Build an <img> from an inline SVG (used as a MapLibre sprite image). */

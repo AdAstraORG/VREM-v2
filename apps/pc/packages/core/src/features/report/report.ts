@@ -1,127 +1,111 @@
-// Ported from legacy/src/js/index/core/report.js
-// The scrollable list UI moves to a React overlay (overlays/ReportPanel.tsx);
-// this module keeps the data fetching, map points, and lifecycle events.
+// Ported from legacy/src/js/index/core/report.js, REBOUND by the Venezuela
+// lane: the list is VREM-NET's `/records`, not the CWA's report API.
+//
+// The data layer upstream polled (`api.core.exptech.dev /api/v2/eq/report`)
+// answered Taiwan's town-level intensity reports — a shape VREM's records do
+// not have and a country they do not cover. VREM's own records already reach
+// this client over `/stream`; this module polls the same store (`GET
+// /records`) so the panel is filled even on a cold start, and shows each
+// record the way the NET published it: magnitude, depth, origin time, and
+// the Spanish state name from the scoping decision.
+//
+// DELIBERATELY DISPLAY-ONLY. The upstream list detected "new report" and
+// released announcements; in VREM that is the alert pipeline's job, and it
+// already runs on `/stream`: only records that pass the NET's trigger policy
+// arrive as alerts and announce themselves. A record that does not ground an
+// alert must not announce by the back door, so this module emits nothing but
+// `ReportListUpdate`. The replay button died with the CWA list too: HTTP
+// replay has no source (see dataHttp.getData) and a report row that starts a
+// replay of nothing is not a feature.
+
 import { openUrl as openExternal } from "@tauri-apps/plugin-opener";
 
 import { idleMap } from "@/lib/config";
 import { REPORT_LIMIT, HTTP_TIMEOUT, SHOW_REPORT } from "@/lib/constants";
-import { HOST } from "@/lib/endpoints";
 import { events } from "@/lib/events";
 import { setFeatures } from "@/lib/mapSource";
-import { fetchJson, http } from "@/lib/http";
+import { http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
-import { now } from "@/lib/ntp";
 import { mark } from "@/lib/perf";
 import { eventHoldsMap, variable } from "@/lib/variable";
+import type { AlertRecord } from "@/vrem/types";
 import type { ReportListItem } from "@/lib/types";
 import { inTauri } from "@/lib/env";
+import { netUrl } from "@/vrem/net";
 
 import { isAutoFocusLocked, updateMapBounds } from "@/features/focus/focus";
-import { startReplay, stopReplay } from "@/features/replay/replay";
 
 let mapInitialized = false;
 let polling = false;
-let activeReplayReportId: string | null = null;
-let latestFullReportList: ReportListItem[] = [];
-let replayStateEpoch = 0;
-let seeded = false; // first (empty) fetch must NOT emit a report event
 
 const log = createLogger("report");
 
-// Each report is remembered by id, with a key of what makes it that
-// earthquake: origin time, epicentre, depth and magnitude. An id not seen
-// before is a new report; a seen id whose key has changed is an update (CWA
-// revised it). Only an earthquake under 48 h old is released either way.
-//
-// Not the list's md5: the server hashes the whole station list into it, and
-// the two core nodes stored different station lists for the 2026-08-25 15:00
-// report — tyo1 kept a station CWA later removed — so every switch between
-// them released that report again. And the age limit also keeps out an old
-// id a node whose list lags one report reaches back to. The id list is capped
-// at 200 (oldest evicted).
-const SEEN_LIMIT = 200;
-const FRESH_MS = 48 * 60 * 60 * 1000;
 const REPORT_CACHE_KEY = "cache.report"; // 上次的報告列表，供冷啟動秒開
-const seen = new Map<string, string>();
-
-const reportKey = (r: ReportListItem) => [r.time, r.lat, r.lon, r.depth, r.mag].join("|");
-
-function remember(r: ReportListItem): void {
-  seen.delete(r.id); // re-inserted last, so an update counts as recent
-  seen.set(r.id, reportKey(r));
-  while (seen.size > SEEN_LIMIT) {
-    const oldest = seen.keys().next().value;
-    if (oldest === undefined) break;
-    seen.delete(oldest);
-  }
-}
 
 /**
- * How the list is kept current:
- *
- *   every NEWEST_MS  the newest report alone — ETag-revalidated, so almost
- *                    always a 304 — and a full fetch as soon as it changes
- *   every FULL_MS    the whole list anyway, at start too: a revision of an
- *                    older report changes nothing at the top
- *
- * The newest alone is /api/v2/eq/report without a limit: `?limit=1` is only a
- * redirect to it.
+ * How the list is kept current: a poll on boot and then every minute. The
+ * records themselves arrive live over `/stream` — this poll exists for the
+ * panel (a snapshot on cold boot, and a self-heal for any frame missed while
+ * detached), not for freshness: nothing here can beat the stream, and the
+ * NET's own answer is the whole store snapshot, capped like the stream's.
  */
-const NEWEST_MS = 60_000;
-const FULL_MS = 600_000;
+const REFRESH_MS = 60_000;
 
-/** A report list's body, verbatim, or null on any failure. */
-async function getReportListText(url: string): Promise<string | null> {
-  try {
-    const res = await http.request(url, { timeout: HTTP_TIMEOUT.REPORT });
-    if (!res.ok) log.warn(`地震報告取得失敗（HTTP ${res.status}）：${url}`);
-    return res.ok ? await res.text() : null;
-  } catch (e) {
-    log.warn(`地震報告取得失敗：${url}`, e);
-    return null;
+/**
+ * One VREM record → the row the panel renders.
+ *
+ * `int` stays 0 on purpose: the badge reads "no observed intensity", and that
+ * is the truth — a VREM record carries no town-level observations. The
+ * featured card's "intensidad máxima observada" label above a dash states an
+ * absence; inventing a model number to fill it would put a prediction under
+ * an observation's label. `loc` is the scoping decision's Spanish state name,
+ * falling back to the source's own place string. `sourceUrl` points at the
+ * event's own page at whichever authority published it — a node detection has
+ * none, and its row simply has no button.
+ *
+ * Pure, and exported for the tests that pin the mapping.
+ */
+export function recordToReportItem(record: AlertRecord): ReportListItem {
+  return {
+    id: record.record_id,
+    lat: record.event.location.latitude,
+    lon: record.event.location.longitude,
+    depth: Math.round(record.event.location.depth_km),
+    loc:
+      record.event.place?.state_name_es ??
+      record.event.place?.raw ??
+      `📍 ${record.event.location.latitude.toFixed(2)}, ${record.event.location.longitude.toFixed(2)}`,
+    mag: record.event.magnitude.value,
+    time: Date.parse(record.event.origin_time_utc),
+    int: 0,
+    sourceUrl: sourceUrlOf(record),
+    replayable: false,
+  };
+}
+
+/** The event's page at the authority that published it, if it has one. */
+function sourceUrlOf(record: AlertRecord): string | undefined {
+  for (const s of record.sources) {
+    if (s.source_id === "usgs") {
+      return `https://earthquake.usgs.gov/earthquakes/eventpage/${s.source_event_id}`;
+    }
+    if (s.source_id === "emsc") {
+      return `https://www.emsc-csem.org/Earthquake/earthquake.php?id=${s.source_event_id}`;
+    }
   }
+  return undefined;
 }
 
-const listUrl = () => `https://${HOST.coreApi}/api/v2/eq/report?limit=${REPORT_LIMIT}`;
-const newestUrl = () => `https://${HOST.coreApi}/api/v2/eq/report`;
-
-/** The newest report's body, as last fetched. */
-let lastNewestText = "";
-
-async function checkNewest(): Promise<void> {
-  const text = await getReportListText(newestUrl());
-  if (text === null || text === lastNewestText) return;
-  const first = lastNewestText === "";
-  lastNewestText = text;
-  if (!first) await refresh();
-}
-
-/** The list `refresh` last acted on, verbatim. */
-let lastListText = "";
-
-async function getReportById(id: string): Promise<ReportListItem | null> {
-  return fetchJson<ReportListItem>(`https://${HOST.coreApi}/api/v2/eq/report/${id}`, HTTP_TIMEOUT.REPORT);
+async function fetchRecords(): Promise<AlertRecord[] | null> {
+  const body = await http.json<{ records?: AlertRecord[] }>(netUrl(`/records?limit=${REPORT_LIMIT}`), {
+    timeout: HTTP_TIMEOUT.REPORT,
+    store: false,
+  });
+  return body?.records ?? null;
 }
 
 function reportList(): ReportListItem[] {
   return variable.data.report as ReportListItem[];
-}
-
-/**
- * Replay hides reports that had not happened yet, but the report used to start
- * the replay is five seconds newer than replay.start_time. Keep that one row in
- * the list so its yellow replay frame does not disappear on the next poll.
- */
-function visibleReportList(list: ReportListItem[]): ReportListItem[] {
-  if (!variable.replay.start_time) return list;
-  return list.filter(
-    (item) =>
-      item.time < variable.replay.start_time || item.id === activeReplayReportId,
-  );
-}
-
-function applyVisibleReportList(list: ReportListItem[]): void {
-  variable.data.report = visibleReportList(list) as never[];
 }
 
 function initializeMapLayers() {
@@ -210,7 +194,9 @@ export function reportPointShown(): boolean {
   return plottedReport !== null;
 }
 
-/** Plot a report's town-level intensity points + epicenter cross. */
+/** Plot a record's epicentre. VREM records carry no town-level intensities —
+ *  the town loop below is kept from the upstream shape and honestly draws
+ *  nothing — so this is the epicentre cross, and the camera fit to it. */
 export function showReportPoint(data: ReportListItem | null): void {
   if (!data || !variable.map) return;
   const map = variable.map;
@@ -252,34 +238,19 @@ export function showReportPoint(data: ReportListItem | null): void {
 }
 
 async function refresh() {
-  const text = await getReportListText(listUrl());
+  const records = await fetchRecords();
+  if (!records?.length) return;
 
-  // An unchanged list is the usual answer — the proxy revalidates it with an
-  // ETag and the server says 304 — and nothing below does anything with one:
-  // the panel gets the rows it already shows, the cache the bytes it already
-  // holds, and every id in it has been seen. Stopping here skips re-parsing
-  // the list, re-rendering its rows and re-writing localStorage.
-  if (seeded && text !== null && text === lastListText) return;
-
-  let list: ReportListItem[] | null;
-  try {
-    list = text === null ? null : (JSON.parse(text) as ReportListItem[] | null);
-  } catch {
-    list = null;
+  const list = records.map(recordToReportItem);
+  // 首次載入用 info；之後的更新降為 debug，避免洗版日誌檔。
+  if (list.length !== reportList().length) {
+    if (reportList().length) log.debug(`報告列表更新：${list.length} 筆`);
+    else log.info(`報告列表首次載入：${list.length} 筆`);
   }
-  if (!list) return;
-  lastListText = text!;
-  // 首次載入用 info（里程碑）；之後的更新降為 debug，避免洗版日誌檔。
-  if (seeded) log.debug(`報告列表有變動，共 ${list.length} 筆`);
-  else log.info(`報告列表首次載入，共 ${list.length} 筆`);
   mark("report-loaded");
 
-  // Keep the live response separate from the replay-filtered panel. Persisting
-  // the filtered list used to discard newer reports from the cold-start cache
-  // and made them look newly released after replay ended.
-  latestFullReportList = list;
-  applyVisibleReportList(list);
-  // 立即通知面板刷新，讓列表一載入就顯示（不必等 ReportPanel 的輪詢 tick）。
+  variable.data.report = list as never[];
+  // 立即通知面板刷新，讓列表一載入就顯示。
   events.emit("ReportListUpdate");
   // 寫入快取，供下次冷啟動秒開。
   try {
@@ -288,115 +259,22 @@ async function refresh() {
     /* 配額滿等情況忽略 */
   }
 
-  // First (empty) load: seed the seen ids, DO NOT emit a report event.
-  // Seed oldest→newest so the FIFO evicts genuinely-old reports first.
-  if (!seeded) {
-    seeded = true;
-    [...list].reverse().forEach(remember);
-    // Seed the idle map with the most recent quake's shaking points (legacy sets
-    // cache.last_report on first load WITHOUT emitting ReportRelease). Without
-    // this, the idle RTS handler clears the live station dots and has no report
-    // point to fall back to → a completely blank map ("沒有點").
-    // last_report 仍要留下，之後從「即時測站」切回「地震報告」才有得畫。
-    // 閒置選了即時測站時不畫上地圖；地震進行中仍畫，跟以前一樣。
-    const newestVisibleReport = visibleReportList(list)[0];
-    if (SHOW_REPORT && newestVisibleReport) {
-      const detailEpoch = replayStateEpoch;
-      const detail = await getReportById(newestVisibleReport.id);
-      if (detail && detailEpoch === replayStateEpoch) {
-        variable.cache.last_report = detail;
-        if (idleMap() === "report" || eventHoldsMap()) showReportPoint(detail);
-      }
-    }
-    return;
-  }
-
-  // Afterwards: a new id, or a seen id whose earthquake changed — either for
-  // an earthquake under 48 h old.
-  const changes: { report: ReportListItem; update: boolean }[] = [];
-  for (const r of list) {
-    const before = seen.get(r.id);
-    if (before === reportKey(r)) continue;
-    remember(r);
-    const update = before !== undefined;
-    const fresh = now() - r.time < FRESH_MS;
-    // Named in the log, so the next "why did this report pop up" has an answer.
-    log.info(
-      `${update ? "報告修正" : "新報告"} ${r.id}｜${r.loc} M${r.mag} 深 ${r.depth} km${fresh ? "" : "｜發震超過 48 小時，不發布"}`,
-    );
-    if (fresh) changes.push({ report: r, update });
-  }
-
-  // Remember live arrivals while replaying so they do not become false "new"
-  // reports afterwards, but never surface live report alerts in replay mode.
-  if (variable.replay.start_time) return;
-
-  const target = changes[0]; // list is newest-first
-  if (!target || !SHOW_REPORT) return;
-
-  const detailEpoch = replayStateEpoch;
-  const detail = await getReportById(target.report.id);
-  if (detail && detailEpoch === replayStateEpoch && !variable.replay.start_time) {
-    events.emit("ReportRelease", { data: detail, update: target.update });
+  // Seed the idle map with the newest record's point, the way the legacy list
+  // seeded its newest report: cache.last_report stays, so switching the idle
+  // map back to reports has something to draw.
+  const newest = list[0];
+  if (SHOW_REPORT && newest) {
+    variable.cache.last_report = newest;
+    if (idleMap() === "report" || eventHoldsMap()) showReportPoint(newest);
   }
 }
 
-/**
- * An update being shown until its announcement ends. While it is set it is
- * `last_report`, so an RTS alert or EEW that takes the map over hands it back
- * to the update if it is still being read; after that, the latest report
- * returns.
- */
-let updateOnShow: string | null = null;
-
-async function endUpdate(id: string): Promise<void> {
-  if (updateOnShow !== id) return; // a later report has taken over
-  updateOnShow = null;
-  const latest = latestFullReportList[0];
-  if (!latest || latest.id === id) return; // the update is the latest report
-  const detail = await getReportById(latest.id);
-  if (!detail || updateOnShow !== null) return;
-  variable.cache.last_report = detail;
-  // Redrawn by the RTS handler, which shows the report only while the map
-  // is not taken by an alert.
-  events.emit("DataRts", { info: { type: variable.play_mode }, data: variable.data.rts });
-}
-
-function onReportRelease(ans: { data: ReportListItem; update?: boolean }) {
-  updateOnShow = ans.update ? ans.data.id : null;
-  if (SHOW_REPORT) {
-    variable.cache.last_report = ans.data;
-    // 閒置且改看即時測站時，新報告不蓋上地圖（列表照常）。
-    // 地震進行中仍畫，下一幀 RTS 會清掉，跟以前一樣。
-    if (idleMap() === "report" || eventHoldsMap()) showReportPoint(ans.data);
-  }
-  const data = ans.data;
-  if (data.trem && Math.abs(data.trem - variable.cache.intensity.time) < 15000) {
-    variable.cache.intensity.time = 0;
-    variable.cache.intensity.max = 0;
-  }
-}
-
-/** Open the CWA / TREM web page for a report. */
+/** Open the event's own page at the authority that published it. A record
+ *  with no source page (a node detection) has no button to get here. */
 export function openReportUrl(item: ReportListItem): void {
-  const reportId = item.id.replace(`-${item.id.split("-")[1]}`, "");
-  const url = item.trem
-    ? `https://api.exptech.dev/file/trem_info.html?id=${item.trem}`
-    : `https://www.cwa.gov.tw/V8/C/E/EQ/EQ${reportId}.html`;
-  if (inTauri) void openExternal(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
-}
-
-/** Toggle replay of a report's time window (mirrors the list replay button). */
-export function replayReport(item: ReportListItem): void {
-  const time = item.time - 5000;
-  const wasActive = activeReplayReportId === item.id && variable.replay.start_time === time;
-  stopReplay();
-  if (!wasActive) startReplay(time, item.id);
-}
-
-export function getActiveReplayReportId(): string | null {
-  return variable.replay.start_time ? activeReplayReportId : null;
+  if (!item.sourceUrl) return;
+  if (inTauri) void openExternal(item.sourceUrl);
+  else window.open(item.sourceUrl, "_blank", "noopener,noreferrer");
 }
 
 export function getReports(): ReportListItem[] {
@@ -411,7 +289,6 @@ export function initReport(): void {
     if (cached && !variable.data.report.length) {
       const list = JSON.parse(cached) as ReportListItem[];
       if (Array.isArray(list) && list.length) {
-        latestFullReportList = list;
         variable.data.report = list as never[];
         events.emit("ReportListUpdate");
       }
@@ -422,27 +299,16 @@ export function initReport(): void {
 
   // The report LIST is independent of the map — poll immediately so the panel
   // populates even if the basemap is slow to load. showReportPoint() safely
-  // no-ops until variable.map exists, and the epicenter map layers are added
+  // no-ops until variable.map exists, and the epicentre map layers are added
   // when MapLoad fires.
   if (!polling) {
     polling = true;
     void refresh();
-    void checkNewest();
-    setInterval(() => void checkNewest(), NEWEST_MS);
-    setInterval(() => void refresh(), FULL_MS);
+    setInterval(() => void refresh(), REFRESH_MS);
   }
   events.on("MapLoad", () => {
     if (mapInitialized) return;
     mapInitialized = true;
     initializeMapLayers();
-  });
-  events.on("ReportRelease", (ans) => onReportRelease(ans));
-  events.on("ReportSpeechEnd", ({ id }) => void endUpdate(id));
-  events.on("ReplayStateChange", ({ active, reportId }) => {
-    replayStateEpoch++;
-    activeReplayReportId = active ? (reportId ?? null) : null;
-    const source = latestFullReportList.length ? latestFullReportList : [...reportList()];
-    applyVisibleReportList(source);
-    events.emit("ReportListUpdate");
   });
 }

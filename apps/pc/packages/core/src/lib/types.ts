@@ -69,6 +69,12 @@ export interface ReportListItem {
   int?: number;
   /** content fingerprint from the report list — used to detect new reports */
   md5?: string;
+  /** The event's own page at the authority that published it (USGS/EMSC),
+   *  when one exists. A node detection has none and its row shows no button. */
+  sourceUrl?: string;
+  /** False for rows a replay cannot honour (VREM records: HTTP replay has no
+   *  source). The panel hides its replay control for them. */
+  replayable?: boolean;
   list?: Record<string, { int: number; town: Record<string, { int: number; lon: number; lat: number }> }>;
 }
 

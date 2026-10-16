@@ -4,12 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { IntensityBadge } from "@/components/IntensityBadge";
 import { extractLocation, formatReportTime } from "@/domain/utils";
 import { useRerenderOn } from "@/hooks/useTremEvent";
-import {
-  getActiveReplayReportId,
-  getReports,
-  openReportUrl,
-  replayReport,
-} from "@/features/report/report";
+import { getReports, openReportUrl } from "@/features/report/report";
 import type { ReportListItem } from "@/lib/types";
 import { variable } from "@/lib/variable";
 import { t } from "@/vrem/i18n";
@@ -73,7 +68,7 @@ function FeaturedReport({ report }: { report: ReportListItem }) {
     <div
       className={cn(
         "legacy-report-card legacy-report-featured",
-        isReplayActive(report) && "legacy-report-flashing",
+        false && "legacy-report-flashing",
       )}
     >
       <div className="legacy-report-featured-content">
@@ -112,7 +107,7 @@ function CompactReportRow({ item }: { item: ReportListItem }) {
     <div
       className={cn(
         "legacy-report-card flex items-center gap-2",
-        isReplayActive(item) && "legacy-report-flashing",
+        false && "legacy-report-flashing",
       )}
     >
       <IntensityBadge
@@ -142,20 +137,18 @@ function CompactReportRow({ item }: { item: ReportListItem }) {
 function ReportActions({ item }: { item: ReportListItem }) {
   return (
     <div className="legacy-report-actions">
-      <button type="button" onClick={() => openReportUrl(item)}>
-        {item.trem ? t("ui.reports.detect") : t("ui.reports.report")}
-      </button>
-      <button type="button" onClick={() => replayReport(item)}>
-        {t("ui.reports.replay")}
-      </button>
+      {/* The event page exists only where an authority published one (USGS,
+       * EMSC). A node detection has no page, and a button that opens nothing
+       * is not a feature. */}
+      {item.sourceUrl ? (
+        <button type="button" onClick={() => openReportUrl(item)}>
+          {t("ui.reports.report")}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 function isNumbered(item: ReportListItem): boolean {
   return !item.id.split("-")[0]?.includes("000");
-}
-
-function isReplayActive(item: ReportListItem): boolean {
-  return getActiveReplayReportId() === item.id;
 }
