@@ -10,9 +10,10 @@
 //                per city: strLen+utf8 name | numTowns
 //                per town: strLen+utf8 name | code(varint) | lat(f64) | lon(f64)
 //                (unused site/area fields are dropped — no code reads them.)
-//   box.bin    : version | scale(100) | numFeatures
-//                per feature: ID(varint) | numPoints | points of lon,lat varints
-//                of round(coord*scale) (Taiwan coords are positive, 2 decimals).
+//   box.bin    : v2: version | scale(100) | numFeatures
+//                per feature: ID(varint) | numPoints | points of lon,lat as
+//                zigzag-signed varints of round(coord*scale)
+//                (v1 assumed positive coords — Taiwan-only; still decodable).
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -94,12 +95,23 @@ function encodeRegion() {
   return { name: "region", jsonBytes: jsonBytes(json), binBytes: buf.length };
 }
 
+function pushZigzag(arr, n) {
+  // Signed → varint (protobuf zigzag): 0,-1,1,-2,2 … Negative coordinates
+  // (Venezuela spans lon −73.4…−59.8) are unrepresentable as plain varints —
+  // the first attempt of this encoder assumed "Taiwan coords are positive".
+  const z = n < 0 ? -n * 2 - 1 : n * 2;
+  pushVarint(arr, z);
+}
+
 function encodeBox() {
   const json = JSON.parse(readFileSync(resolve(DATA, "box.json"), "utf8"));
   const SCALE = 100;
   const feats = json.features;
   const out = [];
-  pushVarint(out, 1);
+  // Version 2: coordinates are zigzag-signed varints. (Version 1 assumed
+  // positive coords; any pre-Venezuela box.bin decodes unchanged via the v1
+  // branch in decodeBox.)
+  pushVarint(out, 2);
   pushVarint(out, SCALE);
   pushVarint(out, feats.length);
   for (const f of feats) {
@@ -110,8 +122,8 @@ function encodeBox() {
       const li = Math.round(lon * SCALE);
       const la = Math.round(lat * SCALE);
       if (li / SCALE !== lon || la / SCALE !== lat) throw new Error(`box lossy ${lon},${lat}`);
-      pushVarint(out, li);
-      pushVarint(out, la);
+      pushZigzag(out, li);
+      pushZigzag(out, la);
     }
   }
   const buf = Uint8Array.from(out);
