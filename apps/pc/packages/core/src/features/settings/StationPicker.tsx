@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+import { t } from "@/vrem/i18n";
+
 export interface TownStations {
   town: string;
   ids: string[];
@@ -72,7 +74,7 @@ export function StationPicker({
   if (!tree.length) {
     return (
       <div className="settings-row">
-        <span className="settings-label">測站清單載入中，請稍後再開啟設定</span>
+        <span className="settings-label">{t("ui.picker.loading")}</span>
       </div>
     );
   }
@@ -86,7 +88,7 @@ export function StationPicker({
 
   return (
     <div className="settings-row station-row">
-      <span className="settings-label">測站</span>
+      <span className="settings-label">{t("ui.picker.station")}</span>
       <button
         ref={field}
         type="button"
@@ -95,7 +97,7 @@ export function StationPicker({
         aria-expanded={!!place}
         onClick={(event) => setPlace(place ? null : placeBy(event.currentTarget))}
       >
-        <span>{path.length ? path.join(" › ") : "請選擇"}</span>
+        <span>{path.length ? path.join(" › ") : t("ui.picker.placeholder")}</span>
         <ChevronDown aria-hidden />
       </button>
       {place && (
@@ -248,7 +250,7 @@ function StationMenu({
       ref={menu}
       className="station-menu"
       role="dialog"
-      aria-label="選擇測站"
+      aria-label={t("ui.picker.title")}
       style={
         {
           left: place.left,
@@ -260,8 +262,8 @@ function StationMenu({
       }
       onKeyDown={onKeyDown}
     >
-      <div className="station-menu-column" role="group" aria-label="縣市">
-        <h3>縣市</h3>
+      <div className="station-menu-column" role="group" aria-label={t("ui.picker.city")}>
+        <h3>{t("ui.picker.city")}</h3>
         {tree.map((c) => (
           <button
             key={c.city}
@@ -278,24 +280,24 @@ function StationMenu({
         ))}
       </div>
       {city && (
-        <div className="station-menu-column" role="group" aria-label="鄉鎮市區">
-          <h3>鄉鎮市區</h3>
-          {towns.map((t) => {
-            const more = t.ids.length > 1;
+        <div className="station-menu-column" role="group" aria-label={t("ui.picker.town")}>
+          <h3>{t("ui.picker.town")}</h3>
+          {towns.map((tw) => {
+            const more = tw.ids.length > 1;
             return (
               <button
-                key={t.town}
+                key={tw.town}
                 type="button"
                 data-col={1}
-                className={t.town === town ? "is-open" : undefined}
-                aria-expanded={more ? t.town === town : undefined}
-                aria-current={city === here?.city && t.town === here.town}
-                onClick={() => pickTown(t)}
+                className={tw.town === town ? "is-open" : undefined}
+                aria-expanded={more ? tw.town === town : undefined}
+                aria-current={city === here?.city && tw.town === here.town}
+                onClick={() => pickTown(tw)}
               >
-                <span>{t.town}</span>
+                <span>{tw.town}</span>
                 {more && (
                   <small>
-                    {t.ids.length} 站
+                    {t("ui.picker.count", { n: tw.ids.length })}
                     <ChevronRight aria-hidden />
                   </small>
                 )}
@@ -305,8 +307,8 @@ function StationMenu({
         </div>
       )}
       {ids.length > 1 && (
-        <div className="station-menu-column" role="group" aria-label="測站">
-          <h3>測站</h3>
+        <div className="station-menu-column" role="group" aria-label={t("ui.picker.station")}>
+          <h3>{t("ui.picker.station")}</h3>
           {ids.map((id) => (
             <button key={id} type="button" data-col={2} aria-current={id === value} onClick={() => onPick(id)}>
               <span>{id}</span>

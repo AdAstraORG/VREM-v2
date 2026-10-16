@@ -12,11 +12,12 @@ import { search_loc_name } from "@/domain/utils";
 import { STATION_CACHE_KEY } from "@/features/data/resource";
 import { preview } from "@/lib/audioClient";
 import { loadConfig, onConfigUpdated, resetConfig, writeConfig } from "@/lib/config";
-import { AUDIO } from "@/lib/constants";
+import { AUDIO, INTENSITY_LIST } from "@/lib/constants";
 import { inTauri } from "@/lib/env";
 import { exportLogs } from "@/lib/logStore";
 import type { IdleMap, Station, TremConfig } from "@/lib/types";
 import { versionLabel } from "@/lib/version";
+import { t } from "@/vrem/i18n";
 
 import { StationPicker, type CityStations } from "./StationPicker";
 
@@ -38,47 +39,47 @@ import { StationPicker, type CityStations } from "./StationPicker";
  * forward, starting with the system, updating itself.
  */
 const TABS = [
-  { id: "general", label: "一般", icon: SlidersHorizontal },
-  { id: "alerts", label: "警報", icon: BellRing },
-  { id: "sound", label: "音效", icon: Volume2 },
-  { id: "about", label: "關於", icon: Info },
+  { id: "general", label: t("ui.settings.tab.general"), icon: SlidersHorizontal },
+  { id: "alerts", label: t("ui.settings.tab.alerts"), icon: BellRing },
+  { id: "sound", label: t("ui.settings.tab.sound"), icon: Volume2 },
+  { id: "about", label: t("ui.settings.tab.about"), icon: Info },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 /** The sound effects by group: [config key, name, when it plays, clip]. */
 const SOUNDS: [string, [string, string, string, string][]][] = [
   [
-    "地震預警",
+    t("ui.settings.sounds.group.eew"),
     [
-      ["sound-effects-EEW", "地震預警", "收到地震預警時", AUDIO.EEW],
-      ["sound-effects-EEW2", "緊急地震速報", "預警升級為警報時", AUDIO.ALERT],
-      ["sound-effects-Update", "預警更新", "預警內容更新時", AUDIO.UPDATE],
+      ["sound-effects-EEW", t("ui.settings.sounds.eew.label"), t("ui.settings.sounds.eew.when"), AUDIO.EEW],
+      ["sound-effects-EEW2", t("ui.settings.sounds.eew2.label"), t("ui.settings.sounds.eew2.when"), AUDIO.ALERT],
+      ["sound-effects-Update", t("ui.settings.sounds.update.label"), t("ui.settings.sounds.update.when"), AUDIO.UPDATE],
     ],
   ],
   [
-    "地震檢知",
+    t("ui.settings.sounds.group.detect"),
     [
-      ["sound-effects-Shindo0", "檢知・弱", "測站偵測到搖晃", AUDIO.SHINDO0],
-      ["sound-effects-Shindo1", "檢知・中", "測站震度 2 以上", AUDIO.SHINDO1],
-      ["sound-effects-Shindo2", "檢知・強", "測站震度 4 以上", AUDIO.SHINDO2],
-      ["sound-effects-PGA1", "加速度・中", "測站加速度超過 8 gal", AUDIO.PGA1],
-      ["sound-effects-PGA2", "加速度・強", "測站加速度超過 200 gal", AUDIO.PGA2],
+      ["sound-effects-Shindo0", t("ui.settings.sounds.shindo0.label"), t("ui.settings.sounds.shindo0.when"), AUDIO.SHINDO0],
+      ["sound-effects-Shindo1", t("ui.settings.sounds.shindo1.label"), t("ui.settings.sounds.shindo1.when", { roman: INTENSITY_LIST[2] }), AUDIO.SHINDO1],
+      ["sound-effects-Shindo2", t("ui.settings.sounds.shindo2.label"), t("ui.settings.sounds.shindo2.when", { roman: INTENSITY_LIST[4] }), AUDIO.SHINDO2],
+      ["sound-effects-PGA1", t("ui.settings.sounds.pga1.label"), t("ui.settings.sounds.pga1.when"), AUDIO.PGA1],
+      ["sound-effects-PGA2", t("ui.settings.sounds.pga2.label"), t("ui.settings.sounds.pga2.when"), AUDIO.PGA2],
     ],
   ],
   [
-    "報告",
+    t("ui.settings.sounds.group.report"),
     [
-      ["sound-effects-PAlert", "震度速報", "收到震度速報或長週期地震動時", AUDIO.INTENSITY],
-      ["sound-effects-Report", "地震報告", "收到地震報告時", AUDIO.REPORT],
+      ["sound-effects-PAlert", t("ui.settings.sounds.intensity.label"), t("ui.settings.sounds.intensity.when"), AUDIO.INTENSITY],
+      ["sound-effects-Report", t("ui.settings.sounds.report.label"), t("ui.settings.sounds.report.when"), AUDIO.REPORT],
     ],
   ],
 ];
 
 const WINDOW_EVENTS: [string, string][] = [
-  ["show-window-eew", "地震預警"],
-  ["show-window-detect", "地震檢知"],
-  ["show-window-rts-intensity", "震度速報"],
-  ["show-window-report", "地震報告"],
+  ["show-window-eew", t("ui.settings.windowevent.eew")],
+  ["show-window-detect", t("ui.settings.windowevent.detect")],
+  ["show-window-rts-intensity", t("ui.settings.windowevent.rts.intensity")],
+  ["show-window-report", t("ui.settings.windowevent.report")],
 ];
 
 const REPO = "https://github.com/ExpTechTW/TREM-Lite";
@@ -135,12 +136,12 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
   const stationTree = useMemo(() => stationsByPlace(stationData, station, regionLoaded), [stationData, station, regionLoaded]);
 
   if (!config) {
-    return <div className="settings-loading">載入中…</div>;
+    return <div className="settings-loading">{t("ui.settings.loading")}</div>;
   }
 
   const save = (next: TremConfig) => {
     setConfig(next);
-    void writeConfig(next).catch((error) => setStatus(`儲存失敗：${String(error)}`));
+    void writeConfig(next).catch((error) => setStatus(t("ui.settings.save.failed", { error: String(error) })));
   };
   const check = (key: string) => !!config["check-box"][key];
   const setCheck = (key: string, value: boolean) =>
@@ -157,37 +158,37 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
       if (inTauri) await (on ? enableAutostart() : disableAutostart());
       setCheck("other-auto-start", on);
     } catch (error) {
-      setStatus(`開機啟動設定失敗：${String(error)}`);
+      setStatus(t("ui.settings.autostart.failed", { error: String(error) }));
     }
   };
 
   const checkUpdate = async () => {
-    setStatus("正在檢查更新…");
+    setStatus(t("ui.settings.checking"));
     try {
       const progress = new Channel<{ downloaded: number; total: number | null }>();
       progress.onmessage = ({ downloaded, total }) =>
-        setStatus(`下載更新中…${total ? ` ${Math.round((downloaded / total) * 100)}%` : ""}`);
+        setStatus(t("ui.settings.downloading", { progress: total ? ` ${Math.round((downloaded / total) * 100)}%` : "" }));
       const result = await invoke<{ status: "upToDate"; current: string } | { status: "staged"; version: string }>(
         "update_check",
         { onProgress: progress },
       );
       setStatus(
         result.status === "staged"
-          ? `已下載 ${versionLabel(result.version)}，下次啟動時更新`
-          : `已是最新版本（${versionLabel(result.current)}）`,
+          ? t("ui.settings.update.staged", { version: versionLabel(result.version) })
+          : t("ui.settings.uptodate", { version: versionLabel(result.current) }),
       );
     } catch (error) {
-      setStatus(`檢查更新失敗：${String(error)}`);
+      setStatus(t("ui.settings.update.failed", { error: String(error) }));
     }
   };
 
   const copyInfo = async () => {
-    const text = `TREM Lite ${version || "(web)"}\n${system || navigator.userAgent}`;
+    const text = `VREM ${version || "(web)"}\n${system || navigator.userAgent}`;
     try {
       await navigator.clipboard.writeText(text);
-      setStatus("已複製版本資訊");
+      setStatus(t("ui.settings.copied"));
     } catch {
-      setStatus("複製失敗");
+      setStatus(t("ui.settings.copy.failed"));
     }
   };
 
@@ -197,12 +198,12 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
       try {
         await invoke("logs_open");
       } catch {
-        setStatus("無法開啟日誌資料夾");
+        setStatus(t("ui.settings.folder.failed"));
       }
       return;
     }
     const text = await exportLogs();
-    if (!text) return setStatus("還沒有日誌");
+    if (!text) return setStatus(t("ui.settings.logs.none"));
     const d = new Date();
     const two = (n: number) => String(n).padStart(2, "0");
     const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
@@ -216,14 +217,14 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
   const reset = async () => {
     setConfirmReset(false);
     setConfig(await resetConfig());
-    setStatus("已還原預設設定");
+    setStatus(t("ui.settings.reset.done"));
   };
 
   return (
     <div className={onClose ? "settings-shell is-embedded" : "settings-shell"}>
       <aside className="settings-sidebar" data-tauri-drag-region>
         <div className="settings-brand" data-tauri-drag-region>
-          TREM Lite
+          {t("ui.settings.brand")}
         </div>
         <nav>
           {TABS.map(({ id, label, icon: Icon }) => (
@@ -245,17 +246,17 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
           <h1 data-tauri-drag-region>{TABS.find((t) => t.id === tab)?.label}</h1>
           {onClose ? (
             <div className="settings-window-controls">
-              <button type="button" aria-label="關閉" onClick={onClose}>
+              <button type="button" aria-label={t("ui.settings.close")} onClick={onClose}>
                 <X />
               </button>
             </div>
           ) : (
             inTauri && (
               <div className="settings-window-controls">
-                <button type="button" aria-label="最小化" onClick={() => void getCurrentWindow().minimize()}>
+                <button type="button" aria-label={t("ui.settings.minimize")} onClick={() => void getCurrentWindow().minimize()}>
                   <Minus />
                 </button>
-                <button type="button" aria-label="關閉" onClick={() => void getCurrentWindow().close()}>
+                <button type="button" aria-label={t("ui.settings.close")} onClick={() => void getCurrentWindow().close()}>
                   <X />
                 </button>
               </div>
@@ -266,36 +267,36 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
         <div className="settings-scroll">
           {tab === "general" && (
             <>
-              <Group title="我的測站" note="主畫面顯示這個測站的即時震度與加速度。">
+              <Group title={t("ui.settings.station.group")} note={t("ui.settings.station.note")}>
                 <StationPicker
                   tree={stationTree}
                   value={station}
                   onPick={(id) => save({ ...config, "realtime-station-id": id })}
                 />
               </Group>
-              <Group title="地圖">
+              <Group title={t("ui.settings.group.map")}>
                 <Select
-                  label="無地震時顯示"
-                  hint="沒有地震預警、檢知或震度速報時，地圖上預設看到的內容"
+                  label={t("ui.settings.idle.label")}
+                  hint={t("ui.settings.idle.hint")}
                   value={config["idle-map"] === "rts" ? "rts" : "report"}
                   options={[
-                    ["report", "地震報告"],
-                    ["rts", "即時測站（RTS）"],
+                    ["report", t("ui.settings.idle.report")],
+                    ["rts", t("ui.settings.idle.rts")],
                   ]}
                   onChange={(value) => save({ ...config, "idle-map": value })}
                 />
                 <Toggle
-                  label="自動縮放到事件"
-                  hint="有地震預警、檢知或報告時，地圖自動移到相關區域"
+                  label={t("ui.settings.autozoom.label")}
+                  hint={t("ui.settings.autozoom.hint")}
                   checked={!check("graphics-block-auto-zoom")}
                   onChange={(on) => setCheck("graphics-block-auto-zoom", !on)}
                 />
               </Group>
               {inTauri && (
-                <Group title="系統">
+                <Group title={t("ui.settings.group.system")}>
                   <Toggle
-                    label="開機時自動啟動"
-                    hint="登入後在背景啟動，縮在系統匣"
+                    label={t("ui.settings.autostart.label")}
+                    hint={t("ui.settings.autostart.hint")}
                     checked={check("other-auto-start")}
                     onChange={(on) => void toggleAutostart(on)}
                   />
@@ -307,16 +308,16 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
           {tab === "alerts" && (
             <>
               {inTauri && (
-                <Group title="跳出主視窗" note="主視窗縮小或隱藏時，發生以下事件會把它叫回前景。">
+                <Group title={t("ui.settings.group.front")} note={t("ui.settings.group.front.note")}>
                   {WINDOW_EVENTS.map(([key, label]) => (
                     <Toggle key={key} label={label} checked={check(key)} onChange={(on) => setCheck(key, on)} />
                   ))}
                 </Group>
               )}
-              <Group title="語音">
+              <Group title={t("ui.settings.group.speech")}>
                 <Toggle
-                  label="語音播報"
-                  hint="朗讀地震預警、震度速報與地震報告的內容"
+                  label={t("ui.settings.tts.label")}
+                  hint={t("ui.settings.tts.hint")}
                   checked={check("other-tts")}
                   onChange={(on) => setCheck("other-tts", on)}
                 />
@@ -342,77 +343,77 @@ export function SettingsApp({ onClose }: { onClose?: () => void }) {
 
           {tab === "about" && (
             <>
-              <Group title="版本" note={inTauri ? "新版本會在背景自動下載。" : undefined}>
-                <Row label="TREM Lite">
+              <Group title={t("ui.settings.group.version")} note={inTauri ? t("ui.settings.version.note") : undefined}>
+                <Row label={t("ui.settings.brand")}>
                   <div className="settings-actions">
-                    <span className="settings-value">{version || "網頁版"}</span>
+                    <span className="settings-value">{version || t("ui.settings.version.web")}</span>
                     {inTauri && (
                       <button type="button" onClick={() => void checkUpdate()}>
-                        檢查更新
+                        {t("ui.settings.check.update")}
                       </button>
                     )}
                   </div>
                 </Row>
                 {inTauri && (
                   <Toggle
-                    label="自動重新啟動以完成更新"
-                    hint="新版本下載後，在沒有地震事件時自動重新啟動並套用；關閉則等下次開啟時套用"
+                    label={t("ui.settings.autorestart.label")}
+                    hint={t("ui.settings.autorestart.hint")}
                     checked={check("update-auto-restart")}
                     onChange={(on) => setCheck("update-auto-restart", on)}
                   />
                 )}
                 {system && (
-                  <Row label="系統">
+                  <Row label={t("ui.settings.system.row")}>
                     <span className="settings-value">{system}</span>
                   </Row>
                 )}
-                <Row label="回報問題時附上版本與系統">
+                <Row label={t("ui.settings.copyinfo.row")}>
                   <button type="button" onClick={() => void copyInfo()}>
                     <Copy aria-hidden />
-                    複製
+                    {t("ui.settings.copy")}
                   </button>
                 </Row>
-                <Row label={inTauri ? "日誌（最近 7 天，每小時一份）" : "日誌（存在這個瀏覽器，最近 7 天內）"}>
+                <Row label={inTauri ? t("ui.settings.logs.desktop") : t("ui.settings.logs.web")}>
                   <button type="button" onClick={() => void openLogs()}>
                     {inTauri ? <FolderOpen aria-hidden /> : <Download aria-hidden />}
-                    {inTauri ? "開啟資料夾" : "下載"}
+                    {inTauri ? t("ui.settings.folder.open") : t("ui.settings.download")}
                   </button>
                 </Row>
               </Group>
-              <Group title="資料來源">
-                <Row label="地震預警、地震報告">
-                  <span className="settings-value">交通部中央氣象署</span>
+              <Group title={t("ui.settings.group.sources")}>
+                <Row label={t("ui.settings.sources.alerts.label")}>
+                  <span className="settings-value">{t("ui.settings.sources.alerts.value")}</span>
                 </Row>
-                <Row label="即時測站、震度速報">
-                  <span className="settings-value">ExpTech Studio（TREM 測站網）</span>
+                <Row label={t("ui.settings.sources.stations.label")}>
+                  <span className="settings-value">{t("ui.settings.sources.stations.value")}</span>
                 </Row>
               </Group>
-              <Group title="連結">
-                <Row label="原始碼與問題回報">
+              <Group title={t("ui.settings.group.links")}>
+                <Row label={t("ui.settings.links.source")}>
                   <a href={REPO} target="_blank" rel="noreferrer">
                     GitHub
                   </a>
                 </Row>
-                <Row label="貢獻者">
+                <Row label={t("ui.settings.group.contributors")}>
                   <a href={`${REPO}/graphs/contributors`} target="_blank" rel="noreferrer">
-                    查看
+                    {t("ui.settings.contributors.view")}
                   </a>
                 </Row>
               </Group>
-              <Group title="還原">
-                <Row label="將所有設定還原為預設值">
+              <Group title={t("ui.settings.group.reset")}>
+                <Row label={t("ui.settings.reset.row")}>
                   {confirmReset ? (
                     <div className="settings-actions">
                       <button type="button" onClick={() => setConfirmReset(false)}>
-                        取消
+                        {t("ui.settings.reset.cancel")}
                       </button>
                       <button type="button" className="is-danger" onClick={() => void reset()}>
-                        確定還原
+                        {t("ui.settings.reset.confirm")}
                       </button>
                     </div>
                   ) : (
                     <button type="button" className="is-danger" onClick={() => setConfirmReset(true)}>
-                      還原預設
+                      {t("ui.settings.reset.button")}
                     </button>
                   )}
                 </Row>
@@ -449,7 +450,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       className="settings-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="設定"
+      aria-label={t("ui.settings.title")}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -484,7 +485,7 @@ function PreviewButton({ sound }: { sound: string }) {
   return (
     <button type="button" className="settings-preview" onClick={() => preview(sound)}>
       <Play aria-hidden />
-      試聽
+      {t("ui.settings.preview")}
     </button>
   );
 }
