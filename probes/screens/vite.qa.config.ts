@@ -14,7 +14,7 @@
  *   (from apps/pc/apps/web)
  */
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { createReadStream, existsSync, statSync } from "node:fs";
 import type { Plugin } from "vite";
