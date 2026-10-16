@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "note": "Saved USGS all_hour-shaped feed holding the 2018 Carúpano M7.3, exactly as the API returned it on 2026-10-13 (fdsnws event service, us1000gez7). Used by net/test and the --replay mode so the B2 exit is deterministic.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 7.3,
+        "place": "40 km ENE of Carúpano, Venezuela",
+        "time": 1534887107600,
+        "updated": 1782699749627,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us1000gez7",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us1000gez7&format=geojson",
+        "felt": 1173,
+        "cdi": 7.5,
+        "mmi": 6.105,
+        "alert": "yellow",
+        "status": "reviewed",
+        "tsunami": 1,
+        "sig": 1570,
+        "net": "us",
+        "code": "1000gez7",
+        "ids": ",at00pdtygt,pt18233000,us1000gez7,",
+        "sources": ",at,pt,us,",
+        "types": ",dyfi,finite-fault,general-text,ground-failure,impact-link,impact-text,losspager,moment-tensor,origin,phase-data,poster,shakemap,",
+        "nst": null,
+        "dmin": 1.822,
+        "rms": 1.1,
+        "gap": 15,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 7.3 - 40 km ENE of Carúpano, Venezuela"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-62.9019, 10.7731, 146.82]
+      },
+      "id": "us1000gez7"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "normalised_by": "tool/replay/verify.ts",
+  "records": [
+    {
+      "schema_version": 3,
+      "record_id": "",
+      "kind": "authoritative-event",
+      "status": "confirmed",
+      "event": {
+        "origin_time_utc": "2018-08-21T21:31:47.600Z",
+        "location": {
+          "latitude": 10.7731,
+          "longitude": -62.9019,
+          "depth_km": 146.82,
+          "depth_constrained": false
+        },
+        "magnitude": {
+          "value": 7.3,
+          "type": "mww",
+          "uncalibrated": false,
+          "provenance": {
+            "kind": "source",
+            "source_ref": "usgs:us1000gez7"
+          },
+          "raw": [
+            {
+              "source_id": "usgs",
+              "value": 7.3,
+              "type": "mww"
+            }
+          ]
+        },
+        "place": {
+          "raw": "40 km ENE of Carúpano, Venezuela",
+          "scope_class": "venezuela-offshore",
+          "state_code": "VE-R",
+          "state_name_es": "Sucre",
+          "nearest_state_km": 17.4
+        }
+      },
+      "sources": [
+        {
+          "source_id": "usgs",
+          "source_event_id": "us1000gez7",
+          "retrieved_at_utc": "",
+          "freshness": "live",
+          "role": "anchor"
+        }
+      ],
+      "derived": {},
+      "issued_at_utc": ""
+    }
+  ]
+}

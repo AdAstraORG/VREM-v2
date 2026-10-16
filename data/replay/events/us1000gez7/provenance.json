@@ -1,0 +1,20 @@
+{
+  "provenance_version": 1,
+  "event_id": "us1000gez7",
+  "source_id": "usgs",
+  "upstream_url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us1000gez7&format=geojson",
+  "upstream_url_note": "the `detail` URL the response itself carries for this event",
+  "fetched_at_utc": "2026-10-13T00:00:00Z",
+  "fetched_at_precision": "day",
+  "etag": null,
+  "last_modified": null,
+  "validators_note": "The body was preserved; the response headers were not. Recorded as absent rather than invented: an ETag or Last-Modified here means it was read off the real response, never reconstructed. Later entries must carry the real validators.",
+  "retrieved_by": "the Phase-1 feed work (B2); the saved body's own note reads 'exactly as the API returned it on 2026-10-13 (fdsnws event service, us1000gez7)'",
+  "origin": "net/test/fixtures/usgs-2018-carupano.json — byte-exact copy, so the net suite and this catalog replay the same bytes",
+  "sha256": "669e4db06b5e9ed692713f3d8e41b5c4a29b3256d7d281380063bf7f1fd44e0e",
+  "content": {
+    "event": "Carúpano 2018 M7.3, intermediate depth (146.8 km), 2018-08-21",
+    "features": 1,
+    "why_curated": "The Phase-1/2 exit event: real upstream bytes for a real damaging Venezuelan earthquake, USGS intensity fields intact (mmi 6.1, cdi 7.5, felt 1173) — the fixed input the NET's --replay path is proven against, now with provenance."
+  }
+}

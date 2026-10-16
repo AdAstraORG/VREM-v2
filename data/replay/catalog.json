@@ -1,0 +1,24 @@
+{
+  "catalog_version": 1,
+  "_what": "The replay/verification catalog: curated upstream responses with provenance, replayed through the NET's real --replay path and compared against goldens, so anyone can audit what the system would have said, and when (Phase 4). Entries are single events; each carries its own provenance.json beside its feed.",
+  "_verify": "bun tool/replay/verify.ts — verify every entry: provenance and hash checks, then the real NET replayed end to end by the tool/replay/verify.ts harness, goldens compared after run-stamps are normalised. Exit 0 = the catalog holds. This is the command the gate runs (tool/verify.sh, suite 'replay catalog').",
+  "_update": "bun tool/replay/verify.ts --update — rebuild the goldens after an intentional change to the NET's normalisation. A golden is a published claim about what the system said: review its diff like code, never regenerate to make a red gate green.",
+  "_harness": "The verify boots the real NET in-process with --replay on argv and a loopback-only fetch: live upstreams cannot interleave, and the push publisher cannot publish (its fallback is the public ntfy.sh — a gate run must never publish anything). The store therefore holds exactly what the replay put there, which is what the /stream snapshot returns.",
+  "_adding": [
+    "1. Save the upstream response exactly as returned (bytes) to events/<event-id>/feed.geojson.",
+    "2. Write events/<event-id>/provenance.json: event_id, source_id, upstream_url, fetched_at_utc (state its precision), the ETag and/or Last-Modified the response actually carried, and sha256 of the body. Absent validators need a validators_note saying why — absence recorded is honest, absence implied is not.",
+    "3. Add the entry to entries[] below. Run with --update once, and review the golden diff before committing."
+  ],
+  "entries": [
+    {
+      "event_id": "us1000gez7",
+      "source_id": "usgs",
+      "upstream_url": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us1000gez7&format=geojson",
+      "fetched_at_utc": "2026-10-13T00:00:00Z",
+      "feed": "events/us1000gez7/feed.geojson",
+      "provenance": "events/us1000gez7/provenance.json",
+      "golden": "events/us1000gez7/golden.json",
+      "expect": { "records": 1, "alerts": 1 }
+    }
+  ]
+}
