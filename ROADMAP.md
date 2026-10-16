@@ -8,7 +8,7 @@ just a database. Each phase makes the previous one more trustworthy.
  0  Foundations          name, scaffold, CI + commit-as-changelog   ✓ complete
  1  Authoritative feed   the feed adapter + VREM-NET spine          ✓ complete
  2  Detection            community sensor mesh + SeedLink daemon    ✓ code complete
- 3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports   ◀ in flight
+ 3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports   ✓ built (handset proof open)
  4  Trust & transparency snapshots, replay catalog, blind-zone docs   ◀ in flight
 ```
 
@@ -130,20 +130,41 @@ stream directly. See `docs/sensor-inventory.md`.
 
 **Exit:** a locally-detected event, not just a relayed official one.
 
-## Phase 3 — Delivery flywheel
+## Phase 3 — Delivery flywheel — built 2026-10-16 (wave 3)
 
-- [ ] P2P relay via `TREM-Core-p2p`.
-- [ ] Self-hosted chat bot via `MPR` (one per community).
-- [ ] Phone push: `DPIP` + the ntfy / GlobalQuake bridge.
-- [ ] Felt reports ("did you feel it?") — the cheapest sensor is a person.
-- [ ] **Spoken countdown** — say out loud how many seconds remain until the
-      S-wave, continuously, from the first detection rather than from the last
-      ten. It needs no screen and no interaction, so it reaches someone who
-      cannot look at a phone. Grammar, audio pipeline, licence boundary and an
-      `es-VE` prototype: [`docs/audio-alerting.md`](./docs/audio-alerting.md).
+- [x] P2P relay via `TREM-Core-p2p` — **MERGED `1c1a7ed`**: `net/p2p/` gossip
+      mesh (Bun WS, zero deps), exactly-once by frame identity, seen-set + TTL
+      loop prevention proven on an A→B→C→A loop, dial-out NAT posture,
+      revalidation at every receiver, alert decision untouched; **off unless
+      configured**. Contract: `docs/p2p-relay.md`.
+- [x] Self-hosted chat bot via `MPR` (one per community) — **MERGED
+      `e4578b6`**: `bots/vrem-bot`, a pure `/stream` client (D1) with a narrow
+      `Sender` seam so an MPR plugin wrapper is a thin adapter; dedupe,
+      thresholds, quiet hours that never silence M ≥ 5.5, honest backoff.
+      Contract: `docs/chat-bot.md`.
+- [x] Phone push: `DPIP` + the ntfy / GlobalQuake bridge — **server side
+      MERGED `61764c3`**: `net/push/` publishes classified alerts to per-state
+      + national ntfy topics (primary→fallback tiers, priority ladder from the
+      region's own floors, cancellations never suppressed, health per
+      publisher). Contract: `docs/push.md`. **Open: the handset subscribe
+      wave** — the Kotlin app consuming these topics and proving delivery.
+- [x] Felt reports ("did you feel it?") — **MERGED `c7cfe51`**: `POST /felt`
+      + per-municipio decayed aggregates + the map overlay; municipio-level
+      coarsening at the NET, precise coordinates dropped before storage; a
+      report can never ground an alert. Contract: `docs/felt-reports.md`.
+- [x] **Spoken countdown** — **MERGED `2299fc9`**: `web/src/audio/` speaks
+      the seconds to the S-wave from the *first* detection, continuously, in
+      `es-VE` (grammar committed as `assets/audio/es-VE/lines.txt` and pinned
+      by a parity test), gated to events that matter at the listener's own
+      point, with a mute that kills in-flight speech and an honest degrade to
+      silence. Wording review, TTS engine choice and screen-off delivery stay
+      open in `docs/audio-alerting.md` §0/§7.3.
 
-**Exit:** an alert reaches a phone over two independent paths, and a felt
-report flows back.
+**Exit:** a felt report flows back — **met** (`POST /felt` → aggregate →
+map, live-probed). "An alert reaches a phone over two independent paths" —
+both server paths now ship (direct SSE and the p2p mesh carrying every record;
+push one topic away), but the proof needs the handset wave, so the exit stays
+honestly open until an app subscribes and a delivery is measured.
 
 ## Phase 4 — Trust & transparency
 
