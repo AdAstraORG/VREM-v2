@@ -25,6 +25,7 @@
 
 import type { EewData } from "../lib/types";
 
+import { t } from "./i18n";
 import { toEewData, type AlertEvent, type MappedAlert } from "./record";
 import type { AlertRecord, SourceHealthView, StreamEvent } from "./types";
 
@@ -136,7 +137,7 @@ export function dispatchStreamEvent(evt: StreamEvent, serial: AlertSerial): Stre
   }
 
   if (!isAlertRecord(evt.data)) {
-    return { kind: "ignore", why: `${evt.type} 的 data 不是一筆 record` };
+    return { kind: "ignore", why: t("stream.ignore.why", { type: evt.type }) };
   }
 
   const event: AlertEvent = evt.type === "alert" ? "alert" : "record";

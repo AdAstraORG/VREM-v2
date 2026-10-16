@@ -34,6 +34,7 @@
  */
 
 import { HTTP_TIMEOUT } from "@/lib/constants";
+import { t } from "@/vrem/i18n";
 import { http } from "@/lib/http";
 import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
 import { realNow } from "@/lib/ntp";
@@ -193,9 +194,9 @@ const health: Record<string, Health> = {};
 export function streamStatus(name: "trem" | "eew"): { ok: boolean; why: string } {
   if (name === "trem") return nodeLayerStatus();
   const h = health["vrem"];
-  if (!h?.up) return { ok: false, why: h ? "連線中斷，重連中" : "尚未連線" };
+  if (!h?.up) return { ok: false, why: h ? t("state.connection.lost") : t("state.connection.never") };
   const quiet = performance.now() - h.last;
-  if (quiet > STALE_MS) return { ok: false, why: `${fmtDur(quiet)} 沒有收到任何資料` };
+  if (quiet > STALE_MS) return { ok: false, why: t("state.connection.quiet", { dur: fmtDur(quiet) }) };
   return { ok: true, why: "" };
 }
 
@@ -319,13 +320,13 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
     const alive = () => {
       clearTimeout(stale);
       stale = setTimeout(() => {
-        conn.outcome = `${fmtDur(STALE_MS)} 沒有任何資料（健康訊框每 30 秒一次），視為斷線`;
+        conn.outcome = t("state.connection.stale", { dur: fmtDur(STALE_MS) });
         attempt.abort();
       }, STALE_MS);
     };
     let up = false;
     const notReady = setTimeout(() => {
-      conn.outcome = `${fmtDur(READY_MS)} 內沒有收到任何訊框，放棄這條連線`;
+      conn.outcome = t("state.connection.giveup", { dur: fmtDur(READY_MS) });
       attempt.abort();
     }, READY_MS);
 
@@ -572,9 +573,9 @@ function stopNodeLayer(): void {
 }
 
 function nodeLayerStatus(): { ok: boolean; why: string } {
-  if (!nodeHealth.up) return { ok: false, why: "尚未取得測站資料" };
+  if (!nodeHealth.up) return { ok: false, why: t("state.connection.station.none") };
   const quiet = performance.now() - nodeHealth.last;
-  if (quiet > NODE_STALE_MS) return { ok: false, why: `${fmtDur(quiet)} 沒有更新測站資料` };
+  if (quiet > NODE_STALE_MS) return { ok: false, why: t("state.connection.station.quiet", { dur: fmtDur(quiet) }) };
   return { ok: true, why: "" };
 }
 
