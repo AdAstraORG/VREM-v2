@@ -1,0 +1,12 @@
+welcome title: VREM
+VREM event row (Sucre M7.3): true
+action button "Reporte" visible: true
+taiwan text visible: (none)
+geometry files fetched: 200 /data/world.json | 200 /data/ve-states.json | 200 /data/ve-municipios.json | 200 /data/venezuela-faults.json
+geometry layers on map (console): [18:38:09.642][INFO][venezuela]: world.json: 177 elementos en el mapa | [18:38:09.675][INFO][venezuela]: ve-states.json: 25 elementos en el mapa | [18:38:09.742][INFO][venezuela]: ve-municipios.json: 335 elementos en el mapa | [18:38:09.891][INFO][venezuela]: venezuela-faults.json: 221 elementos en el mapa
+carto tiles rendered: 75 responses
+openReportUrl asked the browser for: (none)
+net calls: GET /node/health 200 | GET /records 200 | GET /health 200 | GET /data/world.json 200 | GET /felt/aggregate 200 | GET /stream 200 | GET /node/health 200 | GET /data/ve-states.json 200 | GET /data/ve-municipios.json 200 | GET /data/venezuela-faults.json 200 | GET /node/health 200 | GET /node/health 200
+page errors: (none)
+source page (app-ve-live probe, second pass): 
+source page link (hover-probe): openReportUrl asked the browser for: https://earthquake.usgs.gov/earthquakes/eventpage/us1000gez7

@@ -1,0 +1,11 @@
+boot shot taken (welcome dismissed; fresh load, one click further)
+net calls: GET /node/health 200 | GET /records 200 | GET /health 200 | GET /data/world.json 200 | GET /felt/aggregate 200 | GET /stream 200 | GET /node/health 200 | GET /data/ve-states.json 200 | GET /data/ve-municipios.json 200 | GET /data/venezuela-faults.json 200
+pixel audit (playwright canvas, this worktree, same run as the shot):
+  app-ve-boot.png: fault(#d97742) 63 px | state-outline(#8fa3bd) 1749 px | state-fill(#2a3340) 356505 px
+  app-ve-live.png: fault 45 px | outline 1731 px | fill 356768 px
+  -> the Venezuela geometry is on the canvas, not merely fetched.
+welcome note: the web shell gates every fresh load behind its audio-unlock
+welcome; shot.ts cannot click, so app-ve-boot.png is the same fresh load
+one click further (Comenzar), tiles and geometry settled.
+known, out of lane scope: <html lang> is still zh-Hant (packages/core/
+index.html is not under src/**); the rendered strings are es-VE.
