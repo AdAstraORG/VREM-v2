@@ -1,0 +1,10 @@
+felt panel open (via ?felt=1): true
+felt button on map: true
+band buttons: 6
+privacy line shown: 0 de 280…
+event line: Sin evento asociado.
+location line after locate: 0 de 280…
+status after send: Gracias. Tu reporte quedó registrado.
+panel closed: true
+net calls: GET /node/health 200 | GET /felt/aggregate 200 | GET /stream 200 | GET /node/health 200 | GET /node/health 200 | POST /felt 200 | GET /node/health 200 | GET /felt/aggregate 200 | GET /node/health 200
+page errors: (none)

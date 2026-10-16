@@ -1,0 +1,4 @@
+NET same-origin responses: 200 /node/health | 200 /stream | 200 /node/health | 200 /node/health
+page errors: (none)
+title: TREM Lite
+screenshot: probes/screens/app-felt-map.png
