@@ -18,6 +18,8 @@
 #   web      bun   >= 97   (stream, intensity, model, style, i18n, wire)
 #   pc       bun   >= 123  (the PC client fork's own suite: intensity mapping,
 #                          NET adapter, stream, nodes, area, bin v2, CJK sweep)
+#   bots     bun   >= 50   (chat bot: format, dedupe, gates, quiet hours,
+#                          stream, sender)
 #   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
 #   schema   py    >= 12   (the records this repo ships + the reference's own
 #                          output + every schema's $refs + the NET's registry
@@ -262,6 +264,17 @@ bun_suite  "web"      "web suite"         97
 # read VREM's physics/ and net/ on purpose, so this floor is only honest from
 # inside the repository -- see pc_suite's comment for the probe that proved it.
 pc_suite   "pc suite" 123
+# The bots suite is zero npm-dependency, but it imports physics/ and
+# net/src/types on purpose (the house drift-protection pattern), so like the
+# PC suite it is only honest from inside the repository. A checkout without
+# bots/ skips cleanly -- the suite is additive by construction.
+if [ -d "bots/test" ]; then
+  bun_suite  "bots"    "bots suite"        50
+else
+  section "bots suite (bun)"
+  echo "no bots/test -- the bots lane is not present in this checkout"
+  summary+="  bots suite: SKIPPED (no bots test directory)"$'\n'
+fi
 # 4 = the golden-vector scenarios in the suite today. This is the pin between
 # the Kotlin port and the Python reference, so a DROPPING count means the pin
 # got looser -- a finding, not a floor to lower. Regenerating the vectors to
