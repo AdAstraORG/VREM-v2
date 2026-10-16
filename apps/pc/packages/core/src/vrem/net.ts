@@ -21,7 +21,14 @@
  * Loopback by default, which is what a developer running `bun run dev` in
  * `net/` gets on the same machine.
  */
-const DEFAULT_ORIGIN = "http://127.0.0.1:8787";
+/**
+ * Desktop (Tauri) fetches are native and boundless, so it names the NET
+ * outright. A browser tab cannot: the NET sets no CORS headers on purpose --
+ * clients are same-origin behind a reverse proxy -- so the web shell targets
+ * its OWN origin and lets the server in front of it route NET paths. Vite's
+ * dev proxy does that locally (apps/web/vite.config.ts); production does it
+ * with the real reverse proxy. Same rule as upstream's other services. */
+const DEFAULT_ORIGIN = inTauri ? "http://127.0.0.1:8787" : "";
 
 /**
  * The NET origin.
