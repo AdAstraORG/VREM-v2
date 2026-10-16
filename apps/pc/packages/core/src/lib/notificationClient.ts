@@ -11,6 +11,7 @@ import { events } from "./events";
 import { createLogger } from "./logger";
 import type { EewData, ReportListItem } from "./types";
 import { variable } from "./variable";
+import { t } from "@/vrem/i18n";
 
 let initialized = false;
 let permission: boolean | null = null;
@@ -64,10 +65,16 @@ export function initNotifications(): void {
   initialized = true;
 
   const eewNotice = (data: EewData) => {
-    const kind = data.status === 1 ? "🚨 緊急地震速報" : "⚠️ 地震速報";
+    const kind = data.status === 1 ? t("notice.eew.urgent") : t("notice.eew.warning");
     void sendDesktopNotification(
-      `${kind} ${data.serial}報`,
-      `${formatTimestamp(data.eq.time)} 最大預估 ${int_to_string(data.eq.max)}\n${data.eq.loc} M${data.eq.mag} ${data.eq.depth}km`,
+      t("notice.eew.title", { kind, n: data.serial }),
+      t("notice.eew.body", {
+        time: formatTimestamp(data.eq.time),
+        roman: int_to_string(data.eq.max),
+        loc: data.eq.loc,
+        mag: data.eq.mag,
+        depth: data.eq.depth,
+      }),
     );
   };
 
@@ -75,22 +82,28 @@ export function initNotifications(): void {
   events.on("EewUpdate", ({ data }) => eewNotice(data));
   events.on("EewCancel", ({ data }) => {
     void sendDesktopNotification(
-      `⚠️ 地震速報 ${data.serial}報（取消）`,
-      `${formatTimestamp(data.eq.time)} 最大預估不明\n${data.eq.loc}`,
+      t("notice.eew.cancel.title", { n: data.serial }),
+      t("notice.eew.cancel.body", { time: formatTimestamp(data.eq.time), loc: data.eq.loc }),
     );
   });
 
-  events.on("RtsShindo2", () => void sendDesktopNotification("🟥 強震檢測", "請注意今後的資訊。"));
-  events.on("RtsShindo1", () => void sendDesktopNotification("🟧 震動檢測", "請注意今後的資訊。"));
-  events.on("RtsShindo0", () => void sendDesktopNotification("🟩 弱反應", "請注意今後的資訊。"));
+  events.on("RtsShindo2", () => void sendDesktopNotification(t("notice.trigger.strong"), t("notice.trigger.body")));
+  events.on("RtsShindo1", () => void sendDesktopNotification(t("notice.trigger.mid"), t("notice.trigger.body")));
+  events.on("RtsShindo0", () => void sendDesktopNotification(t("notice.trigger.soft"), t("notice.trigger.body")));
 
   events.on("ReportRelease", ({ data, update }) => {
     const maximum = reportMaximum(data);
     const id = data.id.split("-")[0];
-    const label = id.includes("000") ? "小區域有感地震" : id;
+    const label = id.includes("000") ? t("notice.report.local") : id;
     void sendDesktopNotification(
-      `🔔 ${update ? "地震報告更新" : "地震報告"} [${label}]`,
-      `${formatTimestamp(data.time)} ${data.loc} M${data.mag.toFixed(1)}，${maximum.county}最大震度${int_to_string(maximum.intensity)}。`,
+      `🔔 ${update ? t("notice.report.updated") : t("notice.report.new")} [${label}]`,
+      t("notice.report.body", {
+        time: formatTimestamp(data.time),
+        loc: data.loc,
+        mag: data.mag.toFixed(1),
+        county: maximum.county,
+        roman: int_to_string(maximum.intensity),
+      }),
     );
   });
 
@@ -98,8 +111,8 @@ export function initNotifications(): void {
     if (variable.cache.intensity.max >= data.max) return;
     const maximum = intensityCities(data.area);
     void sendDesktopNotification(
-      `📨 震度速報 [${formatTimestamp(data.id)}]`,
-      `震度${int_to_string(maximum.intensity)} ${maximum.cities.join("、")}`,
+      t("notice.intensity.title", { time: formatTimestamp(data.id) }),
+      t("notice.intensity.body", { roman: int_to_string(maximum.intensity), cities: maximum.cities.join(", ") }),
     );
   };
   events.on("IntensityRelease", ({ data }) => intensityNotice(data));
@@ -115,6 +128,6 @@ export function initNotifications(): void {
       max = item.lpgm;
       city = location?.city ?? city;
     }
-    void sendDesktopNotification("🔔 長週期地震動", `${city}觀測到最大長週期地震動階級${max}。`);
+    void sendDesktopNotification(t("notice.lpgm.title"), t("notice.lpgm.body", { city, level: max }));
   });
 }
