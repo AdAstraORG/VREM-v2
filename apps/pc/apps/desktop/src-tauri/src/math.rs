@@ -214,50 +214,20 @@ mod tests {
         assert!(same.is_finite() && same < 1e-6, "got {same}");
     }
 
+    /// The town table, not the model: one entry per town, exact rather than a
+    /// floor. A stale region.bin once gave two towns the same code, which a
+    /// floor let through while one of them silently lost its estimate. Read
+    /// straight off `region.bin` so the guard outlives the intensity model.
     #[test]
-    fn area_result_is_populated_and_bounded() {
-        ml_intensity::load_for_tests();
-        let r = area_intensity(23.5, 121.5, 10.0, 6.0).unwrap();
-        // Keyed by town code, one entry per town. Exact rather than a floor: a
-        // stale region.bin once gave two towns the same code, which a floor let
-        // through while one of them silently lost its estimate.
-        assert_eq!(r.area.len(), 368);
-        let max = r.area.values().map(|e| e.level).max().unwrap();
-        assert!((1..=9).contains(&max), "max level {max}");
+    fn town_table_is_parsed_with_unique_codes() {
+        let t = towns();
+        assert_eq!(t.len(), 368);
+        let unique: std::collections::HashSet<i64> = t.iter().map(|x| x.code).collect();
+        assert_eq!(unique.len(), t.len(), "two towns share a code");
     }
 
     #[test]
     fn rejects_non_finite_input() {
         assert!(area_intensity(f64::NAN, 121.5, 10.0, 6.0).is_err());
-    }
-
-    /// The whole town table against onnxruntime's levels for the same events,
-    /// through region.bin rather than the golden file's own coordinates.
-    #[test]
-    fn town_levels_match_onnxruntime() {
-        #[derive(serde::Deserialize)]
-        struct Field {
-            lat: f64,
-            lon: f64,
-            mag: f64,
-            depth: f64,
-            levels: HashMap<String, u8>,
-        }
-        #[derive(serde::Deserialize)]
-        struct Golden {
-            fields: Vec<Field>,
-        }
-        let g: Golden =
-            serde_json::from_str(include_str!("../testdata/ml_intensity_golden.json")).unwrap();
-        assert!(!g.fields.is_empty());
-        ml_intensity::load_for_tests();
-        for f in g.fields {
-            let r = area_intensity(f.lat, f.lon, f.depth, f.mag).unwrap();
-            assert_eq!(r.area.len(), f.levels.len());
-            for (code, want) in f.levels {
-                let got = r.area[&code.parse::<i64>().unwrap()].level;
-                assert_eq!(got, want, "M{} town {code}", f.mag);
-            }
-        }
     }
 }

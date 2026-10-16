@@ -128,10 +128,17 @@ before it.
   model** before any earthquake exists. If the predictor is swapped, that call
   must go with it — otherwise the app downloads a model it never evaluates.
   This is the single most concrete cost of leaving the swap half-done.
-- **The artifacts stay.** `static/models/intensity_ml_v1.onnx`, `mlWorker.ts`,
-  `mlIntensity.ts`, `ml_intensity.rs` and `math.rs` become unreachable but are
-  **not removed** — "add nothing, remove nothing". They are recorded here so
-  that their dead weight is a known state rather than a surprise.
+- **The artifacts stay — the model did not.** `mlWorker.ts`, `mlIntensity.ts`,
+  `ml_intensity.rs` and `math.rs` become unreachable but are **not removed** —
+  "add nothing, remove nothing". The **file** was removed later, on the owner's
+  order: `apps/web/vite.config.ts` points `publicDir` at `packages/core/static`,
+  so the web shell copied the 14 708 152-byte model verbatim — 86% of a 17 MB
+  payload — while no import reached it. Recover it with
+  `git cat-file blob 68d41baa` (sha256 `cf2969c8…b5517`, the value
+  `ml_intensity.rs` still checks a download against). Its four parity tests and
+  the golden corpus they read left with it; `level_bounds` (pure) stayed, and
+  the town table's count and code-uniqueness guard was rewritten to read
+  `region.bin` directly.
 
 ## 7. What this lane will not do
 
@@ -139,3 +146,16 @@ Nothing in this document, until the ruling arrives. It is a scope question — a
 possible fourth change — and the directive is explicit that a lane reports and
 waits. If the ruling is "swap it", the work is one new module plus one changed
 import, blocked on GLM's grid.
+
+## 8. Open: the desktop still downloads it
+
+The swap removed the **web's** eager download — `initEstimate()` no longer calls
+`prepareIntensityModel()`. The **desktop's** is in Rust and is untouched:
+`lib.rs:95` spawns `ml_intensity::prepare(dir.join("models"), client)` on every
+startup, so a desktop install still fetches 14.7 MB on first launch for a
+command (`math::eew_area_intensity`, registered at `lib.rs:206`) that nothing
+invokes any more. Deleting the repository's copy does not stop it: `prepare`
+fetches from the upstream URLs in `SOURCES`, and the SHA-256 it checks is the
+same file. Removing that path is a Rust change — the spawn, the registered
+command, `ml_intensity.rs` and `math.rs` — not a payload one, so it is the
+owner's call and not this lane's.

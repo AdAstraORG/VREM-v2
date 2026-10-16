@@ -9,12 +9,15 @@
 //!
 //! The .onnx is read and executed here directly instead of through onnxruntime,
 //! so the app ships no native ML runtime on any platform. The file is not in the
-//! binary: [`prepare`] downloads it on first launch (the web build serves it)
-//! and keeps it with the app's data, checked against its SHA-256 each time it
-//! is read. Every op runs the way single-threaded onnxruntime runs it — f32
-//! throughout, tree leaves summed in tree order with the base value last, no
-//! fused multiply-adds, and `Exp` as MLAS's kernel — so PGA and PGV come out
-//! bit-identical to onnxruntime (checked against it in the tests below).
+//! binary: [`prepare`] downloads it on first launch and keeps it with the app's
+//! data, checked against its SHA-256 each time it is read. Every op runs the way
+//! single-threaded onnxruntime runs it — f32 throughout, tree leaves summed in
+//! tree order with the base value last, no fused multiply-adds, and `Exp` as
+//! MLAS's kernel — so PGA and PGV come out bit-identical to onnxruntime. That
+//! claim was pinned by a golden corpus generated from onnxruntime itself; the
+//! corpus and the four tests that read it left with the repository's copy of the
+//! model (see `docs/pc-estimate-swap.md`), and both are recoverable from this
+//! file's history.
 //!
 //! Loading is strict: any op, attribute or tree shape this evaluator does not
 //! implement is rejected rather than approximated.
@@ -827,134 +830,9 @@ fn mlas_exp(x: f32) -> f32 {
     p * f32::from_bits(normal as u32)
 }
 
-/// Tests read the repository's copy instead of downloading it.
-#[cfg(test)]
-pub fn load_for_tests() -> &'static Model {
-    const ONNX: &[u8] =
-        include_bytes!("../../../../packages/core/static/models/intensity_ml_v1.onnx");
-    assert!(sha256_matches(ONNX), "the model in the repository changed");
-    MODEL.get_or_init(|| parse_model(ONNX).and_then(|g| compile(&g)).unwrap())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// onnxruntime's own output for the embedded model
-    /// (testdata/ml_intensity_golden.py, single-threaded).
-    #[derive(serde::Deserialize)]
-    struct Case {
-        mag: f64,
-        depth: f64,
-        ev_lat: f64,
-        ev_lon: f64,
-        t_lat: f64,
-        t_lon: f64,
-        features: [f64; N_FEAT],
-        pga: f64,
-        pgv: f64,
-        level: u8,
-    }
-    #[derive(serde::Deserialize)]
-    struct Golden {
-        cases: Vec<Case>,
-    }
-
-    fn golden() -> Golden {
-        let g: Golden =
-            serde_json::from_str(include_str!("../testdata/ml_intensity_golden.json")).unwrap();
-        assert!(!g.cases.is_empty());
-        g
-    }
-
-    #[test]
-    fn model_compiles_to_four_ensembles() {
-        let m = load_for_tests();
-        let forests: Vec<&Forest> = m
-            .steps
-            .iter()
-            .filter_map(|s| {
-                if let Op::Trees(f) = &s.op {
-                    Some(f)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        assert_eq!(forests.len(), 4);
-        assert!(forests.iter().all(|f| f.roots.len() == 700));
-    }
-
-    /// Fed onnxruntime's exact input rows, PGA and PGV must match to the bit.
-    #[test]
-    fn bit_identical_to_onnxruntime() {
-        let g = golden();
-        let rows: Vec<Row> = g
-            .cases
-            .iter()
-            .map(|c| c.features.map(|v| v as f32))
-            .collect();
-        let (pga, pgv) = load_for_tests().predict(&rows);
-        for (i, c) in g.cases.iter().enumerate() {
-            assert_eq!(
-                pga[i].to_bits(),
-                (c.pga as f32).to_bits(),
-                "case {i} PGA {} vs {}",
-                pga[i],
-                c.pga
-            );
-            assert_eq!(
-                pgv[i].to_bits(),
-                (c.pgv as f32).to_bits(),
-                "case {i} PGV {} vs {}",
-                pgv[i],
-                c.pgv
-            );
-            assert_eq!(level(pga[i], pgv[i]), c.level, "case {i}");
-        }
-    }
-
-    /// The feature row against the reference construction. Platform libm can
-    /// round the last f64 bit of sin/asin/hypot differently, which can move an
-    /// f32 feature by at most one ulp; the levels must still agree.
-    #[test]
-    fn features_match_reference() {
-        let g = golden();
-        let rows: Vec<Row> = g
-            .cases
-            .iter()
-            .map(|c| features(c.mag, c.depth, c.ev_lat, c.ev_lon, c.t_lat, c.t_lon))
-            .collect();
-        for (i, c) in g.cases.iter().enumerate() {
-            for (j, &want) in c.features.iter().enumerate() {
-                let d = (rows[i][j].to_bits() as i64 - (want as f32).to_bits() as i64).abs();
-                assert!(d <= 1, "case {i} feature {j}: {} vs {}", rows[i][j], want);
-            }
-        }
-        let (pga, pgv) = load_for_tests().predict(&rows);
-        for (i, c) in g.cases.iter().enumerate() {
-            assert_eq!(level(pga[i], pgv[i]), c.level, "case {i}");
-        }
-    }
-
-    /// Splitting a batch across threads changes no bit of any row.
-    #[test]
-    fn thread_split_is_deterministic() {
-        let g = golden();
-        let rows: Vec<Row> = g
-            .cases
-            .iter()
-            .cycle()
-            .take(2000)
-            .map(|c| c.features.map(|v| v as f32))
-            .collect();
-        let m = load_for_tests();
-        let (pa, pv) = m.predict(&rows);
-        let (mut sa, mut sv) = (vec![0.0; rows.len()], vec![0.0; rows.len()]);
-        m.run(&rows, &mut sa, &mut sv);
-        assert!(pa.iter().zip(&sa).all(|(a, b)| a.to_bits() == b.to_bits()));
-        assert!(pv.iter().zip(&sv).all(|(a, b)| a.to_bits() == b.to_bits()));
-    }
 
     #[test]
     fn level_bounds() {
