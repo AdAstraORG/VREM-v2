@@ -155,6 +155,11 @@ mesh carries live flow, not history replay.
   only if the dialer is under its peer cap (§11: 8), have not been dialed
   recently, and are not itself. A relay that learns nothing new dials nothing
   new.
+- **Advertise.** A listening relay states its own URL in configuration
+  (`advertise`, §10) - the address it tells peers to dial. Without it the mesh
+  cannot grow past its seeds: a discovered peer knows a socket exists but not
+  where. A relay that does not listen (or is not publicly reachable) advertises
+  nothing, is never exchanged, and loses nothing but inbound capacity.
 - **No self-dial.** After hello, a connection whose remote origin equals the
   local origin is closed immediately and the address cooled down — two relays
   that somehow share a config must not talk to themselves in a loop.
@@ -258,6 +263,7 @@ The NET reads, in order of precedence:
 | `VREM_P2P_SEEDS` | comma-separated `ws://host:port/p2p` URLs |
 | `VREM_P2P_LISTEN` | `1` to accept inbound (default `0`) |
 | `VREM_P2P_PORT` | listener port; `0` = OS-assigned (default `8788`) |
+| `VREM_P2P_ADVERTISE` | this relay's public `ws://` URL, exchanged in hello |
 | `VREM_P2P_PATH` | config file path (default `config/p2p.json`), env values win per key |
 
 File shape (committed to ops when a community relay is stood up; deliberately
@@ -269,6 +275,7 @@ off state is the tested default):
   "p2p_version": 1,
   "origin": "0f0e0d0c-0b0a-4938-8726-35d4c9b1a2f3",
   "listen": { "enabled": true, "port": 8788 },
+  "advertise": "ws://this-relay.example.ve:8788/p2p",
   "seeds": ["ws://relay1.example.ve:8788/p2p"],
   "max_peers": 8
 }
