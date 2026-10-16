@@ -1,0 +1,94 @@
+name: Release
+
+# Draft releases from the commit log — the stable and weekly snapshot
+# channels of docs/release-channels.md. tool/release.sh is the whole brain:
+# it refuses to tag unless tool/verify.sh is green, assembles the bilingual
+# notes verbatim from the commits, and cuts an annotated tag. This workflow
+# only decides when and turns the tag into a DRAFT release.
+#
+# A draft ships nothing: a human reads it and presses publish. The weekly
+# cron therefore prepares the snapshot unattended, and the country wakes up
+# to a finished draft instead of a forgotten release.
+#
+# GITHUB_TOKEN only — no secrets live in this repo.
+
+on:
+  schedule:
+    # Mondays 09:00 UTC = 05:00 in Venezuela, before the country wakes up.
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'stable (vX.Y.Z) or snapshot (snapshot/YYYY.WW)'
+        type: choice
+        default: snapshot
+        options:
+          - snapshot
+          - stable
+      cut:
+        description: 'Cut the draft release (unchecked = plan only)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  # A cut is not idempotent mid-flight; queue rather than cancel.
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the notes walk the whole range, and the range is
+      # "everything since the newest tag", which needs the tags to exist.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Same toolchain as the tests workflow: bun for the TS suites. Like
+      # there, android parity reports SKIPPED with no SDK and the schema
+      # suite without jsonschema — SKIPPED keeps the gate green without
+      # pretending to have run; the human who publishes re-runs the full
+      # gate locally first.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.0"
+
+      - name: Plan, and cut the draft when asked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Through the environment, never interpolated into the script (see
+          # commits.yml): ${{ }} is substituted textually before bash runs.
+          EVENT: ${{ github.event_name }}
+          CHANNEL: ${{ inputs.channel }}
+          CUT: ${{ inputs.cut }}
+          TAGFILE: ${{ runner.temp }}/release-tag
+        run: |
+          channel="${CHANNEL:-snapshot}"   # the cron carries no inputs
+          args=(--channel "$channel" --notes-file release-notes.md --tag-file "$TAGFILE")
+          case "$EVENT:$CUT" in
+          schedule:* | *:true) args+=(--cut) ;;
+          *) echo "plan only: no cut requested" ;;
+          esac
+          bash tool/release.sh "${args[@]}"
+
+          {
+            echo "## Release plan — $channel"
+            echo
+            cat release-notes.md
+          } >>"$GITHUB_STEP_SUMMARY"
+
+          if [ -f "$TAGFILE" ]; then
+            tag="$(cat "$TAGFILE")"
+            gh release create "$tag" \
+              --draft \
+              --title "VREM $tag" \
+              --notes-file release-notes.md \
+              --target "$GITHUB_SHA"
+            echo "draft release '$tag' created at $GITHUB_SHA — a human reviews and publishes it"
+          else
+            echo "no tag cut — nothing to publish"
+          fi
