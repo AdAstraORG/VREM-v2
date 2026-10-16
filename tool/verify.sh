@@ -22,6 +22,8 @@
 #   schema   py    >= 12   (the records this repo ships + the reference's own
 #                          output + every schema's $refs + the NET's registry
 #                          contract, vs node-frame.schema)
+#   release  bash  >= 27   (the release cutter against a fixture repo: tag
+#                          derivation, bilingual verbatim notes, refusals)
 #
 # The android suite is the only one with an EXTERNAL dependency: a JDK, the
 # Android SDK and the committed wrapper. When any of those is absent it prints
@@ -220,6 +222,28 @@ android_suite() { # label min_tests
   fi
 }
 
+# The release cutter's own suite. Hermetic: a throwaway fixture repo, no bun,
+# no python, no network -- it exercises tool/release.sh end to end (tag
+# derivation, bilingual verbatim notes, and the refusals: a red gate, a range
+# the message gate rejects, an existing tag, a malformed tag, an empty range
+# never leave a tag behind). The notes grammar is read out of
+# tool/check/commits.sh at run time, so this suite also pins the cutter and
+# the gate to one grammar. The floor is the assertion count today; a DROPPING
+# count means the cutter lost coverage -- a finding, not a floor to lower.
+release_suite() { # label floor
+  local out status pass
+  section "$1 (fixture repo)"
+  out=$(bash tool/release.test.sh 2>&1)
+  status=$?
+  echo "$out" | tail -2
+  pass=$(echo "$out" | grep -oE '[0-9]+ assertions' | grep -oE '[0-9]+' | tail -1)
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass assertions, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} assertions < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
@@ -253,6 +277,7 @@ android_suite "android parity" 4
 # The records and the contracts are the ones that must never drop: they are
 # what "a record its own schema rejects turns the gate red" is made of.
 schema_suite "schema records" 16
+release_suite "release cutter" 27
 
 section "verdict"
 printf '%s' "$summary"
