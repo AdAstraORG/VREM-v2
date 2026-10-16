@@ -151,11 +151,12 @@ describe("the grid is flattened from whatever the region table decoded", () => {
   });
 });
 
-describe("the model ref is one string in three places", () => {
+describe("the model ref is one string in two places", () => {
   // It is data, not code, so a drift is not a compile error. `physics/shaking.ts`
-  // names it in prose, `web/src/model.ts` declares it, and this module declares
-  // it again — so all three are read and compared, the way `test_code_lockstep`
-  // pins the D6 vocabulary.
+  // names it in prose and this module declares it — both are read and compared,
+  // the way `test_code_lockstep` pins the D6 vocabulary. (The third leg was the
+  // scratch web client, removed with it in 04b203a; when the TREM-Lite fork
+  // grows its own consumer of this constant, its leg comes back here.)
   const ROOT = join(import.meta.dir, "..", "..", "..", "..", "..");
 
   test("physics/shaking.ts documents it", () => {
@@ -163,8 +164,8 @@ describe("the model ref is one string in three places", () => {
     expect(source).toContain(GROUND_MOTION_MODEL_REF);
   });
 
-  test("web/src/model.ts declares the same value", () => {
-    const source = readFileSync(join(ROOT, "web", "src", "model.ts"), "utf8");
+  test("src/vrem/area.ts declares the same value", () => {
+    const source = readFileSync(join(import.meta.dir, "..", "src", "vrem", "area.ts"), "utf8");
     const declared = source.match(/export const GROUND_MOTION_MODEL_REF = "([^"]+)"/);
     expect(declared?.[1]).toBe(GROUND_MOTION_MODEL_REF);
   });
