@@ -12,9 +12,10 @@
  * every call site. Everything inside `vrem/` imports `./physics`.
  *
  * `physics/mmi.ts` imports nothing at all ("no runtime dependencies",
- * `physics/package.json`), and `physics/shaking.ts` imports only `./mmi`, so
- * this shim adds no dependency and resolves in a checkout with no
- * `bun install`.
+ * `physics/package.json`); `physics/shaking.ts` imports only `./mmi`; and
+ * `physics/countdown.ts` imports only `./shaking` and the committed travel-time
+ * table — data, not code — so this shim adds no dependency and resolves in a
+ * checkout with no `bun install`.
  *
  * BUILD NOTE: Vite's dev server blocks files outside its detected workspace
  * root, which for this fork is `apps/pc` (it holds `bun.lock`). Serving this
@@ -24,3 +25,4 @@
  */
 export * from "../../../../../../physics/mmi";
 export * from "../../../../../../physics/shaking";
+export * from "../../../../../../physics/countdown";

@@ -16,6 +16,7 @@ import { initResource } from "./data/resource";
 import { initRts } from "./rts/rts";
 import { initEew } from "./eew/eew";
 import { initEstimate } from "./estimate/estimate";
+import { initCountdown } from "@/vrem/countdown";
 import { initFocus } from "./focus/focus";
 import { initCross } from "./cross/cross";
 import { initBox } from "./box/box";
@@ -48,6 +49,7 @@ export function initFeatures(): void {
   guard("rts", initRts);
   guard("eew", initEew);
   guard("estimate", initEstimate);
+  guard("countdown", initCountdown);
   guard("cross", initCross);
   guard("box", initBox);
   guard("intensity", initIntensity);

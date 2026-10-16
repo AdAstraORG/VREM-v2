@@ -88,6 +88,103 @@ function spokenTime(timestamp: number): string {
   });
 }
 
+// --- the extension point the VREM spoken countdown speaks through ----------
+//
+// Everything above serves the zh-TW announcements and is deliberately
+// untouched. The countdown (vrem/countdown.ts) speaks Spanish or English, so
+// it needs three things the zh path never had: a voice actually installed for
+// the wanted language (a synthesiser reading Spanish text with a zh-TW voice
+// is exactly the wrong-language garbage the countdown must never produce),
+// the resolved phrase language, and the mute/API state as data.
+
+export type SpeechOutcome = "spoken" | "no-voice" | "muted" | "unavailable";
+
+function normalizeTag(tag: string): string {
+  return tag.toLowerCase().replace("_", "-");
+}
+
+/** Best installed voice for a wanted BCP-47 tag: exact, then any voice of the
+ *  same language. Null means nothing acceptable is installed. */
+function pickVoiceFor(lang: string): SpeechSynthesisVoice | null {
+  if (!available()) return null;
+  const want = normalizeTag(lang);
+  const voices = window.speechSynthesis.getVoices();
+  return (
+    voices.find((v) => normalizeTag(v.lang) === want) ??
+    voices.find((v) => normalizeTag(v.lang).startsWith(`${want.split("-")[0]}-`)) ??
+    null
+  );
+}
+
+/** True when the platform has speech synthesis at all. */
+export function speechAvailable(): boolean {
+  return available();
+}
+
+/** True when the 語音播報 setting has speech on. The countdown's mute is this
+ *  setting — the fork's one speech switch — never a second switch beside it. */
+export function speechEnabled(): boolean {
+  return enabled();
+}
+
+/** The language phrases should be spoken in for a wanted tag: the wanted
+ *  language when a matching voice is installed, the other countdown language
+ *  when only it has a voice (an es-VE-wanted countdown with only an en-US
+ *  voice speaks English rather than Spanish text through an English voice),
+ *  and null when neither exists — the honest degrade, silence. */
+export function countdownVoiceLang(wanted: "es-VE" | "en-US"): "es-VE" | "en-US" | null {
+  const voice = pickVoiceFor(wanted);
+  if (!voice) return null;
+  const prefix = normalizeTag(voice.lang).split("-")[0];
+  return prefix === "es" ? "es-VE" : prefix === "en" ? "en-US" : null;
+}
+
+/**
+ * Speak one utterance in a wanted language, through the fork's one speech
+ * gate (`other-tts`) and queue rules. Never throws; the outcome is returned
+ * so a caller can state a degrade instead of failing silently:
+ *   "spoken"      handed to the synthesiser
+ *   "no-voice"    no installed voice can speak this language — said nothing
+ *   "muted"       the 語音播報 setting has speech off — said nothing, by request
+ *   "unavailable" the platform has no speech synthesis at all
+ */
+export function speakText(
+  text: string,
+  opts: { lang: string; queue?: boolean; onEnd?: () => void } = { lang: "zh-TW" },
+): SpeechOutcome {
+  if (!available()) return "unavailable";
+  if (!enabled()) {
+    log.debug(`語音${available() ? "設定關閉" : "在這個環境無法使用"}，不念：${text}`);
+    return "muted";
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  // zh-TW keeps the platform default voice — the announcements' existing
+  // behaviour, unchanged. Every other language must find a real voice.
+  if (normalizeTag(opts.lang) !== "zh-tw") {
+    const voice = pickVoiceFor(opts.lang);
+    if (!voice) {
+      log.warn(`沒有 ${opts.lang} 的語音可用，不念：${text}`);
+      return "no-voice";
+    }
+    utterance.voice = voice;
+    utterance.lang = normalizeTag(voice.lang);
+  } else {
+    utterance.lang = "zh-TW";
+  }
+  if (opts.queue === false) window.speechSynthesis.cancel();
+  log.info(`語音（${utterance.lang}${opts.queue === false ? "，插隊" : ""}）：${text}`);
+  utterance.rate = 1;
+  utterance.onend = () => opts.onEnd?.();
+  utterance.onerror = (e) => {
+    if (e.error !== "interrupted" && e.error !== "canceled") log.warn(`語音失敗（${e.error}）：${text}`);
+    opts.onEnd?.();
+  };
+  window.speechSynthesis.speak(utterance);
+  return "spoken";
+}
+
+function chineseTime(timestamp: number): string {
+
 /** How long an update is shown when there is no speech to wait for. */
 const UNSPOKEN_UPDATE_MS = 15_000;
 
