@@ -7,9 +7,9 @@ just a database. Each phase makes the previous one more trustworthy.
 ```
  0  Foundations          name, scaffold, CI + commit-as-changelog   ✓ complete
  1  Authoritative feed   the feed adapter + VREM-NET spine          ✓ complete
- 2  Detection            community sensor mesh + SeedLink daemon    ◀ we are here
- 3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports
- 4  Trust & transparency snapshots, replay catalog, blind-zone docs
+ 2  Detection            community sensor mesh + SeedLink daemon    ✓ code complete
+ 3  Delivery flywheel    P2P relay, chat bots, phone push, felt reports   ◀ in flight
+ 4  Trust & transparency snapshots, replay catalog, blind-zone docs   ◀ in flight
 ```
 
 ---
@@ -98,30 +98,35 @@ stream directly. See `docs/sensor-inventory.md`.
       physics with taper to the published relation below 72 km
       (`docs/calibration-results.md`, `calibration/corpus-proposal.md`).
       Follow-up: station term + second reserved intermediate-depth event.
-- [ ] **Build the sensor-node → VREM-NET transport.**
-      **Owner: A2** (`wt-transport`). The contract (`docs/node-transport.md`) is
-      the first deliverable — frame format, identity, clock drift, rate limits,
-      buffering semantics. See [`PROMPT-A2-transport.md`](../PROMPT-A2-transport.md).
-- [ ] **Promote the phone accelerometer to a first-class sensor node.**
-      **Owner: App** (`wt-app`). Extend the existing Kotlin app `VREM-S`
-      (`D:\dev\VREM\VREM-S\`) to do guided calibration (Phase 1, no transport
-      needed) and later decimate + POST directly to VREM-NET (Phase 2, builds
-      against A2's contract). Eliminates the PC daemon. Plan:
-      [`docs/node-app-plan.md`](./docs/node-app-plan.md).
+- [x] **Build the sensor-node → VREM-NET transport** — **MERGED `aadf327`**
+      (`docs/node-transport.md`, `net/src/node.ts`, `net/src/buffering.ts`,
+      `schemas/node-frame.schema.json`, 972-line suite).
+- [x] **Promote the phone accelerometer to a first-class sensor node** —
+      **landed** (`apps/android/`: guided calibration `9f7531f`; daemon-in-app
+      Phase 2 + D6 `d97ca06`; plan `docs/node-app-plan.md`, calibration record
+      `docs/node-app-calibration.md`).
 - [ ] **Wake the dormant Mérida cluster** — ~14 citizen stations are registered
       around the Andes but publishing nothing. Reconnecting hardware beats
       buying it.
-- [ ] Port `slagg` behind VREM-NET as a waveform upstream, `ShakeFilter`,
-      `onsite_eew.py` (the sidecar, per D4) — `docs/legacy-plan.md` LP1.
+- [x] Port `slagg` behind VREM-NET as a waveform upstream, `ShakeFilter`,
+      `onsite_eew.py` (the sidecar, per D4) — **MERGED `1ce3d0d`**
+      (`node/slagg/`, `node/shake_filter.py`, `node/onsite_eew.py`;
+      stdlib-only, 205+ assertions).
 - [x] **Physics has its home: `VREM/physics/`** (LP2, N2): relocated out of
       the read-only fork and committed under our own gate (`a6b2dbd`);
       verified 44/44 JS and 13/13 Rust after the move. The full `domain/`
       merge (alertEngine, drill, sismobot…) still follows with the app layer,
       and only then is `repos/TREM-Lite` consumed — deliberately, once
       (legacy-plan LP2).
-- [ ] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`)
-      where it beats slagg's shape, else fold it in.
-- [ ] P-wave detection + local intensity estimation.
+- [x] Cherry-pick the preserved SeedLink daemon (`xdfkenny/VREM` `f5b2952`)
+      — **DECIDED: rejected, with reasons** (`docs/phase2-exit.md` §2):
+      obspy/numpy-bound (D4 violation), targets the retired astra-api, and
+      slagg already ships the better stdlib version; the FDSN instrument-
+      sensitivity lookup is salvaged as the sidecar decoder's conversion.
+- [x] P-wave detection + local intensity estimation — **closed end-to-end**
+      (`docs/phase2-exit.md`: onsite trigger → daemon frame → first-class
+      `detection` SSE record; `9b201ae`, `33c6011`; corroboration evidence
+      `1d43550`).
 
 **Exit:** a locally-detected event, not just a relayed official one.
 
