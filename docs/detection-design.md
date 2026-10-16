@@ -240,3 +240,53 @@ the test was measuring its own error. Filter response is now tested at 200 Hz.
 - **No network logic.** One node deciding alone. Correlating across nodes is
   what turns a local trigger into a located event, and it is deliberately out of
   scope here.
+
+---
+
+## 8. From a local trigger to a record on /stream (the Phase-2 exit)
+
+The sections above are the node deciding that the ground moved *here*. The
+Phase-2 exit (ROADMAP.md) is that decision *travelling*: an onsite trigger
+becomes a first-class `detection` record on VREM-NET's `/stream`, provably and
+without a real clock. The chain, hop by hop:
+
+| Hop | Piece | What it adds |
+|---|---|---|
+| 1 | `node/noise/detect.py` or `node/onsite_eew.py` | the local trigger — §§1–6 above |
+| 2 | `node/daemon.py` `detection_to_frame()` | the trigger becomes a `detections[]` payload in the node frame; the magnitude stays `uncalibrated: true` with a named `model` stamp |
+| 3 | `schemas/detection-frame.schema.json` | the payload's standalone wire contract — node-frame's `$defs/detection` verbatim, addressable on its own; a derivation test pins the two schemas together |
+| 4 | `net/src/node.ts` | ingest: `validateFrame()` refuses a malformed payload; `detectionToRecord()` converts each detection into the O1 record (`kind: "community-detection"`, `m_uncalibrated`, arrival stamped by the NET's clock) |
+| 5 | `net/src/detect.ts` | publish: a gate that checks the record is publication-true (kind, `node:` source, arrival stamp, `uncalibrated` stated, `model`-stamped magnitude), then emits the first-class `detection` frame |
+| 6 | `/stream` | `event: detection` carrying the same O1 record — a measurement reaching consumers, never an alert |
+
+The proof is `net/test/detect.test.ts`: the committed daemon frame is ingested
+at an injected instant and the emitted stream frame is asserted field by
+field; a replay at the same instant yields the identical record (one field
+excepted — `record_id`, a UUID minted inside the ingest path). The
+reproduction command is recorded in
+[`phase2-exit.md`](./phase2-exit.md).
+
+Four decisions in hop 5 deserve their reasons:
+
+- **A first-class frame, not just the record.** The record already rides
+  `record` events — but the consumers of a *local* detection (the spoken
+  countdown, chat bots, the relay mesh) must subscribe to detections without
+  parsing every authoritative record. SSE dispatches a named event only to
+  listeners registered for that name, so clients that do not know
+  `detection` are not even woken by it.
+- **A live delta, never in the connect snapshot.** The snapshot replays a
+  detection as the plain `record` it also is; the `detection` name is for the
+  trigger. An hour-old detection reaching a client that just connected must
+  not fire a countdown. A backfilled detection rides `age_suppressed: true`,
+  which says the same thing about the past: it can verify, it must not warn.
+- **It still cannot fire an alert.** Nothing in the publish path touches
+  `mayTrigger`. The record's role comes from the registry (default
+  `verify`), so a node's own detection grounds no alert at any trust tier
+  short of a human registry edit. `detection` is a measurement; `alert` is a
+  decision, and that gate stays in one place.
+- **A publish-side gate at all.** Ingest validation (node.ts) and publish
+  validation (detect.ts) are different boundaries with different failure
+  modes: a future ingest path can reach the publish step without ever
+  passing `validateFrame()`. The gate enforces node-transport.md §2's rule on
+  the way OUT — a detection without its stamps is not a detection, and the
+  NET does not put one on the wire.

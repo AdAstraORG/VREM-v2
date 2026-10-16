@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vrem:schema:detection-frame:1",
+  "title": "VREM local detection frame (v1)",
+  "description": "One LOCAL detection as it travels - the node's own detector output (node/onsite_eew.py, decision D4's edge), carried inside the node frame as detections[] and addressable standalone by this schema. DERIVED, not invented: the shape is node-frame.schema.json $defs/detection verbatim (net/test/detect.test.ts pins the two together), the provenance stamp is $ref'd verbatim from provenance.schema.json, and the trigger vocabulary is O1's alert record. A detection is a MEASUREMENT reaching consumers, never an alert: the node may buffer and upload; it may not decide or fan out (legacy-fit.md 2.2), the NET's role for it comes from the registry (default verify), and mayTrigger is untouched. The publish path is net/src/detect.ts; what a client receives on /stream is the O1 record (kind community-detection) as a first-class `detection` frame. Design record: docs/detection-design.md; the Phase-2 exit proof: docs/phase2-exit.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["detection_id", "origin_time_utc", "method", "classification", "provenance"],
+  "properties": {
+    "detection_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Node-local id, stable across retries so the store's dedup sees a republication rather than a second event."
+    },
+    "origin_time_utc": { "type": "string", "format": "date-time" },
+    "method": {
+      "enum": ["onsite-eew-single-station", "shake-filter", "operator"],
+      "description": "How the node decided. 'operator' is a human who felt it and pressed a button - real data, honestly labelled (Phase 3 felt reports are the same thing at larger scale)."
+    },
+    "classification": {
+      "enum": ["leve", "moderado", "fuerte", "no-evidence"],
+      "description": "The node's own verdict. A node that returns 'no-evidence' on shaking frames is doing its job; the NET relays the verdict, it does not second-guess it."
+    },
+    "magnitude": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "uncalibrated", "provenance"],
+      "description": "OPTIONAL, and when present almost always uncalibrated. tools/onsite_eew.py sets uncalibrated: True for exactly this reason - a single-station Wu & Kanamori estimate is a MODEL output, not a measurement, and the legacy discipline is why that work was trustworthy.",
+      "properties": {
+        "value": { "type": "number", "minimum": -2, "maximum": 12 },
+        "uncalibrated": {
+          "type": "boolean",
+          "description": "Defaults to true in practice. It becomes false only through a human registry edit recording an offline calibration - never because the NET decided a number looked convincing."
+        },
+        "provenance": {
+          "$ref": "urn:vrem:schema:provenance:2",
+          "description": "kind=model with model_ref naming the method and version, e.g. 'wu-kanamori-single-station@1'. A number with no model name is not auditable."
+        }
+      }
+    },
+    "p_snr": { "type": "number", "minimum": 0, "description": "STA/LTA ratio at the P pick. measured: the instrument produced it." },
+    "tau_c_s": { "type": "number", "minimum": 0, "description": "Corner frequency of the displacement spectrum, seconds. measured." },
+    "provenance": { "$ref": "urn:vrem:schema:provenance:2", "description": "The detection as a whole: kind=measured with source_ref = node_id, because an instrument is asserting it." }
+  }
+}

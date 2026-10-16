@@ -11,6 +11,7 @@
  *                                  catalog: same code path, fixed input.
  */
 
+import { detectionEvent } from "./detect.ts";
 import { Geography } from "./geo.ts";
 import { SourceHealth } from "./health.ts";
 import { normaliseFeature } from "./normalise.ts";
@@ -58,6 +59,11 @@ const nodes = new NodeIngest(await loadNodeRegistry(), {
           }
         }
       }
+
+      // Phase-2 exit (docs/phase2-exit.md): the same record, named for the
+      // consumers of a LOCAL detection. Delta-only — see net/src/detect.ts.
+      const det = detectionEvent(outcome.record, { origin: "node", age_suppressed: outcome.ageSuppressed });
+      if (det) broadcast(det);
     }
   },
   onHealthChange: () => broadcastNodeHealth(),

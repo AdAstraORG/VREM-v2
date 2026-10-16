@@ -386,7 +386,11 @@ export interface SourceHealthView {
 /** The SSE envelope. The record itself is strict (additionalProperties:false
  * in the schema); anything bookkeeping-shaped rides in meta. */
 export interface StreamEvent {
-  type: "record" | "alert" | "health";
+  /** "detection" (Phase 2, net/src/detect.ts): a locally-detected event as a
+   * first-class frame — the O1 community-detection record itself, not a new
+   * shape. A client that never registered for the name is not even woken by
+   * it (SSE dispatches named events only to their listeners). */
+  type: "record" | "alert" | "health" | "detection";
   data: AlertRecord | SourceHealthView | SourceHealthView[];
   meta?: { [k: string]: unknown };
 }
