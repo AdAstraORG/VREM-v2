@@ -4,17 +4,17 @@
  * here, never through the local clock alone.
  *
  *   realNow()  the calibrated time: the local clock plus the offset `syncClock`
- *              measured against ExpTech's time server
+ *              measured against VREM-NET's own clock (the Date header)
  *   now()      the same, or the replay's clock while a replay runs — the time
  *              the data being shown belongs to
  *
- * Calibration (every CALIBRATE_MS, and at start): the desktop asks Rust
- * (src-tauri/src/ntp.rs — SNTP to time.exptech.com.tw, or HTTP when UDP is
- * blocked); the web asks lb.exptech.dev/ntp over HTTP itself. Both take the NTP
- * offset ((t2 − t1) + (t3 − t4)) / 2. The web cannot read the server's
- * x-ntp-t2/t3 headers across origins, so it uses the body, which is t3, for
- * both t2 and t3 — the server's own time between them is well under a
- * millisecond.
+ * Calibration (every CALIBRATE_MS, and at start): a dated response from the
+ * NET itself, same-origin, on every platform — the Date header as t2 = t3,
+ * one sample, the NTP formula ((t2 − t1) + (t3 − t4)) / 2. Second resolution,
+ * so ±0.5 s — far tighter than the minutes-fast local clock this
+ * calibration exists to catch, and far looser than nothing. The desktop
+ * takes the same path now: an SNTP call to a Taiwan time server was a
+ * Taiwan dependency, not a clock.
  *
  * When neither answers (UDP blocked and the HTTP time server out of reach, or
  * a round trip too slow to trust), the realtime stream's heartbeat, which
@@ -25,16 +25,14 @@
  * Elapsed time (a timeout, a rate) is not wall-clock time: it is measured with
  * performance.now(), which a calibration never moves.
  */
-import { invoke } from "@tauri-apps/api/core";
-
-import { inTauri } from "./env";
 import { http } from "./http";
+import { netUrl } from "@/vrem/net";
 import { createLogger } from "./logger";
 import { variable } from "./variable";
 
 const log = createLogger("clock");
 const CALIBRATE_MS = 600_000;
-const HTTP_NTP = "https://lb.exptech.dev/ntp";
+
 /** A sample whose round trip took longer than this says too little. */
 const MAX_RTT_MS = 1_000;
 /** A calibration younger than this outranks the stream's heartbeat. */
@@ -61,13 +59,20 @@ export function now(): number {
 }
 
 async function measure(): Promise<{ offset_ms: number; rtt_ms: number; via: string }> {
-  if (inTauri) return invoke("ntp_sync");
+  // The NET is the clock this client answers to: its /health response carries
+  // the server's own Date header, generated between our t1 and t4. That is a
+  // one-sample HTTP time sync — second resolution, so ±0.5 s — which is
+  // exactly the accuracy the stream's thresholds need (they are measured in
+  // tens of seconds) and far tighter than the minutes-fast local clock this
+  // calibration exists to catch. Upstream's own NTP servers died with the
+  // Taiwan binding; the desktop takes the same path now, because an SNTP
+  // call to a Taiwan time server is a Taiwan dependency, not a clock.
   const t1 = Date.now();
-  const res = await http.request(HTTP_NTP, { store: false, timeout: 3_000 });
+  const res = await http.request(netUrl("/health"), { store: false, timeout: 3_000 });
   const t4 = Date.now();
-  const t3 = Number((await res.text()).trim());
-  if (!res.ok || !Number.isFinite(t3)) throw new Error(`ntp: HTTP ${res.status}`);
-  return { offset_ms: (t3 - t1 + (t3 - t4)) / 2, rtt_ms: t4 - t1, via: "http" };
+  const t3 = Date.parse(res.headers["date"] ?? "");
+  if (!res.ok || !Number.isFinite(t3)) throw new Error(`ntp: HTTP ${res.status} without a Date header`);
+  return { offset_ms: (t3 - t1 + (t3 - t4)) / 2, rtt_ms: t4 - t1, via: "net-date" };
 }
 
 /** Measure the offset once; a failed or slow measurement keeps the last one. */
