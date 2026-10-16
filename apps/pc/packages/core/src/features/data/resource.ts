@@ -1,179 +1,98 @@
-// Station metadata. Two lists, because two station networks are in use:
+// Station metadata: VREM-NET's sensor nodes.
 //
-// * static.core's resource/station — the hex device ids (e.g. 117825C) that
-//   the rts.v1 stream and its v3 replay report. This is `variable.station`.
-// * api/v1/trem/station — the decimal ids (e.g. 6732340) of the older
-//   network, which the lpgm (long-period ground motion) reports still use.
-//   This is `variable.legacyStation`.
+// Upstream kept two ExpTech station lists — static.core's hex-id CSV (the
+// rts.v1 feed's stations, `variable.station`) and api-1's decimal-id list (the
+// older network, `variable.legacyStation`, still named by lpgm reports). VREM
+// has one node population, and VREM-NET is its source: `/node/health` carries
+// every node's registered position, and `net/src/types.ts` is explicit that it
+// is null for an unregistered node — "an unverified claim gets no map
+// placement, not even a guess".
 //
-// The two share no ids, so neither can stand in for the other.
-import { distance } from "@/domain/utils";
-import { getConfig, writeConfig } from "@/lib/config";
+// This module keeps its role in the station join: the **slow, cached** half.
+// The fast half — the readings — is the node layer in
+// `features/data/dataHttp.ts`, refreshed every few seconds and joined by
+// `@/vrem/nodes.ts`. That is the same split upstream had (a station list
+// refreshed every 300 s, an rts stream at ~2 Hz), with one source for both.
 import { HTTP_TIMEOUT } from "@/lib/constants";
-import { HOST } from "@/lib/endpoints";
-import { fetchData } from "@/lib/http";
+import { http } from "@/lib/http";
 import { createLogger } from "@/lib/logger";
 import { mark } from "@/lib/perf";
 import { variable } from "@/lib/variable";
+import { stationMetadata } from "@/vrem/nodes";
+import { netUrl } from "@/vrem/net";
+import type { NodeHealthView } from "@/vrem/types";
 import type { Station } from "@/lib/types";
 
 const log = createLogger("station");
-/** Only api-1 serves the older list; api-2 and the lb/core nodes answer 404. */
-const LEGACY_STATION_HOST = "api-1.exptech.dev";
 
-/** localStorage keys. The legacy list keeps the key both lists once shared. */
+/** localStorage key. `SettingsApp` reads it directly for its station picker. */
 export const STATION_CACHE_KEY = "cache.stations";
-const LEGACY_CACHE_KEY = "cache.station";
 
-/** How often each list is fetched; at start too. */
+/** How often the node list is fetched; at start too. */
 const REFRESH_MS = 300_000;
 
 /**
- * The CSV at static.core/resource/station (served as application/json). Its
- * columns are found by header rather than by position:
+ * `/node/health`'s node list → the position map `variable.station` holds.
  *
- *   loc_code,id,lat,lon,floor,code,net,time,work
+ * A node with no registered position is left out entirely (see
+ * `stationMetadata`), so the map joins it against nothing rather than placing
+ * an unverified claim somewhere.
  */
-export function parseStationCsv(text: string): Record<string, Station> {
-  const [header, ...rows] = text.trim().split(/\r?\n/);
-  const cols = header.split(",").map((c) => c.trim());
-  const col = (name: string) => cols.indexOf(name);
-  const [ID, LAT, LON, CODE, NET, WORK] = ["id", "lat", "lon", "code", "net", "work"].map(col);
-  if ([ID, LAT, LON, CODE].includes(-1)) return {};
-
+export function stationsFromNodes(nodes: NodeHealthView[]): Record<string, Station> {
   const out: Record<string, Station> = {};
-  for (const row of rows) {
-    const cell = row.split(",").map((c) => c.trim());
-    const id = cell[ID];
-    const lat = Number(cell[LAT]);
-    const lon = Number(cell[LON]);
-    if (!id || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    out[id] = {
-      info: [{ code: Number(cell[CODE]), lat, lon }],
-      net: NET === -1 ? undefined : cell[NET],
-      work: WORK === -1 ? undefined : cell[WORK] === "1",
-    };
+  for (const n of nodes) {
+    const meta = stationMetadata(n);
+    if (meta) out[n.node_id] = meta;
   }
   return out;
 }
 
-const STATIONS_URL = `https://${HOST.coreStatic}/resource/station`;
-const LEGACY_STATIONS_URL = `https://${LEGACY_STATION_HOST}/api/v1/trem/station`;
-const parseLegacy = (text: string) => JSON.parse(text) as Record<string, Station>;
-
-/**
- * Keep a list current: fetched now and every REFRESH_MS. The HTTP layer
- * revalidates it with its ETag and retries a failure, so an unchanged list is
- * a 304 whose bytes match the last ones, and nothing more happens: no parse,
- * no localStorage write. A failed, empty or unreadable answer never replaces
- * the list in hand; the next round tries again.
- */
-function keepFresh(
-  name: string,
-  url: string,
-  parse: (text: string) => Record<string, Station>,
-  apply: (list: Record<string, Station>, text: string) => void,
-): void {
-  let last = "";
-  const fetchList = async () => {
-    let text: string;
-    try {
-      const res = await fetchData(url, HTTP_TIMEOUT.RESOURCE);
-      if (!res.ok) {
-        log.warn(`${name} 取得失敗（HTTP ${res.status}），沿用現有的`);
-        return;
-      }
-      text = await res.text();
-    } catch (e) {
-      log.warn(`${name} 取得失敗，沿用現有的：`, e);
-      return;
-    }
-    if (text === last) return;
-    let list: Record<string, Station>;
-    try {
-      list = parse(text);
-    } catch (e) {
-      log.warn(`${name} 解析失敗，沿用現有的：`, e);
-      return;
-    }
-    if (!Object.keys(list).length) {
-      log.warn(`${name} 上游回空表，沿用現有的`);
-      return;
-    }
-    last = text;
-    apply(list, text);
-    log.info(`${name} 更新：${Object.keys(list).length} 站`);
-  };
-  void fetchList();
-  setInterval(() => void fetchList(), REFRESH_MS);
-}
-
-function readCache(key: string): Record<string, Station> | null {
+function readCache(): Record<string, Station> | null {
   try {
-    const cached = localStorage.getItem(key);
+    const cached = localStorage.getItem(STATION_CACHE_KEY);
     return cached ? (JSON.parse(cached) as Record<string, Station>) : null;
   } catch {
     return null;
   }
 }
 
-/**
- * The chosen realtime station, once written as a decimal id of the older
- * network, becomes the nearest station of the new one. Needs both lists: the
- * old id's position comes from the legacy list.
- */
-function migrateRealtimeStation(): void {
-  const stations = variable.station;
-  if (!stations) return;
-  const config = getConfig();
-  // String(): YAML reads an all-digit hex id back as a number.
-  const chosen = String(config["realtime-station-id"]);
-  if (stations[chosen]) return;
-
-  const old = variable.legacyStation?.[chosen]?.info.at(-1);
-  if (!old) return; // wait for the legacy list, or an id neither list knows
-  let nearest = "";
-  let best = Infinity;
-  for (const [id, station] of Object.entries(stations)) {
-    const at = station.info.at(-1);
-    if (!at) continue;
-    const km = distance(old.lat, old.lon, at.lat, at.lon);
-    if (km < best) {
-      best = km;
-      nearest = id;
-    }
-  }
-  if (!nearest) return;
-  log.info(`我的測站 ${chosen} 不在新的測站清單裡，改用最近的 ${nearest}（相距 ${best.toFixed(1)} km）`);
-  void writeConfig({ ...config, "realtime-station-id": nearest });
-}
-
-/** Store a list for the next start; a full storage only costs that. */
-function keep(key: string, list: Record<string, Station>): void {
+/** Store the list for the next start; a full storage only costs that. */
+function keep(list: Record<string, Station>): void {
   try {
-    localStorage.setItem(key, JSON.stringify(list));
+    localStorage.setItem(STATION_CACHE_KEY, JSON.stringify(list));
   } catch {
     /* quota: the list is still in use, just not kept */
   }
 }
 
 /**
- * Both station lists: the last ones kept, at once, then fetched now and every
- * REFRESH_MS (keepFresh), each kept again whenever it changes.
+ * The node list: the last one kept, at once, then fetched now and every
+ * REFRESH_MS. A failed or empty answer never replaces the list in hand; the
+ * next round tries again.
  */
 export function initResource(): void {
-  variable.station = readCache(STATION_CACHE_KEY);
-  variable.legacyStation = readCache(LEGACY_CACHE_KEY);
+  const cached = readCache();
+  if (cached) variable.station = cached;
 
-  keepFresh("測站清單", STATIONS_URL, parseStationCsv, (list) => {
+  const fetchList = async () => {
+    const res = await http.json<{ nodes: NodeHealthView[] }>(netUrl("/node/health"), {
+      timeout: HTTP_TIMEOUT.RESOURCE,
+      store: false,
+    });
+    if (!res?.nodes) {
+      log.warn("節點清單取得失敗，沿用現有的");
+      return;
+    }
+    const list = stationsFromNodes(res.nodes);
+    if (!Object.keys(list).length) {
+      log.warn("上游回空表，沿用現有的");
+      return;
+    }
     variable.station = list;
-    keep(STATION_CACHE_KEY, list);
+    keep(list);
     mark("station-loaded");
-    migrateRealtimeStation();
-  });
-  keepFresh("舊版測站清單", LEGACY_STATIONS_URL, parseLegacy, (list) => {
-    variable.legacyStation = list;
-    keep(LEGACY_CACHE_KEY, list);
-    migrateRealtimeStation();
-  });
+    log.info(`測站清單更新：${Object.keys(list).length} 站`);
+  };
+  void fetchList();
+  setInterval(() => void fetchList(), REFRESH_MS);
 }

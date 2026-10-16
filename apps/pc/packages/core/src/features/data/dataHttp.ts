@@ -1,79 +1,72 @@
 /**
- * SSE + multi-endpoint HTTP client — ported from legacy/src/js/index/data/http.js.
+ * SSE + node polling — the app's one live transport.
  *
- * Everything here is realtime: the SSE streams never end, and the polling path
- * (used by HTTP replay) asks for a different second each time. Both run with
- * `store: false` — an ETag could never match, and writing 1 Hz payloads into
- * the 250 MB LRU would evict the station/report/tile entries that do benefit
- * from it. They still go through `@/lib/http` so timeouts, gzip and transport
- * selection stay in one place.
+ * Everything here is realtime: the SSE stream never ends, and the polling path
+ * is kept for the modes that still have a source.
  *
- * Two live streams, each connecting and reconnecting on its own:
+ * ONE stream — VREM-NET's `/stream`. TREM-Lite had two, both ExpTech's:
  *
- *   trem  api/v1/trem/sse?topics=trem.intensity.v1,trem.rts.v1 — ExpTech's
- *         SSE server, one topic per named event, each frame base64(gzip(…)):
- *         rts.v1 as JSON (rtsV1.ts), intensity.v1 as TREM XML
- *         (intensityV1.ts). Both public, so no token. The server also carries
- *         trem.eew.v1, TREM's own EEW, which is not this app's business and is
- *         never asked for.
- *   eew   api/v2/eq/eew?sse=1 — public, plain JSON: the agencies' EEWs, of
- *         which the app shows CWA's (EEW_AUTHOR). The same path answers a
- *         plain GET with the current list; `sse=1` (or an Accept of
- *         text/event-stream, which is also sent) makes it the stream.
+ *   trem  api/v1/trem/sse?topics=… — RTS + intensity, base64(gzip(…)) frames
+ *   eew   api/v2/eq/eew?sse=1      — the agencies' EEWs, plain JSON
  *
- * `mode=live` asks for every RTS frame, about 2 Hz; without it the server
- * sends only frames with a triggered station (intensity is never filtered). While the main window is hidden the stream sleeps, as
- * trem-monitor does: the map is not seen, and an alert frame still arrives —
- * which is also what brings the window back. Switching is make-before-break:
- * the new connection opens, and the old one is closed once it is up.
+ * VREM-NET publishes one (`net/src/index.ts`): `event: record|alert|health`,
+ * each `data:` a `StreamEvent`. So the two connections collapse into one. The
+ * mapping from a `StreamEvent` to the fork's `EewData` lives in
+ * `@/vrem/stream.ts`; this file is the transport and knows no record shape.
+ *
+ * The connection model is upstream's, unchanged, because none of it is
+ * Taiwan-specific: READY_MS (a connect that brings no frame is dropped),
+ * STALE_MS (the server heartbeats each 60 s, so 1.5 of them is a dead
+ * connection that looks open), doubling backoff to BACKOFF_MAX_MS, and
+ * make-before-break handover on a wake or a network change.
+ *
+ * WHAT THE NET DOES NOT SEND, STATED RATHER THAN IMPLIED
+ * ------------------------------------------------------
+ * No `: ping` heartbeat, so `adoptServerTime` never fires from here and the
+ * clock stays the client's own (`lib/ntp.ts`'s SNTP sync). That is the decided
+ * behaviour — the clock is a client concern — and the `:`-comment handling is
+ * kept because a comment is valid SSE, not because a ping is expected.
+ *
+ * The station layer is NOT on the stream. Positions and readings come from
+ * `/node/health` and `/node/observations`, polled by the node layer below and
+ * joined by `@/vrem/nodes.ts`.
  */
 
-import { search_loc_name } from "@/domain/utils";
-import { boxOf } from "@/features/box/polygons";
 import { HTTP_TIMEOUT } from "@/lib/constants";
-import { HOST, lbApiHost } from "@/lib/endpoints";
-import { http, withController, type HttpResponse } from "@/lib/http";
-import { INTENSITY_LIST } from "@/lib/constants";
+import { http } from "@/lib/http";
 import { createLogger, fmtBytes, fmtDur } from "@/lib/logger";
 import { adoptServerTime, realNow } from "@/lib/ntp";
 import { mark } from "@/lib/perf";
 import type { RtsData } from "@/lib/types";
-import { variable } from "@/lib/variable";
-
-import { readIntensityV1, readIntensityXml, type IntensityReport } from "./intensityV1";
-import { decodePayload, readRtsV1, type RtsV1, type RtsV1Lookups } from "./rtsV1";
+import { netUrl } from "@/vrem/net";
+import { rtsFromNodes } from "@/vrem/nodes";
+import { AlertSerial, dispatchStreamEvent, parseStreamEvent } from "@/vrem/stream";
+import type { NodeCoverage, NodeHealthView } from "@/vrem/types";
 
 let sseController: AbortController | null = null;
-let requestCounter = 0;
-const activePollingControllers = new Set<AbortController>();
 
 const log = createLogger("sse");
-/** The lpgm archive is served only by api-1; the core nodes answer 401. */
-const TREM_ARCHIVE_HOST = "api-1.exptech.dev";
-
-/** Realtime payloads are never the same twice — keep them out of the LRU. */
-const NO_STORE = { store: false } as const;
 
 /**
  * The server comments `: ping` into every stream each 60 s. Silence for one
  * and a half of those means the connection is dead even if it looks open.
+ * (VREM-NET sends no ping — see the header — but its health frames arrive
+ * every 30 s, well inside this window.)
  */
 const STALE_MS = 90_000;
 /**
- * A connection is up once the server's `info` greeting arrives: the
- * subscription exists. Until then a handover keeps the connection it would
- * replace, and one that brings no greeting in this long is dropped — a hung
- * connect must not wait forever, nor hold two connections open.
+ * A connection is up once it brings its first frame — the `/stream` snapshot
+ * arrives immediately, so this only bounds a hung connect. Until then a
+ * handover keeps the connection it would replace; a connect that brings
+ * nothing in this long is dropped rather than held open alongside it.
  */
 const READY_MS = 10_000;
 /**
  * Reconnect delays double from `reconnectDelay` up to this. Kept short: the
- * eew stream is the early-warning path, and a node that comes back must not
- * sit unused for a minute.
+ * alert path is the point of the app, and a node that comes back must not sit
+ * unused for a minute.
  */
 const BACKOFF_MAX_MS = 15_000;
-
-const TOPICS = "trem.intensity.v1,trem.rts.v1";
 
 /** 每條連線每隔多久在日誌寫一次統計。 */
 const SUMMARY_EVERY_MS = 300_000;
@@ -81,6 +74,10 @@ const SUMMARY_EVERY_MS = 300_000;
 const PING_GAP_WARN_MS = 75_000;
 /** 心跳時間戳跟本機（已對時）差超過這麼多秒才記警告。 */
 const PING_SKEW_WARN_S = 5;
+
+/** 測站層輪詢的間隔；健康狀態超過這麼久沒更新就算異常。 */
+const NODE_POLL_MS = 5000;
+const NODE_STALE_MS = NODE_POLL_MS * 3;
 
 let connSeq = 0;
 
@@ -119,20 +116,9 @@ class ConnLog {
     log.info(`${this.label} HTTP ${res.status}（撥出後 ${this.since()}${seen}）`);
   }
 
-  /** `event: info` 的內容：節點名稱、拿到的 topic、被拒的 topic 與原因。 */
+  /** `event: info` 的內容。VREM-NET 沒有問候，這條路徑是為了相容一般 SSE。 */
   greeting(data: string): void {
     log.info(`${this.label} 問候（撥出後 ${this.since()}）：${data}`);
-    try {
-      const g = JSON.parse(data) as { location?: string; topics?: string[]; denied?: Record<string, string> };
-      const wanted = this.label.startsWith("trem") ? TOPICS.split(",") : [];
-      if (g.topics) log.info(`${this.label} 連上 ${g.location ?? "?"}：收 ${g.topics.length}/${wanted.length} 個 topic`);
-      else log.info(`${this.label} 連上 ${g.location ?? "?"}`);
-      for (const [topic, reason] of Object.entries(g.denied ?? {})) {
-        log.warn(`${this.label} ${topic} 沒拿到：${reason}。其他 topic 照收，這個等下次重連再要`);
-      }
-    } catch {
-      /* 問候不是 JSON：原文已經記下 */
-    }
   }
 
   up(): void {
@@ -192,8 +178,6 @@ class ConnLog {
   }
 }
 
-const shindo = (i: number) => INTENSITY_LIST[i] ?? String(i);
-
 /** A frame that failed to process, logged once a minute per error. */
 const frameFailures = new Map<string, { at: number; again: number }>();
 
@@ -212,7 +196,7 @@ function frameFailed(label: string, kind: string, e: unknown): void {
 
 /** A stream's state, for the status lights next to the clock (TimeBar). */
 interface Health {
-  /** The connection in use has had its greeting and has not ended since. */
+  /** The connection in use has had its first frame and has not ended since. */
   up: boolean;
   /** performance.now() of its last byte: a frame or a heartbeat. */
   last: number;
@@ -221,73 +205,55 @@ interface Health {
 const health: Record<string, Health> = {};
 
 /**
- * Whether a stream is working: connected, and heard from within STALE_MS (the
- * server's heartbeat comes each 60 s). `why` says what is wrong when it is not.
+ * Whether a path is working. Two names, because TimeBar has two lights
+ * (EEW, RTS) and both are real:
+ *
+ *   eew  — the alert path: the `/stream` connection, connected and heard from
+ *          within STALE_MS.
+ *   trem — the station path: the node layer, whose last `/node/health` poll
+ *          succeeded and is recent.
+ *
+ * Upstream answered both from two ExpTech SSE connections. VREM has one stream,
+ * so the alert light follows it directly and the station light follows the poll
+ * that actually produces station data — which is what the RTS light was always
+ * about.
  */
 export function streamStatus(name: "trem" | "eew"): { ok: boolean; why: string } {
-  const h = health[name];
+  if (name === "trem") return nodeLayerStatus();
+  const h = health["vrem"];
   if (!h?.up) return { ok: false, why: h ? "連線中斷，重連中" : "尚未連線" };
   const quiet = performance.now() - h.last;
   if (quiet > STALE_MS) return { ok: false, why: `${fmtDur(quiet)} 沒有收到任何資料` };
   return { ok: true, why: "" };
 }
 
-/** 一個 EEW 訊框的內容，一則一段：編號、第幾報、單位、預警或警報、規模與震央。 */
-function eewSummary(parsed: unknown): string {
-  const list = (Array.isArray(parsed) ? parsed : [parsed]) as {
-    id?: string;
-    serial?: number;
-    author?: string;
-    status?: number;
-    eq?: { mag?: number; loc?: string; max?: number };
-    time?: number;
-  }[];
-  if (!list.length) return "空的（目前沒有生效中的預警）";
-  return list
-    .map((e) => {
-      const kind = e.status === 1 ? "警報" : e.status === 3 ? "取消" : "預警";
-      const lag = e.time && e.time > 1e12 ? `，發布後 ${fmtDur(realNow() - e.time)} 收到` : "";
-      return `${e.author ?? "?"} ${e.id ?? "?"} 第 ${e.serial ?? "?"} 報 ${kind} M${e.eq?.mag ?? "?"} ${e.eq?.loc ?? "?"} 最大 ${shindo(e.eq?.max ?? -1)}${lag}`;
-    })
-    .join("；");
-}
-
-const lookups: RtsV1Lookups = {
-  // The station's own entry, which the reader only reads: no copy of it for
-  // each alerting station of each frame.
-  station: (id) => variable.station?.[id]?.info.at(-1) || null,
-  boxOf,
-  townOf: search_loc_name,
-};
-
 export function abortAll(): void {
   if (sseController) {
     sseController.abort();
     sseController = null;
   }
-  activePollingControllers.forEach((controller) => controller.abort());
-  activePollingControllers.clear();
+  stopNodeLayer();
 }
 
 export interface SseHandlers {
   onRts?: (v: RtsData) => void;
   onEew?: (v: unknown) => void;
-  onIntensity?: (v: IntensityReport[]) => void;
+  onIntensity?: (v: unknown[]) => void;
   reconnectDelay?: number;
-  /** Start asleep: RTS alert frames only (see the top of this file). */
+  /** Start asleep: kept for the UI's sake. VREM-NET has no filtered variant. */
   background?: boolean;
 }
 
 export interface SseManager {
   abort: () => void;
-  /** Sleep (true) or wake the trem stream, handing over to a new connection. */
+  /** Sleep (true) or wake the station layer's display state. */
   setBackground: (background: boolean) => void;
 }
 
 interface SseFrame {
   event?: string;
   data: string;
-  /** A `:` comment line — the server's `: ping <unix s>` heartbeat. */
+  /** A `:` comment line — an SSE heartbeat, if the server sends one. */
   comment?: string;
 }
 
@@ -387,7 +353,7 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
     };
     let up = false;
     const notReady = setTimeout(() => {
-      conn.outcome = `${fmtDur(READY_MS)} 內沒有問候，放棄這條連線`;
+      conn.outcome = `${fmtDur(READY_MS)} 內沒有收到任何訊框，放棄這條連線`;
       attempt.abort();
     }, READY_MS);
 
@@ -444,7 +410,7 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
         }
       })
       .catch((e) => {
-        // Entering replay aborts both streams on purpose, and a handover
+        // Entering replay aborts the stream on purpose, and a handover
         // closes the connection it replaced. Neither is a failure: no warning,
         // no reconnect. (Node health is the HTTP layer's; it ignores aborts too.)
         if (!attempt.signal.aborted) conn.outcome = e instanceof Error ? e.message : String(e);
@@ -472,59 +438,49 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
   return { handover: () => connect(true) };
 }
 
-/** Open the live streams and dispatch parsed events. */
+/** Open the live stream and dispatch parsed events. */
 export function init(options: SseHandlers = {}): SseManager {
-  const { onRts, onEew, onIntensity, reconnectDelay = 3000 } = options;
+  const { onRts, onEew, reconnectDelay = 3000 } = options;
   let background = !!options.background;
 
   if (sseController) sseController.abort();
   const controller = new AbortController();
   sseController = controller;
   const { signal } = controller;
-  log.info(
-    `啟動即時連線：節點 ${lbApiHost()}，trem topic ${TOPICS}（${background ? "休眠：rts 只收有測站觸發的資料" : "live"}），eew 為 CWA 預警`,
-  );
+  const serial = new AlertSerial();
+  log.info(`啟動即時連線：${netUrl("/stream")}`);
 
-  const trem = openStream(
+  const vrem = openStream(
     {
-      name: "trem",
-      url: () => `https://${lbApiHost()}/api/v1/trem/sse?topics=${TOPICS}${background ? "" : "&mode=live"}`,
+      name: "vrem",
+      url: () => netUrl("/stream"),
       onFrame: (frame, conn) => {
-        switch (frame.event) {
-          case "info":
-            return; // the greeting: logged by the connection
-          case "trem.rts.v1": {
-            let payload: RtsV1;
-            try {
-              payload = JSON.parse(decodePayload(frame.data)) as RtsV1;
-            } catch {
-              return; // not a frame this client understands
-            }
-            const rts = readRtsV1(payload, lookups);
-            if (rts) onRts?.(rts);
+        if (!frame.data) return;
+        const evt = parseStreamEvent(frame.data);
+        if (!evt) {
+          log.info(`${conn.label} 略過不認得的訊框（${fmtBytes(frame.data.length)}）`);
+          return;
+        }
+        const action = dispatchStreamEvent(evt, serial);
+        switch (action.kind) {
+          case "eew": {
+            const { eew, magnitude } = action.mapped;
+            log.info(
+              `${conn.label} 收到 ${action.event}：${eew.id} 第 ${eew.serial} 報 M${eew.eq.mag}` +
+                `${magnitude.uncalibrated ? "（未校準）" : ""} ${eew.eq.loc}（${fmtBytes(frame.data.length)}）`,
+            );
+            onEew?.([eew]);
             return;
           }
-          case "trem.intensity.v1": {
-            const report = readIntensityXml(decodePayload(frame.data));
-            if (report) {
-              log.info(
-                `${conn.label} 收到 trem.intensity.v1：EventID=${report.id} 第 ${report.serial} 報 ${report.status} 最大震度 ${shindo(report.max)}（${fmtBytes(frame.data.length)}）`,
-              );
-              onIntensity?.([report]);
-            } else {
-              log.warn(`${conn.label} trem.intensity.v1 解不開，略過（${fmtBytes(frame.data.length)}）`);
-            }
+          case "health": {
+            const live = action.sources.filter((s) => s.state === "live").length;
+            log.info(`${conn.label} 來源健康：${live}/${action.sources.length} 個 live`);
             return;
           }
-          case "unsubscribed":
-            log.warn(`${conn.label} topic 被伺服器停掉：${frame.data}。其他 topic 照收，等下次重連再要`);
+          case "ignore": {
+            log.info(`${conn.label} 略過：${action.why}`);
             return;
-          case "close":
-            log.warn(`${conn.label} 伺服器主動關閉：${frame.data}`);
-            return;
-          default:
-            log.info(`${conn.label} 略過 app 不認得的 event ${frame.event ?? "message"}`);
-            return;
+          }
         }
       },
     },
@@ -532,38 +488,16 @@ export function init(options: SseHandlers = {}): SseManager {
     reconnectDelay,
   );
 
-  const eew = openStream(
-    {
-      name: "eew",
-      url: () => `https://${lbApiHost()}/api/v2/eq/eew?sse=1`,
-      onFrame: (frame, conn) => {
-        // The `info` greeting names the node that answered (logged by the
-        // connection); EEWs come unnamed.
-        if (frame.event) return;
-        try {
-          const parsed: unknown = JSON.parse(frame.data);
-          if (parsed != null) {
-            log.info(`${conn.label} 收到 EEW：${eewSummary(parsed)}（${fmtBytes(frame.data.length)}）`);
-            onEew?.(parsed);
-          }
-        } catch {
-          log.warn(`${conn.label} EEW 不是合法的 JSON，略過：${frame.data.slice(0, 200)}`);
-        }
-      },
-    },
-    signal,
-    reconnectDelay,
-  );
+  startNodeLayer(onRts, signal);
 
   // A network that comes back (another Wi-Fi, the machine waking) can leave
   // a connection that looks open and is dead, which STALE_MS takes a minute
-  // and a half to notice, or one still waiting out its backoff. Both streams
-  // take a fresh connection at once, each keeping the old until it is up.
+  // and a half to notice, or one still waiting out its backoff. A fresh
+  // connection is taken at once, keeping the old one until the new is up.
   if (typeof window !== "undefined") {
     const renew = () => {
-      log.info("網路恢復：trem 與 eew 各建立新連線，舊的留到交接完成");
-      trem.handover();
-      eew.handover();
+      log.info("網路恢復：建立新連線，舊的留到交接完成");
+      vrem.handover();
     };
     window.addEventListener("online", renew);
     signal.addEventListener("abort", () => window.removeEventListener("online", renew), { once: true });
@@ -578,10 +512,99 @@ export function init(options: SseHandlers = {}): SseManager {
     setBackground: (value) => {
       if (value === background || signal.aborted) return;
       background = value;
-      log.info(`切成${background ? "休眠" : " live "}模式，trem 建立新連線，舊的留到交接完成`);
-      trem.handover();
+      // VREM-NET has one stream and no `mode=live`/filtered variant, so the
+      // sleep/wake does not change the URL and no handover is needed. The
+      // state is kept for the UI's sake and for a future NET-side filter.
+      log.info(`切成${background ? "休眠" : " live "}模式：VREM-NET 只有一條串流，連線不變`);
     },
   };
+}
+
+// --- the station layer: positions and readings ------------------------------
+
+/** The node layer's state, for the RTS light (`streamStatus("trem")`). */
+const nodeHealth: Health = { up: false, last: 0 };
+let nodeTimer: ReturnType<typeof setInterval> | null = null;
+let nodeController: AbortController | null = null;
+let nodeInFlight = false;
+
+/**
+ * One poll: `/node/health` for positions and states, then
+ * `/node/observations?node_id=` for each node's coverage. Joined by
+ * `@/vrem/nodes.ts` and handed to `onRts`; the positions also become
+ * `variable.station`, which the map joins against `rts.station`.
+ *
+ * `variable.station` used to be `features/data/resource.ts`'s, filled from
+ * ExpTech's station CSV. VREM-NET is the station source now, so the node layer
+ * owns it — one poll for both halves of the join, so the two maps cannot
+ * disagree about which ids exist.
+ */
+async function pollNodes(onRts: ((rts: RtsData) => void) | undefined, signal: AbortSignal): Promise<void> {
+  if (nodeInFlight || signal.aborted) return;
+  nodeInFlight = true;
+  try {
+    const healthRes = await http.json<{ nodes: NodeHealthView[] }>(netUrl("/node/health"), {
+      timeout: HTTP_TIMEOUT.RESOURCE,
+      signal,
+      store: false,
+    });
+    if (!healthRes?.nodes) {
+      nodeHealth.up = false;
+      return;
+    }
+
+    const coverage: Record<string, NodeCoverage> = {};
+    await Promise.all(
+      healthRes.nodes.map(async (n) => {
+        const res = await http.json<{ coverage: NodeCoverage }>(
+          netUrl(`/node/observations?node_id=${encodeURIComponent(n.node_id)}`),
+          { timeout: HTTP_TIMEOUT.RESOURCE, signal, store: false },
+        );
+        if (res?.coverage) coverage[n.node_id] = res.coverage;
+      }),
+    );
+    if (signal.aborted) return;
+
+    const result = rtsFromNodes({ health: healthRes.nodes, coverage, time: realNow() });
+    nodeHealth.up = true;
+    nodeHealth.last = performance.now();
+    if (result.absent.length) {
+      const reasons = result.absent.map((a) => `${a.node_id}:${a.reason}`).join("、");
+      log.info(`測站：${Object.keys(result.rts.station).length} 站有讀數，${result.absent.length} 站沒有（${reasons}）`);
+    }
+    onRts?.(result.rts);
+  } catch (e) {
+    nodeHealth.up = false;
+    log.warn("節點健康取得失敗，沿用目前的測站清單：", e);
+  } finally {
+    nodeInFlight = false;
+  }
+}
+
+/** Poll the node layer until `signal` aborts. */
+function startNodeLayer(onRts: ((rts: RtsData) => void) | undefined, signal: AbortSignal): void {
+  stopNodeLayer();
+  nodeController = new AbortController();
+  const { signal: nodeSignal } = nodeController;
+  signal.addEventListener("abort", () => stopNodeLayer(), { once: true });
+  const tick = () => void pollNodes(onRts, nodeSignal);
+  tick();
+  nodeTimer = setInterval(tick, NODE_POLL_MS);
+}
+
+function stopNodeLayer(): void {
+  if (nodeTimer) clearInterval(nodeTimer);
+  nodeTimer = null;
+  nodeController?.abort();
+  nodeController = null;
+  nodeHealth.up = false;
+}
+
+function nodeLayerStatus(): { ok: boolean; why: string } {
+  if (!nodeHealth.up) return { ok: false, why: "尚未取得測站資料" };
+  const quiet = performance.now() - nodeHealth.last;
+  if (quiet > NODE_STALE_MS) return { ok: false, why: `${fmtDur(quiet)} 沒有更新測站資料` };
+  return { ok: true, why: "" };
 }
 
 export interface PolledData {
@@ -591,57 +614,27 @@ export interface PolledData {
   lpgm: unknown[] | null;
 }
 
-async function parseJson(response: HttpResponse | null): Promise<unknown | null> {
-  if (!response?.ok) return null;
-  try {
-    return await response.json();
-  } catch {
-    // An intentional mode-transition abort may arrive after response headers
-    // but while the body is still being consumed. Treat it as no data.
-    return null;
-  }
-}
+let warnedNoReplaySource = false;
 
 /**
- * HTTP polling — the transport of an HTTP replay, the one mode that polls: the
- * archives at the replay clock's second. RTS and intensity from the v3
- * archives (rts.v1, intensity.v1), EEW every call, intensity every 5th call,
- * lpgm every 7th.
+ * HTTP replay's poll — and its honest empty state.
+ *
+ * Upstream polled ExpTech's v3 archives (`/api/v3/trem/rts/{s}`,
+ * `/api/v2/eq/eew/{s}`, `/api/v3/trem/intensity/{s}`, `api-1…/lpgm/{s}`) at the
+ * replay clock's second. VREM-NET publishes no time-indexed archive — its
+ * `/records` is the current store, not a history — so there is nothing to poll.
+ *
+ * Returning the ExpTech archives here would replay **Taiwan** data inside a
+ * Venezuela client, which is the one outcome this house does not accept. So
+ * this returns the empty frame and says why, once. File replay (mode 3) is
+ * unaffected: it reads local frames, the replay path that still has a source.
  */
-export async function getData(time: number): Promise<PolledData> {
-  const suffix = `/${Math.round(time / 1000)}`;
-  requestCounter++;
-  const shouldFetchLPGM = requestCounter % 7 === 0;
-  const shouldFetchIntensity = requestCounter % 5 === 0;
-
-  const reqs = [
-    withController(`https://${HOST.coreApi}/api/v3/trem/rts${suffix}`, HTTP_TIMEOUT.RTS, NO_STORE),
-    withController(`https://${HOST.coreApi}/api/v2/eq/eew${suffix}`, HTTP_TIMEOUT.EEW, NO_STORE),
-  ];
-  if (shouldFetchIntensity) {
-    reqs.push(withController(`https://${HOST.coreApi}/api/v3/trem/intensity${suffix}`, HTTP_TIMEOUT.INTENSITY, NO_STORE));
+export async function getData(_time: number): Promise<PolledData> {
+  if (!warnedNoReplaySource) {
+    warnedNoReplaySource = true;
+    log.warn(
+      "HTTP 重播沒有資料來源：VREM-NET 不提供時間索引的歷史檔案（/records 是目前的存放庫，不是歷史）。重播請用檔案模式",
+    );
   }
-  if (shouldFetchLPGM) {
-    reqs.push(withController(`https://${TREM_ARCHIVE_HOST}/api/v2/trem/lpgm${suffix}`, HTTP_TIMEOUT.LPGM, NO_STORE));
-  }
-
-  reqs.forEach((request) => activePollingControllers.add(request.controller));
-
-  try {
-    const responses = await Promise.all(reqs.map((r) => r.execute().catch(() => null)));
-
-    const out: PolledData = { rts: null, eew: null, intensity: null, lpgm: null };
-    const rts = (await parseJson(responses[0])) as RtsV1 | null;
-    out.rts = rts ? readRtsV1(rts, lookups) : null;
-    out.eew = (await parseJson(responses[1])) as unknown[] | null;
-    if (shouldFetchIntensity) {
-      out.intensity = readIntensityV1(await parseJson(responses[2]));
-    }
-    if (shouldFetchLPGM) {
-      out.lpgm = (await parseJson(responses[responses.length - 1])) as unknown[] | null;
-    }
-    return out;
-  } finally {
-    reqs.forEach((request) => activePollingControllers.delete(request.controller));
-  }
+  return { rts: null, eew: null, intensity: null, lpgm: null };
 }
