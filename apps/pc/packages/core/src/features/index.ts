@@ -22,6 +22,7 @@ import { initCross } from "./cross/cross";
 import { initBox } from "./box/box";
 import { initIntensity } from "./intensity/intensity";
 import { initLpgm } from "./lpgm/lpgm";
+import { initFelt } from "./felt/felt";
 import { initReport } from "./report/report";
 import { initLoop } from "./loop/loop";
 import { initUpdate } from "./update/update";
@@ -55,6 +56,7 @@ export function initFeatures(): void {
   guard("intensity", initIntensity);
   guard("lpgm", initLpgm);
   guard("report", initReport);
+  guard("felt", initFelt);
   guard("loop", initLoop);
   guard("pip", initPipBridge);
   // Register the attention/PiP handlers after their data producers, matching

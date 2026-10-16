@@ -5,6 +5,7 @@ import { createLogger } from "@/lib/logger";
 import { mark } from "@/lib/perf";
 import { loadConfig, onConfigUpdated } from "@/lib/config";
 import { MapView } from "@/features/map/MapView";
+import { FeltPanel } from "@/overlays/FeltPanel";
 import { EewInfoBox } from "@/overlays/EewInfoBox";
 import { IntensityLegend } from "@/overlays/IntensityLegend";
 import { MaxIntensity } from "@/overlays/MaxIntensity";
@@ -58,6 +59,8 @@ export function App() {
 
         {/* overlays */}
         <EewInfoBox />
+        {/* felt reports: the entry point and its panel (docs/felt-reports.md) */}
+        <FeltPanel />
         <IntensityLegend />
         <MaxIntensity />
         <StationReadout />

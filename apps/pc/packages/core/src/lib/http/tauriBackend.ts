@@ -48,6 +48,27 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined): Pro
 
 export const tauriBackend: HttpBackend = {
   async request(url, options) {
+    // A request carrying a body cannot ride the Rust command (its `req` has no
+    // body field), so it takes the same native path `stream` uses:
+    // `tauri-plugin-http`'s own fetch — no proxy, no cache — buffered here so
+    // the caller sees the shared HttpResponse.
+    if (options.body != null) {
+      const res = await tauriFetch(url, {
+        method: options.method ?? "GET",
+        headers: options.headers,
+        body: options.body,
+        signal: options.signal,
+      });
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const headers: Record<string, string> = {};
+      res.headers.forEach((value, name) => {
+        headers[name.toLowerCase()] = value;
+      });
+      return new HttpResponse(
+        { status: res.status, ok: res.ok, url, headers, fromCache: false, stale: false },
+        bytes,
+      );
+    }
     const call = invoke<ArrayBuffer>("http_request", {
       req: {
         url,

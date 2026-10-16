@@ -15,8 +15,9 @@
 #   physics  rust  >= 13   (seismology.rs twin, standalone rustc --test)
 #   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
-#   pc       bun   >= 123  (the PC client fork's own suite: intensity mapping,
-#                          NET adapter, stream, nodes, area, bin v2, CJK sweep)
+#   pc       bun   >= 136  (the PC client fork's own suite: intensity mapping,
+#                          NET adapter, stream, nodes, area, bin v2, CJK sweep,
+#                          felt adapter)
 #   bots     bun   >= 50   (chat bot: format, dedupe, gates, quiet hours,
 #                          stream, sender)
 #   android  gradle >= 4   (golden-vector parity: Kotlin port vs calibrate.py)
@@ -123,7 +124,7 @@ section() { printf '\n=== %s ===\n' "$1"; }
 # missing `physics/` or `net/` is a FAILED suite, because that is a real
 # break.
 #
-# The floor is 123. A DROPPING count means the fork's own tests stopped running,
+# The floor is 136. A DROPPING count means the fork's own tests stopped running,
 # which is a finding to report, never a floor to lower.
 pc_suite() { # label floor
   local dir="apps/pc/packages/core" out status pass
@@ -268,7 +269,7 @@ py_suite   "node suite" 393 node/run_all.py
 # source sweep that keeps CWA sub-grade glyphs out of live code. Those tests
 # read VREM's physics/ and net/ on purpose, so this floor is only honest from
 # inside the repository -- see pc_suite's comment for the probe that proved it.
-pc_suite   "pc suite" 123
+pc_suite   "pc suite" 136
 # The bots suite is zero npm-dependency, but it imports physics/ and
 # net/src/types on purpose (the house drift-protection pattern), so like the
 # PC suite it is only honest from inside the repository. A checkout without

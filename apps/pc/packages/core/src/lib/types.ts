@@ -1,5 +1,7 @@
 /** Core domain types — loosely modeled from the ExpTech API payloads. */
 
+import type { FeltStreamReport } from "@/vrem/felt";
+
 export interface Eq {
   lat: number;
   lon: number;
@@ -94,6 +96,10 @@ export interface TremConfig {
 
 /** mitt event map — event names preserved from the Electron app. */
 export type TremEvents = {
+  /** Un reporte "¿Lo sentiste?" aceptado por la NET (event: felt). Un reporte
+   *  es una observación, nunca una alerta: sólo alimenta el overlay y su
+   *  panel (docs/felt-reports.md). */
+  FeltReport: FeltStreamReport;
   MapLoad: void;
   /** 自動聚焦鎖定狀態改變（使用者手動平移/縮放 → true；按定位鈕 → false）。 */
   FocusLockChange: boolean;

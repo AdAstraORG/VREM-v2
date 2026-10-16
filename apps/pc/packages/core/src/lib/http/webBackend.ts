@@ -47,6 +47,7 @@ async function run(url: string, options: HttpOptions): Promise<Response> {
     return await fetch(url, {
       method: options.method ?? "GET",
       headers: options.headers,
+      body: options.body,
       signal: link.signal,
       cache: options.store === false ? "no-store" : "default",
     });

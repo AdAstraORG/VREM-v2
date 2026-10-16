@@ -229,6 +229,12 @@ class DataManager {
         if (variable.play_mode !== 0) return;
         this.processIntensityData(reports as never[]);
       },
+      onFelt: (report) => {
+        // A felt report is an observation, never an alert: it is not gated on
+        // play_mode because only the live stream carries it at all, and it
+        // feeds the overlay + panel, never the EEW pipeline.
+        events.emit("FeltReport", report);
+      },
     });
   }
 

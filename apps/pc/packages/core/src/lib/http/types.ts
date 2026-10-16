@@ -21,6 +21,14 @@ export interface HttpOptions {
    */
   store?: boolean;
   /**
+   * A buffered request body. The felt endpoint is the first caller (POST
+   * /felt). The Rust proxy command takes no body, so a request carrying one
+   * does NOT ride it: the desktop backend sends it natively through
+   * `tauri-plugin-http` — the same escape hatch `stream` already uses — and
+   * the web backend passes it to `fetch`. Never cached, on either runtime.
+   */
+  body?: string;
+  /**
    * Serve a stored copy without asking the server while it is younger than
    * this many ms — for content known not to change, whatever its headers say
    * (the map tiles). A server's own `max-age` is honoured without it.

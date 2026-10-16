@@ -42,6 +42,7 @@ import { mark } from "@/lib/perf";
 import type { RtsData } from "@/lib/types";
 import { netUrl } from "@/vrem/net";
 import { rtsFromNodes } from "@/vrem/nodes";
+import { parseFeltFrame, type FeltStreamReport } from "@/vrem/felt";
 import { AlertSerial, dispatchStreamEvent, parseStreamEvent } from "@/vrem/stream";
 import type { NodeCoverage, NodeHealthView } from "@/vrem/types";
 
@@ -212,6 +213,9 @@ export interface SseHandlers {
   onRts?: (v: RtsData) => void;
   onEew?: (v: unknown) => void;
   onIntensity?: (v: unknown[]) => void;
+  /** A felt report ("¿Lo sentiste?") accepted by the NET — its own named
+   *  event, its own arm: an observation, never an alert (docs/felt-reports.md). */
+  onFelt?: (report: FeltStreamReport) => void;
   reconnectDelay?: number;
   /** Start asleep: kept for the UI's sake. VREM-NET has no filtered variant. */
   background?: boolean;
@@ -412,7 +416,7 @@ function openStream(s: Stream, signal: AbortSignal, reconnectDelay: number): { h
 
 /** Open the live stream and dispatch parsed events. */
 export function init(options: SseHandlers = {}): SseManager {
-  const { onRts, onEew, reconnectDelay = 3000 } = options;
+  const { onRts, onEew, onFelt, reconnectDelay = 3000 } = options;
   let background = !!options.background;
 
   if (sseController) sseController.abort();
@@ -428,6 +432,15 @@ export function init(options: SseHandlers = {}): SseManager {
       url: () => netUrl("/stream"),
       onFrame: (frame, conn) => {
         if (!frame.data) return;
+        // `felt` first, by NAME: the record/alert/health dispatch is
+        // payload-shaped, and a felt frame is neither — it is an observation
+        // on its own named event, handed to its own handler.
+        if (frame.event === "felt") {
+          const report = parseFeltFrame(frame.data);
+          if (report) onFelt?.(report);
+          else log.info(`${conn.label} 略過不認得的 felt 訊框（${fmtBytes(frame.data.length)}）`);
+          return;
+        }
         const evt = parseStreamEvent(frame.data);
         if (!evt) {
           log.info(`${conn.label} 略過不認得的訊框（${fmtBytes(frame.data.length)}）`);
