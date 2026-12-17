@@ -1,71 +1,125 @@
 # VREM — Venezuela Real-time Earthquake Monitoring
 
-> **If the Venezuelan government can't do it, us students and the peoples will.**
+<p align="center">
+  <a href="https://github.com/xdfkenny/VREM-v2/actions"><img src="https://img.shields.io/badge/CI-Commit%20gate%20%2B%20Test%20suites-green.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0" /></a>
+  <a href="https://bun.sh/"><img src="https://img.shields.io/badge/Bun-1.1%2B-fbf0df.svg" alt="Bun" /></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg" alt="Python" /></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-dea584.svg" alt="Rust" /></a>
+</p>
 
-VREM is a **community-operated earthquake early warning (EEW) system for
-Venezuela**. It runs *in companion of* the official system, not against it: it
-defers to the authorities for the official numbers and adds what a stretched
-state cannot — a dense citizen sensor network, redundant alert relays, and
-delivery that reaches real people on the phones they already carry.
+> If the Venezuelan government can't do it, us students and the peoples will.
 
-The network grows more trustworthy and more accurate with **every user it
-adds**. Each new participant contributes a sensor node, a push relay, or a felt
-report, and each of those shrinks a blind zone.
-
----
-
-## Why this exists
-
-Early warning lives or dies on two kinds of blind zone:
-
-- **Detection** — there is no station near the epicenter, so nothing is seen
-  in time.
-- **Delivery** — the alert exists, but it never reaches the person who needed
-  it.
-
-A government network can only afford so many stations. A community network
-scales with its membership. VREM's whole design is about turning users into
-infrastructure.
+**VREM** is a community-operated earthquake early-warning (EEW) monorepo for Venezuela. It runs *in companion with* official seismic agencies, deferring to authorities for official parameters while shrinking both **detection** and **delivery** blind zones through citizen sensor nodes, redundant relay infrastructure, and cross-language verified seismology.
 
 ---
 
-## Where VREM sits
+## Features
 
-VREM is a derivative of the open-source [TREM](https://github.com/ExpTechTW)
-stack (ExpTech Studio, AGPL-3.0). The upstream forks we build on are kept as
-**reference material** in `../repos/` — read-only, synced to latest, never
-edited in place. VREM is our own code, and it lives here, beside them.
-
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the layer model and how each
-upstream project maps onto it, and [`ROADMAP.md`](./ROADMAP.md) for the build
-order.
+- **Cross-language seismology (`physics/`)** — dependency-free ground-motion, P/S countdown, and Modified Mercalli Intensity (MMI) model implemented in both TypeScript and Rust, pinned for cross-language equivalence against golden fixtures.
+- **Citizen sensor node daemon (`node/`)** — phone/device DC-offset `ShakeFilter`, Wu & Kanamori single-station on-site EEW picker (`onsite_eew.py`), SeedLink v3/v4 aggregator (`slagg`), self-characterizing noise calibration, crash-safe WAL uploader with backfill/rate-limit/revocation handling, and explicit consent gating.
+- **Relay & alert network (`net/`)** — Bun-powered ingestion, P2P relay, and push delivery layer backed by versioned JSON schemas (`schemas/`).
+- **Multi-surface apps (`apps/`)** — Venezuela-native `es-VE` desktop/web client (`apps/pc`, derived from TREM-Lite with local Venezuela geometry and VREM-NET bindings) and Android client (`apps/android`).
+- **Chat alert bots (`bots/`)** — Discord/webhook alert bridge with example config (`bots/config.example.json`) and zero committed secrets.
+- **Bilingual commit-as-changelog discipline** — `.githooks/` and GitHub Actions enforce `es-VE` and `en-US` changelog entries on user-facing commits.
 
 ---
 
-## Status
+## Architecture
 
-**Phase 0 — foundations.** The repository, the commit-as-changelog gate, and
-the release discipline are in place. No runtime code yet.
+```mermaid
+graph LR
+  subgraph Field ["Citizen & Seismic Sources"]
+    NODE[node/ · ShakeFilter + On-Site EEW + WAL Daemon]
+    SL[SeedLink v3/v4 · slagg]
+  end
+  subgraph Core ["VREM-NET & Shared Physics"]
+    NET[net/ · Ingest + P2P Relay + Push]
+    PHYS[physics/ · TS + Rust Ground-Motion & MMI]
+    SCH[schemas/ · JSON Contracts]
+  end
+  subgraph Surfaces ["Alert Delivery"]
+    PC[apps/pc · Venezuela Desktop/Web]
+    AND[apps/android · Mobile App]
+    BOT[bots/ · Alert Bots]
+  end
 
----
-
-## Working on VREM
-
-Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) first. The short version:
-
-```sh
-git config core.hooksPath .githooks    # enable the commit gate
+  NODE -->|live / backfill frames| NET
+  SL --> NET
+  NET --- PHYS
+  NET --- SCH
+  NET --> PC
+  NET --> AND
+  NET --> BOT
 ```
 
-Every user-facing commit carries a bilingual changelog entry — **`es-VE`**
-(Spanish, Venezuela) and **`en-US`** — because the commit message *is* the
-release note. The format is in [`commit.md`](./commit.md).
+---
+
+## Repository layout
+
+```text
+apps/
+  pc/                   Venezuela-native desktop/web client (es-VE, Venezuela map geometry, VREM-NET bindings)
+  android/              Android mobile client
+node/                   Python sensor daemon, ShakeFilter, on-site EEW picker, SeedLink aggregator, 7 test suites
+net/                    Bun relay/ingest/push server and P2P networking
+physics/                shared TS + Rust seismology (shaking.ts, mmi.ts, countdown.ts, seismology.rs)
+bots/                   chat alert bot and config.example.json
+calibration/            station history, dataset builder, and attenuation model fitting scripts
+data/                   Venezuela states, municipios, stations, faults, travel-time table, replay data
+schemas/                JSON Schemas for alert records, detection/node frames, felt reports, provenance
+fixtures/               shared wire fixtures verified byte-for-byte across producers and consumers
+probes/                 latency probes and diagnostic captures
+docs/                   architecture, audio alerting, blind zones, calibration, detection, transport, push specs
+tool/                   verification, release, and replay scripts (verify.sh, release.sh)
+.githooks/              commit-msg and pre-push changelog gates
+```
 
 ---
 
-## License
+## Getting started
 
-AGPL-3.0. VREM is a derivative work of AGPL-3.0 software, and it stays
-AGPL-3.0. See [`LICENSE`](./LICENSE).
+### Prerequisites
 
-*Ad Astra* — to the stars.
+| Tool | Version | Used for |
+|---|---|---|
+| Python | 3.10+ | `node/` sensor daemon, calibration, and test suites |
+| Bun | 1.1+ | `net/`, `physics/`, and `apps/pc/` |
+| Rust (`rustc`) | stable | `physics/seismology.rs` cross-language equivalence tests |
+
+### Clone and enable commit hooks
+
+```bash
+git clone https://github.com/xdfkenny/VREM-v2.git && cd VREM-v2
+git config core.hooksPath .githooks    # enable the bilingual commit-as-changelog gate
+```
+
+---
+
+## Development
+
+Every user-facing commit carries a bilingual changelog entry (`es-VE` and `en-US`) as documented in [`commit.md`](commit.md).
+
+| Area | Command |
+|---|---|
+| Node daemon & DSP (7 suites) | `python node/run_all.py` |
+| Shared physics (TS) | `cd physics && bun test` |
+| Shared physics (Rust) | `cd physics && bun run test:rust` |
+| Network relay (`net/`) | `cd net && bun test` |
+| Full verification script | `bash tool/verify.sh` |
+
+---
+
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — layer model, upstream TREM mapping, and system boundaries.
+- [`ROADMAP.md`](ROADMAP.md) — build phases and milestones.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) & [`commit.md`](commit.md) — contributor workflow and bilingual commit format.
+- [`docs/`](docs/) — deep dives on detection, ground motion, noise characterization, P2P relay, audio alerting, and felt reports.
+
+---
+
+<p align="center">
+  <sub>VREM · Community-operated earthquake early warning for Venezuela. Ad Astra.</sub><br><br>
+  Derivative of the open-source <a href="https://github.com/ExpTechTW">TREM</a> stack (ExpTech Studio). Licensed under <a href="LICENSE">AGPL-3.0</a>.
+</p>
