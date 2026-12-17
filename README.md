@@ -30,21 +30,21 @@
 ```mermaid
 graph LR
   subgraph Field ["Citizen & Seismic Sources"]
-    NODE[node/ · ShakeFilter + On-Site EEW + WAL Daemon]
-    SL[SeedLink v3/v4 · slagg]
+    NODE["node/ · ShakeFilter + On-Site EEW + WAL Daemon"]
+    SL["SeedLink v3/v4 · slagg"]
   end
   subgraph Core ["VREM-NET & Shared Physics"]
-    NET[net/ · Ingest + P2P Relay + Push]
-    PHYS[physics/ · TS + Rust Ground-Motion & MMI]
-    SCH[schemas/ · JSON Contracts]
+    NET["net/ · Ingest + P2P Relay + Push"]
+    PHYS["physics/ · TS + Rust Ground-Motion & MMI"]
+    SCH["schemas/ · JSON Contracts"]
   end
   subgraph Surfaces ["Alert Delivery"]
-    PC[apps/pc · Venezuela Desktop/Web]
-    AND[apps/android · Mobile App]
-    BOT[bots/ · Alert Bots]
+    PC["apps/pc · Venezuela Desktop/Web"]
+    AND["apps/android · Mobile App"]
+    BOT["bots/ · Alert Bots"]
   end
 
-  NODE -->|live / backfill frames| NET
+  NODE -->|"live / backfill frames"| NET
   SL --> NET
   NET --- PHYS
   NET --- SCH
