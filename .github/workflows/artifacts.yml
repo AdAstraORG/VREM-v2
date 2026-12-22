@@ -1,0 +1,185 @@
+name: Platform builds
+
+# Compiled PWA + native desktop builds for macOS, Linux and Windows, attached
+# to the release tag that triggered this run (or the tag supplied manually).
+# Tauri uses the OS webview (WKWebView / WebView2 / WebKitGTK): no bundled
+# Chromium, no Electron. The PWA zip is the same app installable from a browser.
+
+on:
+  push:
+    tags: ["v*", "snapshot/*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build into (e.g. v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ensure draft release exists
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.TAG }}
+        run: |
+          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | .id' | head -n 1)"
+          if [ -z "$id" ]; then
+            id="$(gh api "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="VREM $TAG" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -q .id)"
+          fi
+          echo "id=$id" >>"$GITHUB_OUTPUT"
+          echo "draft release $id for $TAG"
+
+  pwa:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - name: Install PC dependencies
+        working-directory: apps/pc
+        run: bun install --frozen-lockfile
+      - name: Build installable PWA
+        working-directory: apps/pc
+        run: bun run --filter @trem/web build
+      - name: Package PWA (unzip and serve — or upload to Cloudflare Pages)
+        run: |
+          stage="$RUNNER_TEMP/pwa"
+          mkdir -p "$stage" dist/platforms
+          cp -R apps/pc/apps/web/dist/. "$stage/"
+          cat > "$stage/README-PWA.txt" <<'EOF'
+          VREM — installable PWA
+          ======================
+          Any static web server / Cloudflare Pages / GitHub Pages serves this folder.
+          Use HTTPS so the service worker and install prompt are enabled.
+          Open the site in Chrome/Edge/Android/iOS, then use "Install app" / "Add to
+          Home Screen" (or the install button inside VREM). It shares the browser's
+          own engine and cache — no second Chromium runtime is shipped.
+
+          The API/SSE endpoints (/stream, /health, /records, /eew) must be reverse
+          proxied to the VREM server (http://localhost:8787) on the same origin, or use
+          the all-in-one Docker image which serves this exact bundle already.
+          EOF
+          tar -czf "dist/platforms/VREM-pwa-${TAG}.tar.gz" -C "$stage" .
+      - name: Attach PWA bundle to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.TAG }}
+        run: gh release upload "$TAG" "dist/platforms/VREM-pwa-${TAG}.tar.gz" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VREM-pwa
+          path: dist/platforms/VREM-pwa-*.tar.gz
+
+  wiki:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rebuild static wiki and package
+        run: |
+          node wiki/build.mjs
+          mkdir -p dist/platforms
+          tar -czf "dist/platforms/VREM-wiki-${TAG}.tar.gz" -C wiki-site .
+      - name: Attach wiki bundle to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.TAG }}
+        run: gh release upload "$TAG" "dist/platforms/VREM-wiki-${TAG}.tar.gz" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VREM-wiki
+          path: dist/platforms/VREM-wiki-*.tar.gz
+
+  desktop:
+    needs: prepare
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            target: aarch64-apple-darwin
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            target: x86_64-apple-darwin
+            args: "--target x86_64-apple-darwin"
+          - platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+          - platform: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            args: ""
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: "--target x86_64-pc-windows-msvc"
+          - platform: windows-latest
+            target: aarch64-pc-windows-msvc
+            args: "--target aarch64-pc-windows-msvc"
+          - platform: windows-latest
+            target: i686-pc-windows-msvc
+            args: "--target i686-pc-windows-msvc"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Linux dependencies (WebKitGTK + audio)
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/pc/apps/desktop/src-tauri -> target"
+          key: ${{ matrix.target }}
+
+      - name: Install PC dependencies
+        working-directory: apps/pc
+        run: bun install --frozen-lockfile
+
+      - name: Build & upload Tauri bundle
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional macOS signing/notarization — set these repo secrets to sign.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: apps/pc/apps/desktop
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          includeUpdaterJson: false
+          args: ${{ matrix.args }}

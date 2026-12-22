@@ -1,0 +1,32 @@
+# VREM server + PWA — single container, all configured.
+#   docker compose up -d
+#   docker compose logs -f
+# Image: ghcr.io/xdfkenny/vrem-server (published by .github/workflows/docker.yml)
+services:
+  vrem:
+    image: ${VREM_IMAGE:-ghcr.io/xdfkenny/vrem-server:latest}
+    container_name: vrem
+    restart: unless-stopped
+    ports:
+      - "${VREM_PORT:-8787}:8787"
+    environment:
+      VREM_ROOT: /app
+      VREM_WEB_DIR: /app/web
+      VREM_NET_HOST: 0.0.0.0
+      VREM_NET_PORT: 8787
+      VREM_NO_POLL: ${VREM_NO_POLL:-0}
+      # Native single-station EEW calibration overrides (defaults are neutral).
+      VREM_EEW_PGA_LOG10_BIAS: ${VREM_EEW_PGA_LOG10_BIAS:-0}
+      VREM_EEW_DISTANCE_SCALE: ${VREM_EEW_DISTANCE_SCALE:-1}
+      VREM_EEW_MAG_BIAS: ${VREM_EEW_MAG_BIAS:-0}
+    # To edit the node registry / feeds without rebuilding, mount your config:
+    # volumes:
+    #   - ./config:/app/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true

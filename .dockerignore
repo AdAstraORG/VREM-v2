@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/dist
+server/target
+apps/pc/apps/desktop/src-tauri/target
+apps/pc/apps/desktop/src-tauri/gen
+apps/pc/legacy
+wiki
+*.log
+.DS_Store
