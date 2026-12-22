@@ -7,8 +7,10 @@
 # --- 1. PWA bundle (Bun + Vite) ------------------------------------------------
 FROM oven/bun:1-slim AS web
 WORKDIR /src
-# Copy the workspace and install with the committed lockfile.
+# Copy the workspace and its shared in-repo packages (physics + net types).
 COPY apps/pc ./apps/pc
+COPY physics ./physics
+COPY net ./net
 RUN cd apps/pc && bun install --frozen-lockfile && bun run --filter @trem/web build
 
 # --- 2. Rust server -------------------------------------------------------------
