@@ -6,7 +6,7 @@
   <title>Alertas y entrega · VREM Wiki</title>
   <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta name="theme-color" content="#0b1220" />
-  <link rel="canonical" href="https://wiki.xdfke.me/alertas.html" />
+  <link rel="canonical" href="https://vrem.xdfke.me/alertas.html" />
   <link rel="icon" href="assets/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="style.css" />
   <meta property="og:title" content="Alertas y entrega · VREM Wiki" />
@@ -36,10 +36,10 @@
         <img src="assets/icon-192.png" alt="" width="42" height="42" />
         <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
       </div>
-      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html" class="active" aria-current="page">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker (VREM-Proxy)</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET / Proxy</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html" class="active" aria-current="page">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
       <div class="sidebar-foot">
-        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
-        <span>AGPL-3.0 · wiki.xdfke.me</span>
+        <a href="https://github.com/xdfkenny/VREM-Proxy" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · vrem.xdfke.me</span>
       </div>
     </aside>
     <main class="main" id="content">
@@ -64,9 +64,9 @@
 <ul><li>Deduplicación por <code class="inline">record_id</code>.</li><li>Filtros por magnitud y ámbito.</li><li>Horas de silencio que nunca silencian magnitudes graves (≥ 5.5).</li><li>Backoff honesto ante fallos de red.</li><li>Interfaz <code class="inline">Sender</code> delgada para envolverlo como plugin de MPR.</li></ul>
 <h2 id="reportes-lo-sentiste-y-panel-de-sentidos">Reportes «¿Lo sentiste?» y panel de sentidos</h2>
 <ul><li>Endpoint <code class="inline">POST /felt</code> con <code class="inline">nonce</code>, <code class="inline">client_id</code>, <code class="inline">felt_at_utc</code>, banda de intensidad y ubicación opcional.</li><li>La ubicación precisa <strong>nunca se almacena</strong>: se reduce al centroide público del municipio antes de guardar o emitir.</li><li>El agregado es una mediana ponderada con decaimiento exponencial (vida media de 1 hora), no un promedio, para que un reporte extremo no invente un desastre.</li><li>En el servicio Rust de la imagen Docker, <code class="inline">/felt</code> y <code class="inline">/felt/aggregate</code> ofrecen conteo y agregado básico; el agregado completo por municipio y el mapa de sentidos viven en la interfaz y en <code class="inline">net/</code> (Bun).</li></ul>
-<h2 id="nota-sobre-la-implementacion-rust-vs-bun">Nota sobre la implementación Rust vs Bun</h2>
-<p>La imagen Docker usa <code class="inline">vrem-server</code> (Rust) para el servidor principal. La capa Bun (<code class="inline">net/</code>, <code class="inline">bots/</code>) sigue siendo la implementación de referencia para relay P2P, ntfy y bots, y puede convivir en la misma red. Los clientes consumen el mismo contrato de registros y SSE, así que apuntar un bot o relay al servidor Rust funciona sin cambiar el modelo de datos.</p></article>
-      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#flujo-de-una-alerta">Flujo de una alerta</a></li><li class="lvl-2"><a href="#disparo-y-umbrales">Disparo y umbrales</a></li><li class="lvl-2"><a href="#relay-p2p">Relay P2P</a></li><li class="lvl-2"><a href="#push-al-telefono-ntfy">Push al teléfono (ntfy)</a></li><li class="lvl-2"><a href="#bots-de-chat">Bots de chat</a></li><li class="lvl-2"><a href="#reportes-lo-sentiste-y-panel-de-sentidos">Reportes «¿Lo sentiste?» y panel de sentidos</a></li><li class="lvl-2"><a href="#nota-sobre-la-implementacion-rust-vs-bun">Nota sobre la implementación Rust vs Bun</a></li></ul></aside>
+<h2 id="implementacion-actual">Implementación actual</h2>
+<p>VREM-Proxy (Python + aceleradores C + sidecar Rust <code class="inline">vrem-eew</code>) es el servidor activo: publica el protocolo nativo GlobalQuake v15 para VREM-Client, el dashboard/API en <code class="inline">:8720</code>, el puente PWA <code class="inline">/__live_feed</code> y el puente opcional de alertas Discord (<code class="inline">tools/discord_alerts.py</code>). Los clientes consumen el mismo flujo en vivo y la PWA puede consultar el proxy directamente.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#flujo-de-una-alerta">Flujo de una alerta</a></li><li class="lvl-2"><a href="#disparo-y-umbrales">Disparo y umbrales</a></li><li class="lvl-2"><a href="#relay-p2p">Relay P2P</a></li><li class="lvl-2"><a href="#push-al-telefono-ntfy">Push al teléfono (ntfy)</a></li><li class="lvl-2"><a href="#bots-de-chat">Bots de chat</a></li><li class="lvl-2"><a href="#reportes-lo-sentiste-y-panel-de-sentidos">Reportes «¿Lo sentiste?» y panel de sentidos</a></li><li class="lvl-2"><a href="#implementacion-actual">Implementación actual</a></li></ul></aside>
       <footer class="page-foot">
         <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
         <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>

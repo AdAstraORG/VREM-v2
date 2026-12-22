@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VREM-NET (Rust) · VREM Wiki</title>
+  <title>VREM-NET / Proxy · VREM Wiki</title>
   <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta name="theme-color" content="#0b1220" />
-  <link rel="canonical" href="https://wiki.xdfke.me/vrem-net.html" />
+  <link rel="canonical" href="https://vrem.xdfke.me/vrem-net.html" />
   <link rel="icon" href="assets/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="style.css" />
-  <meta property="og:title" content="VREM-NET (Rust) · VREM Wiki" />
+  <meta property="og:title" content="VREM-NET / Proxy · VREM Wiki" />
   <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta property="og:type" content="website" />
 </head>
@@ -36,40 +36,36 @@
         <img src="assets/icon-192.png" alt="" width="42" height="42" />
         <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
       </div>
-      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html" class="active" aria-current="page">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker (VREM-Proxy)</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html" class="active" aria-current="page">VREM-NET / Proxy</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
       <div class="sidebar-foot">
-        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
-        <span>AGPL-3.0 · wiki.xdfke.me</span>
+        <a href="https://github.com/xdfkenny/VREM-Proxy" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · vrem.xdfke.me</span>
       </div>
     </aside>
     <main class="main" id="content">
-      <article class="prose"><h1 id="vrem-net-rust">VREM-NET (Rust)</h1>
-<p>VREM-NET es la columna vertebral por la que pasan todos los datos: <strong>un poller por fuente, independientemente de cuántos clientes haya</strong>. La versión en producción dentro de la imagen Docker es un servidor Rust (<code class="inline">server/</code>) con cero dependencias de interfaz: <code class="inline">serde</code>, <code class="inline">serde_json</code> y <code class="inline">ureq</code> (TLS rustls) para los pollers.</p>
+      <article class="prose"><h1 id="vrem-net-proxy">VREM-NET / Proxy</h1>
+<p><strong>VREM-Proxy</strong> es la columna vertebral por la que pasan todos los datos. Es un proxy local compatible con GlobalQuake que reemplaza al servidor público: ingesta, detecta, localiza, archiva y sirve a los clientes en el mismo protocolo nativo v15, además de exponer un dashboard y un puente HTTP para la PWA.</p>
 <h2 id="flujo-de-datos">Flujo de datos</h2>
-<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>USGS (all_hour.geojson) ─┐
-EMSC (fdsnws query)     ─┼─▶ poller por fuente ─▶ normalizar ─▶ deduplicar ─▶ store en memoria
-                                                                             │
-                                     ┌───────────────────────────────────────┼──────────────┐
-                                     ▼                                       ▼              ▼
-                              SSE /stream                          POST /eew/estimate   PWA / escritorio</code></pre></div>
-<ul><li><strong>Normalización</strong>: dialectos USGS y EMSC → registro v3 (<code class="inline">schema_version: 3</code>) con ubicación, magnitud y procedencia (<code class="inline">provenance.kind = &quot;source&quot;</code>).</li><li><strong>Scoping</strong>: el bbox de Venezuela (<code class="inline">data/region/venezuela.json</code>) filtra lo externo; los polígonos de estados y la costa clasifican <code class="inline">venezuela-mainland</code>, <code class="inline">venezuela-offshore</code> o <code class="inline">neighbour</code>.</li><li><strong>Correlación</strong>: dos fuentes que reportan el mismo sismo dentro de la ventana de tiempo, radio epicentral y banda de magnitud se fusionan en un solo registro con <code class="inline">sources[]</code> y <code class="inline">correlation</code>.</li><li><strong>Actualizaciones</strong>: si una fuente revisa un evento (<code class="inline">provisional → confirmed</code>), se actualiza el registro existente conservando su <code class="inline">record_id</code>.</li><li><strong>Supresión por antigüedad</strong>: tras reiniciar, los eventos más viejos que la guarda de frescura se ingieren como historial y nunca disparan alertas.</li><li><strong>Salud por fuente</strong>: estados <code class="inline">connecting → live → stale → offline</code> derivados de la edad del último dato y de los fallos de poll.</li></ul>
-<h2 id="endpoints">Endpoints</h2>
-<div class="table-wrap"><table><thead><tr><th>Ruta</th><th>Descripción</th></tr></thead><tbody><tr><td><code class="inline">GET /stream</code></td><td>SSE. Al conectar envía hasta 50 registros históricos (<code class="inline">meta.snapshot = true</code>) y el estado de salud; luego emite <code class="inline">record</code>, <code class="inline">alert</code>, <code class="inline">health</code> y <code class="inline">detection</code>.</td></tr><tr><td><code class="inline">GET /alerts</code></td><td>SSE solo de eventos que pasan la política de disparo.</td></tr><tr><td><code class="inline">GET /records?limit=50</code></td><td>Registros normalizados ordenados por hora de origen descendente.</td></tr><tr><td><code class="inline">GET /health</code></td><td>Estado del servidor y de cada fuente.</td></tr><tr><td><code class="inline">POST /eew/estimate</code></td><td>EEW nativa de una estación (ver <a href="eew-nativa.html">EEW de una estación</a>).</td></tr><tr><td><code class="inline">POST /ingest/node</code></td><td>Ingesta de tramas de nodos (valida forma básica, consentimiento y registro).</td></tr><tr><td><code class="inline">POST /felt</code></td><td>Reporte «¿lo sentiste?»; se emite como evento <code class="inline">felt</code>, nunca como alerta.</td></tr><tr><td><code class="inline">GET /felt/aggregate</code></td><td>Conteo y agregados básicos de reportes.</td></tr><tr><td><code class="inline">GET /data/*.json</code></td><td>Datos geográficos estáticos para el mapa.</td></tr></tbody></table></div>
-<h2 id="formato-sse">Formato SSE</h2>
-<p>Cada evento sigue el formato estándar de Server-Sent Events:</p>
-<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>event: record
-data: {&quot;type&quot;:&quot;record&quot;,&quot;data&quot;:{...registro v3...},&quot;meta&quot;:{&quot;snapshot&quot;:true}}
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>SeedLink (múltiples servidores) ─┐
+Raspberry Shake CAPS (WebSocket) ─┤
+USGS / StationView catálogo     ─┼─▶ ingesta ─▶ motor de detección ─▶ :38000 clientes GlobalQuake / VREM-Client
+enlace GlobalQuake upstream     ─┤                 │
+nodos telefónicos VREM (:8721)  ─┘                 ├─▶ vrem-eew :8799 (EEW nativa Rust, una estación)
+                                                   ├─▶ archivo + dashboard/API :8720
+                                                   └─▶ puente navegador /__proxy_status /__live_feed</code></pre></div>
+<h2 id="componentes">Componentes</h2>
+<ul><li><strong>Ingesta</strong>: servidores SeedLink públicos, Raspberry Shake CAPS por WebSocket, inventario FDSN, catálogos USGS/StationView, enlace opcional al servidor GlobalQuake público, nodos telefónicos y sidecar E3WS.</li><li><strong>Motor de detección</strong>: puerto de la pila de GlobalQuake 0.11 con implementaciones de referencia en numpy y aceleradores nativos en C (<code class="inline">native/gqc...</code>, <code class="inline">native/locator.c</code>). Las pruebas verifican detector, localización, magnitud y archivo.</li><li><strong>Sidecar nativo EEW</strong>: <code class="inline">native/vrem_eew</code> en Rust, contrato <code class="inline">/source</code> compatible con <code class="inline">gqproxy/e3ws.py</code>, incluido en la imagen Docker.</li><li><strong>Servidor de protocolo nativo</strong>: serialización Java compatible con GlobalQuake (compat 15): handshake, estaciones, intensidades, hipocentros, clústeres, archivo y monitores.</li><li><strong>Dashboard/API HTTP</strong> (<code class="inline">:8720</code>): <code class="inline">/api/status</code>, <code class="inline">/api/sources</code>, <code class="inline">/api/memory</code>, <code class="inline">/api/profile</code>, y el puente PWA:</li><li><code class="inline">GET /__proxy_status</code> — estado con CORS para el cliente web.</li><li><code class="inline">GET /__live_feed?sinceRev=N</code> — estaciones, clústeres y sismos activos.</li><li><code class="inline">GET /__discover_proxy</code> — descubrimiento para el navegador.</li><li><strong>Puente de alertas Discord</strong>: <code class="inline">tools/discord_alerts.py</code> opcional en el compose.</li></ul>
+<h2 id="repositorio-y-pruebas">Repositorio y pruebas</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>git clone https://github.com/xdfkenny/VREM-Proxy.git
+cd VREM-Proxy
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+python tools/build_native.py
+python -m gqproxy
 
-event: alert
-data: {&quot;type&quot;:&quot;alert&quot;,&quot;data&quot;:{...registro v3...}}</code></pre></div>
-<p>Los eventos <code class="inline">record</code> llevan el registro completo con su procedencia. Los <code class="inline">alert</code> solo se emiten cuando la política lo permite: la fuente debe tener rol <code class="inline">anchor</code> o <code class="inline">confirm</code> y estar <code class="inline">live</code>, y el registro no puede venir marcado como edad suprimida.</p>
-<h2 id="politica-de-disparo-y-deduplicacion">Política de disparo y deduplicación</h2>
-<ul><li>Solo fuentes <strong>anchor</strong> (USGS) y <strong>confirm</strong> (EMSC) pueden originar alertas cuando están <code class="inline">live</code>.</li><li>Fuentes <strong>verify</strong> (IU.SDV, AM.R1818) se usan para verificación y salud; nunca disparan alertas.</li><li>Un nodo comunitario produce registros <code class="inline">community-detection</code> con magnitud no calibrada y procedencia de modelo; entran al historial y al evento <code class="inline">detection</code>, no al evento <code class="inline">alert</code>.</li><li>Las fuentes se configuran como datos en <code class="inline">config/sources.json</code>; añadir una fuente no requiere recompilar.</li></ul>
-<h2 id="rendimiento">Rendimiento</h2>
-<p>El servidor Rust compila a un binario único de ~5 MB, arranca en milisegundos y mantiene los registros en memoria. El sondeo y la normalización usan hilos del sistema; las conexiones SSE se atienden con un hilo ligero por cliente y un canal <code class="inline">mpsc</code>, con heartbeats cada 15 s. La carga esperada de una instancia comunitaria (decenas de clientes, dos fuentes oficiales) es mínima y cabe en una Raspberry Pi o en el plan más pequeño de cualquier VPS.</p>
-<h2 id="lo-que-el-servidor-rust-todavia-no-replica-del-net-en-bun">Lo que el servidor Rust todavía no replica del NET en Bun</h2>
-<p>El NET en Bun (<code class="inline">net/</code>) sigue siendo la implementación de referencia para el contrato completo y sus suites. El servidor Rust cubre el camino de producción de la imagen Docker: fuentes, SSE, EEW nativa, ingesta básica de nodos, reportes sentidos y PWA estática. Funciones avanzadas como el relay P2P, el publicador ntfy, el agregado decayedo de reportes sentidos por municipio y los bots siguen viviendo en <code class="inline">net/</code> y <code class="inline">bots/</code> y se pueden conectar al mismo ecosistema. Está documentado como límite conocido, no oculto.</p></article>
-      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#flujo-de-datos">Flujo de datos</a></li><li class="lvl-2"><a href="#endpoints">Endpoints</a></li><li class="lvl-2"><a href="#formato-sse">Formato SSE</a></li><li class="lvl-2"><a href="#politica-de-disparo-y-deduplicacion">Política de disparo y deduplicación</a></li><li class="lvl-2"><a href="#rendimiento">Rendimiento</a></li><li class="lvl-2"><a href="#lo-que-el-servidor-rust-todavia-no-replica-del-net-en-bun">Lo que el servidor Rust todavía no replica del NET en Bun</a></li></ul></aside>
+cd native/vrem_eew &amp;&amp; cargo test --locked -- --nocapture</code></pre></div>
+<p>El CI del repositorio ejecuta la suite offline de Python, compila los aceleradores C, corre las pruebas Rust y valida la imagen Docker y el compose.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#flujo-de-datos">Flujo de datos</a></li><li class="lvl-2"><a href="#componentes">Componentes</a></li><li class="lvl-2"><a href="#repositorio-y-pruebas">Repositorio y pruebas</a></li></ul></aside>
       <footer class="page-foot">
         <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
         <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>

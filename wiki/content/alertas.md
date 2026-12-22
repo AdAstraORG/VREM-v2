@@ -51,6 +51,6 @@ El publicador `net/push/` envía alertas clasificadas a tópicos ntfy por estado
 - El agregado es una mediana ponderada con decaimiento exponencial (vida media de 1 hora), no un promedio, para que un reporte extremo no invente un desastre.
 - En el servicio Rust de la imagen Docker, `/felt` y `/felt/aggregate` ofrecen conteo y agregado básico; el agregado completo por municipio y el mapa de sentidos viven en la interfaz y en `net/` (Bun).
 
-## Nota sobre la implementación Rust vs Bun
+## Implementación actual
 
-La imagen Docker usa `vrem-server` (Rust) para el servidor principal. La capa Bun (`net/`, `bots/`) sigue siendo la implementación de referencia para relay P2P, ntfy y bots, y puede convivir en la misma red. Los clientes consumen el mismo contrato de registros y SSE, así que apuntar un bot o relay al servidor Rust funciona sin cambiar el modelo de datos.
+VREM-Proxy (Python + aceleradores C + sidecar Rust `vrem-eew`) es el servidor activo: publica el protocolo nativo GlobalQuake v15 para VREM-Client, el dashboard/API en `:8720`, el puente PWA `/__live_feed` y el puente opcional de alertas Discord (`tools/discord_alerts.py`). Los clientes consumen el mismo flujo en vivo y la PWA puede consultar el proxy directamente.

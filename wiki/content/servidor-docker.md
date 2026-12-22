@@ -1,136 +1,96 @@
-# Servidor con Docker
+# Servidor con Docker (VREM-Proxy)
 
-VREM publica una imagen todo-en-uno: **servidor Rust + PWA compilada**. Un solo contenedor sirve la interfaz en `/`, el flujo SSE en `/stream`, la API de EEW nativa en `/eew/estimate` y el resto de endpoints de VREM-NET.
+**VREM-Proxy** (el proxy compatible con GlobalQuake, antes `GQ-Proxy`) publica una imagen todo-en-uno con el servidor, el motor de detección, los aceleradores C, el sidecar nativo **vrem-eew** en Rust y el dashboard HTTP.
 
-- Imagen: `ghcr.io/xdfkenny/vrem-server:latest` (también por versión, `:v0.2.0`, y por commit).
+- Imagen: `ghcr.io/xdfkenny/vrem-proxy:latest` (y `:1.1.0`, `:v1.1.0`, `:1.1`, `:sha-...`).
 - Arquitecturas: `linux/amd64` y `linux/arm64`.
-- Usuario no root (uid 10001), imagen base Debian slim, healthcheck incluido.
+- Bundle instalador adjunto al release: `vrem-proxy-docker-v1.1.0.tar.gz` + `.sha256`.
 
-## Instalación en un comando (paquete del release)
-
-Cada release estable adjunta un paquete `vrem-docker-<versión>.tar.gz` que contiene `install.sh`, `docker-compose.yml` y `.env.example` listos para usar:
+## Instalación en un comando (bundle del release)
 
 ```bash
-# descarga y descomprime el bundle del release
-tar -xzf vrem-docker-v0.2.0.tar.gz
-cd vrem-docker-v0.2.0
+# descarga desde https://github.com/xdfkenny/VREM-Proxy/releases
+tar -xzf vrem-proxy-docker-v1.1.0.tar.gz
+cd vrem-proxy-v1.1.0
 ./install.sh
 ```
 
-El script escribe la configuración en `./vrem/`, hace `docker pull` de la imagen, levanta el contenedor en segundo plano y espera a que `/health` responda.
+El script crea `./gqproxy/` (o `GQPROXY_DIR`), escribe `.env`, hace `docker pull` de la imagen y levanta los servicios con Compose: `gqproxy`, `vrem-eew` (sidecar Rust) y el puente opcional de alertas Discord.
 
 ## Instalación manual con Docker Compose
 
 ```bash
-# 1. Crear un directorio de trabajo
-mkdir vrem && cd vrem
-
-# 2. Copiar el compose (o descargarlo del repositorio)
-curl -fsSLO https://raw.githubusercontent.com/xdfkenny/VREM-v2/main/docker-compose.yml
-
-# 3. Opcional: personalizar variables
-cat > .env <<'EOF'
-VREM_IMAGE=ghcr.io/xdfkenny/vrem-server:latest
-VREM_PORT=8787
-VREM_NO_POLL=0
-EOF
-
-# 4. Arrancar
+mkdir vrem-proxy && cd vrem-proxy
+cp /ruta/al/bundle/docker-compose.yml .
+cp /ruta/al/bundle/config.docker.json .
+cp /ruta/al/bundle/.env.example .env
+# opcional: copiar tools/discord_alerts.py si quieres el servicio alerts
+docker compose pull
 docker compose up -d
-
-# 5. Ver logs y estado
-docker compose logs -f
-curl -fsS http://localhost:8787/health
 ```
 
-## Instalación sin compose
+O directamente sin bundle:
 
 ```bash
-docker run -d \
-  --name vrem \
-  --restart unless-stopped \
-  -p 8787:8787 \
-  ghcr.io/xdfkenny/vrem-server:latest
+docker run -d --name gqproxy \
+  -p 8720:8720 -p 38000:38000 -p 8721:8721 -p 8730:8730/udp \
+  ghcr.io/xdfkenny/vrem-proxy:latest
 ```
 
-Abre `http://localhost:8787/` en tu navegador. La PWA se puede instalar desde ahí mismo con el botón de instalación.
+## Puertos y servicios
 
-## Variables de entorno
+| Puerto | Uso |
+|---|---|
+| `8720/tcp` | Dashboard y API HTTP: `/api/status`, `/__proxy_status`, `/__live_feed`, `/__discover_proxy` |
+| `38000/tcp` | Protocolo nativo GlobalQuake v15 (clientes de escritorio, PWA vía puente HTTP) |
+| `8721/tcp` | Ingesta WebSocket de nodos telefónicos VREM |
+| `8730/udp` | Descubrimiento automático de nodos en la LAN |
+| `8799/tcp` | Interno: sidecar nativo `vrem-eew` (`GET /health`, `POST /source`) |
 
-| Variable | Valor por defecto | Descripción |
+## Variables de entorno del bundle
+
+| Variable | Por defecto | Descripción |
 |---|---|---|
-| `VREM_NET_PORT` | `8787` | Puerto de escucha dentro del contenedor |
-| `VREM_NET_HOST` | `0.0.0.0` | Interfaz de escucha |
-| `VREM_ROOT` | `/app` | Directorio raíz con `config/` y `data/` |
-| `VREM_WEB_DIR` | `/app/web` | Directorio de la PWA compilada |
-| `VREM_NO_POLL` | `0` | `1` desactiva los pollers de fuentes externas (modo replay/offline) |
-| `VREM_EEW_PGA_LOG10_BIAS` | `0` | Ajuste fino de calibración de PGA para la EEW nativa |
-| `VREM_EEW_DISTANCE_SCALE` | `1` | Factor de escala de distancia hipocentral |
-| `VREM_EEW_MAG_BIAS` | `0` | Sesgo de magnitud (solo si un estudio regional lo justifica) |
+| `GQPROXY_IMAGE` | `ghcr.io/xdfkenny/vrem-proxy:latest` (o la versión del bundle) | Imagen a usar |
+| `GQPROXY_HTTP_PORT` | `8720` | Puerto del dashboard/API |
+| `GQPROXY_PHONE_PORT` | `8721` | Puerto de nodos telefónicos |
+| `GQPROXY_NATIVE_PORT` | `38000` | Protocolo nativo |
+| `GQPROXY_DISCOVERY_PORT` | `8730` | Descubrimiento UDP |
 
-## Endpoints principales
+## Sidecar nativo EEW (Rust)
 
-| Ruta | Método | Para qué |
-|---|---|---|
-| `/` | GET | PWA instalable e interfaz |
-| `/health` | GET | Salud del servidor y de cada fuente |
-| `/records?limit=50` | GET | Últimos eventos normalizados |
-| `/stream` | GET | SSE: `record`, `alert`, `health`, `detection` |
-| `/alerts` | GET | SSE solo de alertas |
-| `/eew/info` | GET | Documentación de la EEW nativa y defaults |
-| `/eew/estimate` | POST | Analiza 3 componentes y devuelve magnitud, distancia, epicentro, etc. |
-| `/ingest/node` | POST | Ingesta de tramas de nodos comunitarios |
-| `/felt` | POST | Reportes «¿lo sentiste?» |
-| `/felt/aggregate` | GET | Resumen de reportes sentidos |
-| `/data/*.json` | GET | Geografía de Venezuela usada por el mapa |
-
-Ejemplo de prueba rápida:
+La imagen incluye `vrem-eew`; el servicio `eew` del compose lo ejecuta en `:8799` y `config.docker.json` ya apunta `e3ws.url` a `http://eew:8799` con `enabled: true`.
 
 ```bash
-curl -sS http://localhost:8787/health | jq .
-curl -sS -N http://localhost:8787/stream | head -n 20
+docker run --rm --entrypoint vrem-eew ghcr.io/xdfkenny/vrem-proxy:1.1.0 --version
+# vrem-eew 1.0.0 (vrem-eew-e3ws-physics@2)
 ```
 
-## Configuración de fuentes y nodos
+El servicio responde a `POST /source` con la ventana de 3 ejes alrededor del pick P (base64 int32 LE, micro-m/s²) y devuelve magnitud, distancia, profundidad asumida, back-azimut, epicentro y latencia. Ver [EEW de una estación](eew-nativa.html).
 
-La configuración vive en el repositorio y se copia dentro de la imagen (`/app/config`, `/app/data`). Para cambiar umbrales, fuentes o el registro de nodos sin reconstruir la imagen, monta un volumen:
+## Configuración
+
+La configuración vive en `config.docker.json` (montado en `/app/config.json`). Para cambiar fuentes, puertos o el sidecar:
 
 ```yaml
 volumes:
-  - ./config:/app/config:ro
-  - ./data:/app/data:ro
+  - ./config.docker.json:/app/config.json:ro
+  - ./data:/app/data
+  - ./stations:/app/stations
 ```
 
-Los archivos relevantes son `config/sources.json` (registro de fuentes y umbrales por rol), `config/nodes.json` (registro comunitario) y `data/region/venezuela.json` (bbox, umbrales y correlación).
+Los datos y logs se guardan en `./data` y `./stations`.
 
-## Actualizar
+## Verificar que está vivo
 
 ```bash
-docker compose pull
-docker compose update 2>/dev/null || docker compose up -d
+curl -sS http://localhost:8720/api/status | python3 -m json.tool | head
+curl -sS http://localhost:8720/__proxy_status | head -c 200
+curl -sS "http://localhost:8720/__live_feed?sinceRev=-1" | head -c 200
 ```
 
-La PWA detectará la nueva versión en la siguiente visita (su service worker se versiona con el hash de los archivos).
+## Seguridad y operación
 
-## Operación y seguridad
-
-- El servidor no guarda secretos en la imagen ni en el repo.
-- Por defecto escucha en todas las interfaces **dentro del contenedor**; publica solo `127.0.0.1:8787:8787` o ponlo detrás de Caddy/Nginx con TLS si lo expones a Internet.
-- El contenedor corre como usuario sin privilegios y con `no-new-privileges` en el compose.
-- La ingesta de nodos requiere tokens bearer emitidos y registrados por hash (ver [Nodos comunitarios](nodos.html)).
-- Si solo quieres probar sin salir a Internet, levanta con `VREM_NO_POLL=1` y usa un feed guardado:
-
-```bash
-docker run --rm -p 8787:8787 -e VREM_NO_POLL=1 \
-  ghcr.io/xdfkenny/vrem-server:latest \
-  vrem-server --root /app --no-poll --replay /app/data/replay/events/2018-carupano.json
-```
-
-## Compilar la imagen localmente
-
-```bash
-docker build -t vrem-server:local .
-docker run --rm -p 8787:8787 vrem-server:local
-```
-
-El `Dockerfile` es multi-etapa: compila la PWA con Bun, compila `vrem-server` en Rust con Cargo y copia solo el binario y los archivos estáticos a una imagen Debian slim.
+- El dashboard/API y el protocolo nativo no tienen autenticación: úsalos en loopback/LAN de confianza o detrás de un proxy autenticado.
+- El contenedor corre como usuario `1000:1000`.
+- El webhook de Discord nunca se guarda en el repo: usa `GQPROXY_DISCORD_WEBHOOK` o `./data/discord_webhook.txt`.

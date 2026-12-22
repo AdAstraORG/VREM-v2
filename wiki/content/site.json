@@ -3,7 +3,7 @@
   "tagline": "Alerta sísmica temprana para Venezuela",
   "description": "Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria.",
   "url": "https://vrem.xdfke.me/",
-  "repo": "https://github.com/xdfkenny/VREM-v2",
+  "repo": "https://github.com/xdfkenny/VREM-Proxy",
   "lang": "es-VE",
   "pages": [
     { "slug": "index", "file": "index.md", "title": "Inicio", "navTitle": "Inicio", "group": "Empezar" },

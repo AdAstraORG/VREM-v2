@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://wiki.xdfke.me/</loc></url>
-  <url><loc>https://wiki.xdfke.me/instalar.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/servidor-docker.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/eew-nativa.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/vrem-net.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/fisica.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/nodos.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/pwa.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/alertas.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/releases.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/desarrollo.html</loc></url>
-  <url><loc>https://wiki.xdfke.me/privacidad.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/</loc></url>
+  <url><loc>https://vrem.xdfke.me/instalar.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/servidor-docker.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/eew-nativa.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/vrem-net.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/fisica.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/nodos.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/pwa.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/alertas.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/releases.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/desarrollo.html</loc></url>
+  <url><loc>https://vrem.xdfke.me/privacidad.html</loc></url>
 </urlset>

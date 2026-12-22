@@ -1,59 +1,52 @@
 # Canales de release
 
-VREM publica releases trazables desde el historial de commits. Un release no es un zip olvidado: es un tag sobre una historia cuyos mensajes son las notas, cortado solo cuando el gate completo está verde.
+Cada repositorio publica sus propios artefactos. Los releases se construyen desde CI y quedan asociados a un tag `v*`.
 
-## Canales
+## VREM-Proxy (servidor)
 
-| Canal | Tag | Significado |
-|---|---|---|
-| Stable | `vX.Y.Z` | Cortado a mano cuando el liderazgo lo indica. |
-| Snapshot semanal | `snapshot/YYYY.WW` | Instantánea semanal derivada de la fecha del commit, no del reloj de pared. |
+Release actual: **v1.1.0** en [VREM-Proxy releases](https://github.com/xdfkenny/VREM-Proxy/releases).
 
-## Artefactos publicados
+| Artefacto | Descripción |
+|---|---|
+| `ghcr.io/xdfkenny/vrem-proxy:1.1.0` | Imagen multi-arquitectura `linux/amd64` + `linux/arm64` |
+| `ghcr.io/xdfkenny/vrem-proxy:v1.1.0` y `:latest` | Alias de la misma imagen |
+| `vrem-proxy-docker-v1.1.0.tar.gz` | Bundle instalador con `install.sh`, `docker-compose.yml`, `config.docker.json`, `.env.example` y `tools/discord_alerts.py` |
+| `.sha256` | Checksum del bundle |
 
-Cada release estable incluye:
+La imagen incluye el binario Rust **`vrem-eew`**; el compose arranca `gqproxy`, `eew` y el servicio opcional `alerts`.
 
-- **PWA instalable**: `VREM-pwa-<tag>.tar.gz` (estático, listo para servir o Cloudflare Pages).
-- **Windows**: instalador NSIS y MSI (x64, arm64, ia32).
-- **macOS**: `.dmg` / `.app` para Apple Silicon e Intel.
-- **Linux**: `.deb`, `.rpm` y AppImage (amd64 y arm64).
-- **Docker**: `vrem-docker-<tag>.tar.gz` con `install.sh`, `docker-compose.yml` y `.env.example`, además de la imagen en `ghcr.io/xdfkenny/vrem-server:<tag>`.
-- **Wiki**: `VREM-wiki-<tag>.tar.gz` con el sitio estático listo para subir a Cloudflare Pages (subdominio `vrem.xdfke.me`).
-- **Notas bilingües** (es-VE / en-US) ensambladas desde los mensajes de commit.
+## VREM-Client (cliente)
 
-Los builds nativos se suben a un borrador de release; una persona revisa y publica. Las imágenes Docker se publican automáticamente desde `main` (`latest` + `sha-*`) y desde tags `v*`.
+Release actual: **v0.1.1** en [VREM-Client releases](https://github.com/xdfkenny/VREM-Client/releases). Incluye la renovación visual de la consola (estados en vivo/reconectando/sin señal, nueva tarjeta de alerta, controles de mapa y diseño móvil).
+
+| Plataforma | Archivos |
+|---|---|
+| Windows | NSIS y MSI x64 / arm64 |
+| macOS | `.dmg` y `.app.tar.gz` Apple Silicon / Intel |
+| Linux | `.deb`, `.rpm` y AppImage x64 / arm64 |
+| PWA / navegador | `VREM-Client-pwa-v0.1.1.tar.gz` (manifest + service worker + iconos) |
+
+## Verificar un release
+
+```bash
+# Docker: descargar y probar
+docker pull ghcr.io/xdfkenny/vrem-proxy:1.1.0
+docker run --rm --entrypoint vrem-eew ghcr.io/xdfkenny/vrem-proxy:1.1.0 --version
+
+# Bundle: comprobar checksum
+shasum -a 256 -c vrem-proxy-docker-v1.1.0.tar.gz.sha256
+
+# Cliente: construir y probar PWA localmente
+git clone https://github.com/xdfkenny/VREM-Client.git
+cd VREM-Client && npm ci && npm run build
+```
 
 ## Flujo de CI
 
-| Workflow | Disparo | Qué hace |
+| Workflow | Repositorio | Qué hace |
 |---|---|---|
-| `commits.yml` | push / PR | Gate de mensajes de commit bilingües y rebase |
-| `tests.yml` | push / PR | Ejecuta `tool/verify.sh` (todas las suites) |
-| `docker.yml` | push a main, tags `v*`, manual | Compila y publica imagen multi-arquitectura GHCR y bundle de instalación |
-| `artifacts.yml` | tags `v*`, `snapshot/*`, manual | Compila PWA y apps Tauri para todas las plataformas, adjunta al release |
-| `release.yml` | cron semanal / manual | Corta tag y borrador de release desde las notas de commit |
+| `CI` | ambos | Pruebas Python/Rust/nativas y build del cliente en cada push/PR |
+| `Release` | VREM-Proxy | Pruebas, imagen multi-arquitectura GHCR, smoke test de Python + `vrem-eew`, bundle instalador |
+| `Release` | VREM-Client | Bundle PWA y compilación Tauri para Windows, macOS y Linux en el borrador del release |
 
-## Probar un release localmente
-
-```bash
-# Cortar un plan de snapshot sin crear nada
-bash tool/release.sh --channel snapshot
-
-# Verificar que todos los gates están verdes
-bash tool/verify.sh
-
-# Construir el bundle Docker local
-bash tool/release/docker-bundle.sh v0.2.0 dist/docker
-
-# Construir la PWA localmente
-cd apps/pc && bun install --frozen-lockfile && bun run --filter @trem/web build
-```
-
-## Pull de la imagen Docker
-
-```bash
-docker pull ghcr.io/xdfkenny/vrem-server:latest
-docker pull ghcr.io/xdfkenny/vrem-server:v0.2.0
-```
-
-Los tags por versión son inmutables; `latest` sigue a `main`. Para producción conviene fijar una versión y actualizar deliberadamente.
+Los borradores se revisan y publican desde GitHub Releases; las imágenes GHCR se publican automáticamente en cada tag `v*`.

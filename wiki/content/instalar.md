@@ -1,55 +1,41 @@
 # Instalar VREM
 
-VREM se puede usar de tres formas: como **PWA instalable** desde el navegador (cualquier sistema), como **app de escritorio nativa** (Tauri) o como **servidor propio** con Docker. Las tres comparten la misma interfaz y el mismo contrato de datos.
+VREM tiene dos piezas: **VREM-Client** (la aplicación que ves) y **VREM-Proxy** (el servidor que ingiere y detecta). El cliente puede ser app de escritorio compilada o PWA instalable desde el navegador.
 
-> La PWA y la app de escritorio sirven datos en vivo desde VREM-NET. Si usas la PWA pública, el servidor debe estar detrás del mismo origen o configurado en `VREM_NET_ORIGIN`. La forma más simple de tener todo junto es la imagen Docker de la página siguiente.
+## 1. VREM-Client de escritorio (Windows, macOS, Linux)
 
-## 1. PWA (navegador, Android, iOS, Windows, macOS, Linux)
+Descarga los binarios compilados desde la página de releases de [VREM-Client](https://github.com/xdfkenny/VREM-Client/releases):
 
-La PWA es la misma aplicación web instalable:
-
-1. Abre la URL de VREM en Chrome, Edge, Safari o Firefox actualizado (debe ser HTTPS o `localhost`).
-2. Pulsa el botón **Instalar** que aparece en la barra inferior de VREM, o usa el menú del navegador:
-   - **Chrome / Edge (escritorio y Android)**: icono de instalar en la barra de direcciones, o menú → *Instalar aplicación*.
-   - **Safari (iOS/iPadOS y macOS)**: Compartir → *Añadir a pantalla de inicio*.
-   - **Firefox (escritorio)**: no tiene instalación PWA nativa; se usa como pestaña normal o se instala la app Tauri.
-3. Al abrirla instalada se muestra en modo `standalone`, sin barra del navegador, con el icono de VREM.
-
-**Qué obtienes con la PWA:**
-
-- Arranque instantáneo y caché de la interfaz, iconos, sonidos y datos geográficos.
-- Funciona sin conexión para abrir el mapa y revisar lo último que recibiste; el indicador «Sin conexión» aparece arriba.
-- Cuando hay una versión nueva, el service worker la descarga en segundo plano y muestra **«Nueva versión lista — Actualizar ahora»**. Tú decides cuándo recargar; nunca se refresca a mitad de una alerta.
-- No se empaqueta ningún navegador: la PWA usa el motor del navegador que ya tienes instalado.
-
-## 2. App de escritorio (Windows, macOS, Linux)
-
-Los binarios se publican en la página de releases del repositorio:
-
-- **Windows**: instalador NSIS y MSI (x64, arm64, ia32).
+- **Windows**: instalador NSIS y MSI para x64 y arm64.
 - **macOS**: `.dmg` / `.app` para Apple Silicon y Intel.
-- **Linux**: `.deb`, `.rpm` y AppImage (x86_64 y arm64).
+- **Linux**: `.deb`, `.rpm` y AppImage para x86_64 y aarch64.
 
-La app de escritorio está hecha con **Tauri 2**, no con Electron. Eso significa que usa el webview del sistema operativo (WebView2 en Windows, WKWebView en macOS, WebKitGTK en Linux) en lugar de cargar un Chromium completo por ventana. En la práctica: instalador más pequeño, menos RAM y menos procesos en segundo plano.
+La app usa **Tauri 2** y el webview del sistema; no incluye Electron ni un Chromium propio. En el primer inicio configura la dirección del proxy (por ejemplo `127.0.0.1:8720` o la IP de tu servidor VREM-Proxy en la LAN); el botón **Buscar** prueba localhost y descubrimiento UDP en el puerto 8730.
 
-> Los binarios de macOS sin firma notarial pueden requerir permitir la app desde *Ajustes → Privacidad y seguridad*. Si configuras los secretos de firma en el repositorio, el flujo de CI firma y notariza automáticamente.
+## 2. PWA (navegador, Android, iOS, Windows, macOS, Linux)
 
-## 3. Android
+El release de VREM-Client incluye `VREM-Client-pwa-<tag>.tar.gz` con el build web instalable (manifest + service worker + iconos). Sírvelo por HTTPS o `localhost` y:
 
-El cliente Android vive en `apps/android/` y comparte la capa de física y calibración con el resto del monorepo (pruebas de paridad Kotlin contra Python). Se compila con Gradle; la PWA también funciona en Android como alternativa inmediata sin instalar APK.
+1. Abre la URL en Chrome, Edge o Safari actualizado.
+2. Usa el botón **Instalar app** de la interfaz o el menú del navegador («Instalar aplicación» / «Añadir a pantalla de inicio»).
+3. En ajustes indica el servidor VREM-Proxy, por ejemplo `192.168.100.40:8720`. La PWA consulta directamente `http://<servidor>:8720/__proxy_status` y `/__live_feed`.
 
-## 4. Verificar que funciona
+La PWA se ejecuta en el motor del navegador que ya tienes instalado; no descarga un segundo Chromium y la interfaz queda disponible sin conexión.
 
-- En escritorio o PWA instalada abre el mapa: debe cargar Venezuela con estados, municipios y fallas.
-- Sin conexión, recarga la página: la interfaz debe abrir desde la caché y mostrar el aviso de modo offline.
-- En la app de escritorio, revisa `Configuración → Acerca de` para ver la versión de VREM.
+## 3. VREM-Proxy (el servidor)
 
-## Solución de problemas
+Necesitas el proxy para recibir datos sísmicos. La forma más rápida es Docker:
 
-| Síntoma | Causa probable | Solución |
-|---|---|---|
-| No aparece el botón Instalar | El navegador no disparó `beforeinstallprompt` (Firefox de escritorio, o ya está instalada) | Usa el menú del navegador o instala la app Tauri |
-| El service worker no registra | Falta HTTPS, o estás en un origen no seguro | Sirve la PWA por HTTPS o `localhost` |
-| La app no muestra eventos | El backend VREM-NET no está disponible en el mismo origen | Revisa `GET /health` y el proxy al puerto 8787 |
-| La app de escritorio no abre en Linux | Faltan bibliotecas WebKitGTK | Instala `libwebkit2gtk-4.1-0` y dependencias del paquete `.deb` |
-| La PWA sigue mostrando la versión vieja | Hay una actualización esperando | Pulsa el aviso de actualización o recarga dos veces |
+```bash
+docker pull ghcr.io/xdfkenny/vrem-proxy:latest
+docker run -d --name gqproxy -p 8720:8720 -p 38000:38000 -p 8721:8721 -p 8730:8730/udp \
+  ghcr.io/xdfkenny/vrem-proxy:latest
+```
+
+O usa el bundle del release (`vrem-proxy-docker-<tag>.tar.gz`) y ejecuta `./install.sh`. Más detalle en [Servidor con Docker](servidor-docker.html).
+
+## Comprobar la conexión
+
+- En VREM-Client el indicador superior debe mostrar el servidor y las estaciones activas.
+- `curl http://localhost:8720/api/status` debe responder JSON con `stations` y `earthquakes`.
+- Si el cliente de escritorio no conecta, revisa que el puerto 8720 esté accesible en la LAN y que el firewall lo permita.

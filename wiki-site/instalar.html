@@ -6,7 +6,7 @@
   <title>Instalar VREM · VREM Wiki</title>
   <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta name="theme-color" content="#0b1220" />
-  <link rel="canonical" href="https://wiki.xdfke.me/instalar.html" />
+  <link rel="canonical" href="https://vrem.xdfke.me/instalar.html" />
   <link rel="icon" href="assets/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="style.css" />
   <meta property="og:title" content="Instalar VREM · VREM Wiki" />
@@ -36,35 +36,32 @@
         <img src="assets/icon-192.png" alt="" width="42" height="42" />
         <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
       </div>
-      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html" class="active" aria-current="page">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html" class="active" aria-current="page">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker (VREM-Proxy)</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET / Proxy</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
       <div class="sidebar-foot">
-        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
-        <span>AGPL-3.0 · wiki.xdfke.me</span>
+        <a href="https://github.com/xdfkenny/VREM-Proxy" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · vrem.xdfke.me</span>
       </div>
     </aside>
     <main class="main" id="content">
       <article class="prose"><h1 id="instalar-vrem">Instalar VREM</h1>
-<p>VREM se puede usar de tres formas: como <strong>PWA instalable</strong> desde el navegador (cualquier sistema), como <strong>app de escritorio nativa</strong> (Tauri) o como <strong>servidor propio</strong> con Docker. Las tres comparten la misma interfaz y el mismo contrato de datos.</p>
-<blockquote>[object Object]</blockquote>
-<h2 id="1-pwa-navegador-android-ios-windows-macos-linux">1. PWA (navegador, Android, iOS, Windows, macOS, Linux)</h2>
-<p>La PWA es la misma aplicación web instalable:</p>
-<ol><li>Abre la URL de VREM en Chrome, Edge, Safari o Firefox actualizado (debe ser HTTPS o <code class="inline">localhost</code>).</li><li>Pulsa el botón <strong>Instalar</strong> que aparece en la barra inferior de VREM, o usa el menú del navegador:</li></ol>
-<ul><li><strong>Chrome / Edge (escritorio y Android)</strong>: icono de instalar en la barra de direcciones, o menú → <em>Instalar aplicación</em>.</li><li><strong>Safari (iOS/iPadOS y macOS)</strong>: Compartir → <em>Añadir a pantalla de inicio</em>.</li><li><strong>Firefox (escritorio)</strong>: no tiene instalación PWA nativa; se usa como pestaña normal o se instala la app Tauri.</li></ul>
-<ol><li>Al abrirla instalada se muestra en modo <code class="inline">standalone</code>, sin barra del navegador, con el icono de VREM.</li></ol>
-<p><strong>Qué obtienes con la PWA:</strong></p>
-<ul><li>Arranque instantáneo y caché de la interfaz, iconos, sonidos y datos geográficos.</li><li>Funciona sin conexión para abrir el mapa y revisar lo último que recibiste; el indicador «Sin conexión» aparece arriba.</li><li>Cuando hay una versión nueva, el service worker la descarga en segundo plano y muestra <strong>«Nueva versión lista — Actualizar ahora»</strong>. Tú decides cuándo recargar; nunca se refresca a mitad de una alerta.</li><li>No se empaqueta ningún navegador: la PWA usa el motor del navegador que ya tienes instalado.</li></ul>
-<h2 id="2-app-de-escritorio-windows-macos-linux">2. App de escritorio (Windows, macOS, Linux)</h2>
-<p>Los binarios se publican en la página de releases del repositorio:</p>
-<ul><li><strong>Windows</strong>: instalador NSIS y MSI (x64, arm64, ia32).</li><li><strong>macOS</strong>: <code class="inline">.dmg</code> / <code class="inline">.app</code> para Apple Silicon y Intel.</li><li><strong>Linux</strong>: <code class="inline">.deb</code>, <code class="inline">.rpm</code> y AppImage (x86_64 y arm64).</li></ul>
-<p>La app de escritorio está hecha con <strong>Tauri 2</strong>, no con Electron. Eso significa que usa el webview del sistema operativo (WebView2 en Windows, WKWebView en macOS, WebKitGTK en Linux) en lugar de cargar un Chromium completo por ventana. En la práctica: instalador más pequeño, menos RAM y menos procesos en segundo plano.</p>
-<blockquote>[object Object]</blockquote>
-<h2 id="3-android">3. Android</h2>
-<p>El cliente Android vive en <code class="inline">apps/android/</code> y comparte la capa de física y calibración con el resto del monorepo (pruebas de paridad Kotlin contra Python). Se compila con Gradle; la PWA también funciona en Android como alternativa inmediata sin instalar APK.</p>
-<h2 id="4-verificar-que-funciona">4. Verificar que funciona</h2>
-<ul><li>En escritorio o PWA instalada abre el mapa: debe cargar Venezuela con estados, municipios y fallas.</li><li>Sin conexión, recarga la página: la interfaz debe abrir desde la caché y mostrar el aviso de modo offline.</li><li>En la app de escritorio, revisa <code class="inline">Configuración → Acerca de</code> para ver la versión de VREM.</li></ul>
-<h2 id="solucion-de-problemas">Solución de problemas</h2>
-<div class="table-wrap"><table><thead><tr><th>Síntoma</th><th>Causa probable</th><th>Solución</th></tr></thead><tbody><tr><td>No aparece el botón Instalar</td><td>El navegador no disparó <code class="inline">beforeinstallprompt</code> (Firefox de escritorio, o ya está instalada)</td><td>Usa el menú del navegador o instala la app Tauri</td></tr><tr><td>El service worker no registra</td><td>Falta HTTPS, o estás en un origen no seguro</td><td>Sirve la PWA por HTTPS o <code class="inline">localhost</code></td></tr><tr><td>La app no muestra eventos</td><td>El backend VREM-NET no está disponible en el mismo origen</td><td>Revisa <code class="inline">GET /health</code> y el proxy al puerto 8787</td></tr><tr><td>La app de escritorio no abre en Linux</td><td>Faltan bibliotecas WebKitGTK</td><td>Instala <code class="inline">libwebkit2gtk-4.1-0</code> y dependencias del paquete <code class="inline">.deb</code></td></tr><tr><td>La PWA sigue mostrando la versión vieja</td><td>Hay una actualización esperando</td><td>Pulsa el aviso de actualización o recarga dos veces</td></tr></tbody></table></div></article>
-      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#1-pwa-navegador-android-ios-windows-macos-linux">1. PWA (navegador, Android, iOS, Windows, macOS, Linux)</a></li><li class="lvl-2"><a href="#2-app-de-escritorio-windows-macos-linux">2. App de escritorio (Windows, macOS, Linux)</a></li><li class="lvl-2"><a href="#3-android">3. Android</a></li><li class="lvl-2"><a href="#4-verificar-que-funciona">4. Verificar que funciona</a></li><li class="lvl-2"><a href="#solucion-de-problemas">Solución de problemas</a></li></ul></aside>
+<p>VREM tiene dos piezas: <strong>VREM-Client</strong> (la aplicación que ves) y <strong>VREM-Proxy</strong> (el servidor que ingiere y detecta). El cliente puede ser app de escritorio compilada o PWA instalable desde el navegador.</p>
+<h2 id="1-vrem-client-de-escritorio-windows-macos-linux">1. VREM-Client de escritorio (Windows, macOS, Linux)</h2>
+<p>Descarga los binarios compilados desde la página de releases de <a href="https://github.com/xdfkenny/VREM-Client/releases" target="_blank" rel="noopener noreferrer">VREM-Client</a>:</p>
+<ul><li><strong>Windows</strong>: instalador NSIS y MSI para x64 y arm64.</li><li><strong>macOS</strong>: <code class="inline">.dmg</code> / <code class="inline">.app</code> para Apple Silicon y Intel.</li><li><strong>Linux</strong>: <code class="inline">.deb</code>, <code class="inline">.rpm</code> y AppImage para x86_64 y aarch64.</li></ul>
+<p>La app usa <strong>Tauri 2</strong> y el webview del sistema; no incluye Electron ni un Chromium propio. En el primer inicio configura la dirección del proxy (por ejemplo <code class="inline">127.0.0.1:8720</code> o la IP de tu servidor VREM-Proxy en la LAN); el botón <strong>Buscar</strong> prueba localhost y descubrimiento UDP en el puerto 8730.</p>
+<h2 id="2-pwa-navegador-android-ios-windows-macos-linux">2. PWA (navegador, Android, iOS, Windows, macOS, Linux)</h2>
+<p>El release de VREM-Client incluye <code class="inline">VREM-Client-pwa-&lt;tag&gt;.tar.gz</code> con el build web instalable (manifest + service worker + iconos). Sírvelo por HTTPS o <code class="inline">localhost</code> y:</p>
+<ol><li>Abre la URL en Chrome, Edge o Safari actualizado.</li><li>Usa el botón <strong>Instalar app</strong> de la interfaz o el menú del navegador («Instalar aplicación» / «Añadir a pantalla de inicio»).</li><li>En ajustes indica el servidor VREM-Proxy, por ejemplo <code class="inline">192.168.100.40:8720</code>. La PWA consulta directamente <code class="inline">http://&lt;servidor&gt;:8720/__proxy_status</code> y <code class="inline">/__live_feed</code>.</li></ol>
+<p>La PWA se ejecuta en el motor del navegador que ya tienes instalado; no descarga un segundo Chromium y la interfaz queda disponible sin conexión.</p>
+<h2 id="3-vrem-proxy-el-servidor">3. VREM-Proxy (el servidor)</h2>
+<p>Necesitas el proxy para recibir datos sísmicos. La forma más rápida es Docker:</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker pull ghcr.io/xdfkenny/vrem-proxy:latest
+docker run -d --name gqproxy -p 8720:8720 -p 38000:38000 -p 8721:8721 -p 8730:8730/udp \
+  ghcr.io/xdfkenny/vrem-proxy:latest</code></pre></div>
+<p>O usa el bundle del release (<code class="inline">vrem-proxy-docker-&lt;tag&gt;.tar.gz</code>) y ejecuta <code class="inline">./install.sh</code>. Más detalle en <a href="servidor-docker.html">Servidor con Docker</a>.</p>
+<h2 id="comprobar-la-conexion">Comprobar la conexión</h2>
+<ul><li>En VREM-Client el indicador superior debe mostrar el servidor y las estaciones activas.</li><li><code class="inline">curl http://localhost:8720/api/status</code> debe responder JSON con <code class="inline">stations</code> y <code class="inline">earthquakes</code>.</li><li>Si el cliente de escritorio no conecta, revisa que el puerto 8720 esté accesible en la LAN y que el firewall lo permita.</li></ul></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#1-vrem-client-de-escritorio-windows-macos-linux">1. VREM-Client de escritorio (Windows, macOS, Linux)</a></li><li class="lvl-2"><a href="#2-pwa-navegador-android-ios-windows-macos-linux">2. PWA (navegador, Android, iOS, Windows, macOS, Linux)</a></li><li class="lvl-2"><a href="#3-vrem-proxy-el-servidor">3. VREM-Proxy (el servidor)</a></li><li class="lvl-2"><a href="#comprobar-la-conexion">Comprobar la conexión</a></li></ul></aside>
       <footer class="page-foot">
         <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
         <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>

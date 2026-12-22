@@ -1,106 +1,68 @@
 # Desarrollo y pruebas
 
-VREM es un monorepo con varias capas y un solo gate de verificación. Antes de abrir un PR o publicar un tag, todo debe estar verde.
+VREM se divide en dos repositorios activos, cada uno con su propio CI:
 
-## Requisitos
-
-| Herramienta | Versión | Para qué |
+| Repositorio | Contenido | Stack |
 |---|---|---|
-| Python | 3.10+ | Daemon de nodo, física Python de referencia, pruebas de esquema |
-| Bun | 1.1+ | NET en Bun, paquete de física TS, cliente PC (React + Vite), bots |
-| Rust | stable | Física gemela en Rust, servidor `vrem-server` |
-| Node/Bun | — | Generador de la wiki (`node wiki/build.mjs`) |
-| Docker | opcional | Construir y probar la imagen todo-en-uno |
+| [VREM-Proxy](https://github.com/xdfkenny/VREM-Proxy) | Proxy compatible con GlobalQuake, motor de detección, ingesta, protocolo nativo, dashboard, sidecar EEW nativo | Python 3.12 + numpy, C nativo, Rust (`native/vrem_eew`), Docker |
+| [VREM-Client](https://github.com/xdfkenny/VREM-Client) | Cliente de escritorio y PWA instalable | React 19 + TypeScript + Vite + MapLibre + PMTiles, Tauri 2 (Rust) |
 
-## Estructura del repositorio
-
-```text
-apps/
-  pc/          Cliente PC: PWA (apps/web), escritorio Tauri (apps/desktop), núcleo React
-  android/     Cliente Android + paridad de calibración
-server/        vrem-server en Rust: EEW nativa, normalización, SSE, PWA estática
-net/           VREM-NET de referencia en Bun: P2P, push, felt, nodos
-physics/       Física compartida TS + Rust con fixtures dorados
-node/          Daemon de nodo, ShakeFilter, onsite_eew.py, slagg
-bots/          Bot de chat
-calibration/   Datos, ajuste de atenuación y registros de calibración
-config/        Fuentes, nodos, push (datos, no código)
-data/          Geografía de Venezuela, estaciones, fallas, replay
-schemas/       Contratos JSON
-docs/          Documentación técnica de ingeniería
-wiki/          Fuente de esta wiki + generador estático
-wiki-site/     Salida estática lista para Cloudflare Pages
-tool/          verify.sh, release.sh, bundles, replay
-```
-
-## Gate único: `tool/verify.sh`
+## VREM-Proxy
 
 ```bash
-bash tool/verify.sh
+git clone https://github.com/xdfkenny/VREM-Proxy.git
+cd VREM-Proxy
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python tools/build_native.py
+
+# suite offline (el CI omite los dos scripts de red)
+for t in tests/test_*.py; do
+  case "$t" in tests/test_failover_live.py|tests/test_ingest.py) continue;; esac
+  python "$t" || break
+done
+
+# sidecar EEW nativo en Rust (incluye grilla sintética de 72 casos)
+cd native/vrem_eew && cargo test --locked -- --nocapture
+
+# servidor en local
+cd ../.. && python -m gqproxy
+# dashboard: http://127.0.0.1:8720/  ·  protocolo nativo: 127.0.0.1:38000
 ```
 
-Ejecuta, entre otras:
+El Dockerfile compila el sidecar Rust (`vrem-eew`) y lo incluye en la imagen Python final; el compose arranca `gqproxy`, `eew` y `alerts`.
 
-- **net** (`bun test` en `net/`, piso 90)
-- **physics** (`bun test` en `physics/`, piso 44) y **physics rust** (`rustc --test seismology.rs`, piso 13)
-- **node** (`python node/run_all.py`, piso 393)
-- **pc** (`bun test` en `apps/pc/packages/core`, piso 201; con PWA suma 213)
-- **bots** (`bun test` en `bots/`, piso 50)
-- **android** (Gradle, se salta si no hay SDK)
-- **schema records** (`jsonschema`, se salta si falta el paquete)
-- **release cutter** y **replay catalog**
-
-El gate del servidor Rust se añade como suite propia:
+## VREM-Client
 
 ```bash
-cd server && cargo test --locked
+git clone https://github.com/xdfkenny/VREM-Client.git
+cd VREM-Client
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+npm run build          # Vite + PWA (genera dist/sw.js)
+npm run tauri build    # app de escritorio (requiere toolchain de cada SO)
 ```
 
-## Comandos útiles
+- La PWA generada en `dist/` se empaqueta en cada release como `VREM-Client-pwa-<tag>.tar.gz`.
+- Los instaladores Tauri se compilan en macOS, Linux y Windows mediante el workflow `Release`.
+
+## Publicar un release
 
 ```bash
-# PWA
-cd apps/pc && bun install --frozen-lockfile
-bun run --filter @trem/web build
+# VREM-Proxy
+git tag -a v1.1.0 -m "VREM-Proxy v1.1.0"
+git push origin v1.1.0
+# → pruebas + imagen ghcr.io/xdfkenny/vrem-proxy + bundle Docker en el release
 
-# Servidor Rust
-cd server && cargo test --locked -- --nocapture
-cargo run -- --root .. --replay ../net/test/fixtures/usgs-2018-carupano.json --no-poll --port 8787
-
-# Wiki estática
-node wiki/build.mjs
-# resultado en wiki-site/ (subir a Cloudflare Pages, subdominio vrem.xdfke.me)
-
-# Docker local
-docker build -t vrem-server:local .
-docker run --rm -p 8787:8787 vrem-server:local
+# VREM-Client
+git tag -a v0.1.1 -m "VREM-Client v0.1.1"
+git push origin v0.1.1
+# → PWA + instaladores Tauri (Windows/macOS/Linux) en el release
 ```
 
-## Formato de commits
+## Wiki
 
-Cada commit que un usuario puede notar lleva entradas bilingües `es-VE` y `en-US`, y un trailer `Platform:`:
-
-```text
-feat(server): add native single-station EEW endpoint
-
-Platform: server
-
-New(es-VE): el servidor estima magnitud y epicentro desde una estación
-New(en-US): the server estimates magnitude and epicentre from one station
-```
-
-Habilita los hooks una vez:
-
-```bash
-git config core.hooksPath .githooks
-```
-
-El gate `tool/check/commits.sh` y `tool/release.sh` leen la misma gramática: las notas de release se construyen literalmente de los mensajes aprobados.
-
-## Wiki: construir y publicar a mano
-
-```bash
-node wiki/build.mjs
-```
-
-Sube **el contenido de `wiki-site/`** a Cloudflare Pages y asígnalo al subdominio `vrem.xdfke.me`. No lo publiques en la raíz `xdfke.me`, que es el portafolio personal.
+La wiki vive en `wiki-site/` y está publicada en **https://vrem.xdfke.me** como Worker estático de Cloudflare (`vrem`). Para editarla, modifica `wiki/content/*.md`, ejecuta `node wiki/build.mjs` y vuelve a desplegar `wiki-site/`.

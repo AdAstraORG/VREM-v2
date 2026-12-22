@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Servidor con Docker · VREM Wiki</title>
+  <title>Servidor con Docker (VREM-Proxy) · VREM Wiki</title>
   <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta name="theme-color" content="#0b1220" />
-  <link rel="canonical" href="https://wiki.xdfke.me/servidor-docker.html" />
+  <link rel="canonical" href="https://vrem.xdfke.me/servidor-docker.html" />
   <link rel="icon" href="assets/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="style.css" />
-  <meta property="og:title" content="Servidor con Docker · VREM Wiki" />
+  <meta property="og:title" content="Servidor con Docker (VREM-Proxy) · VREM Wiki" />
   <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
   <meta property="og:type" content="website" />
 </head>
@@ -36,77 +36,57 @@
         <img src="assets/icon-192.png" alt="" width="42" height="42" />
         <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
       </div>
-      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html" class="active" aria-current="page">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html" class="active" aria-current="page">Servidor con Docker (VREM-Proxy)</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET / Proxy</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
       <div class="sidebar-foot">
-        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
-        <span>AGPL-3.0 · wiki.xdfke.me</span>
+        <a href="https://github.com/xdfkenny/VREM-Proxy" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · vrem.xdfke.me</span>
       </div>
     </aside>
     <main class="main" id="content">
-      <article class="prose"><h1 id="servidor-con-docker">Servidor con Docker</h1>
-<p>VREM publica una imagen todo-en-uno: <strong>servidor Rust + PWA compilada</strong>. Un solo contenedor sirve la interfaz en <code class="inline">/</code>, el flujo SSE en <code class="inline">/stream</code>, la API de EEW nativa en <code class="inline">/eew/estimate</code> y el resto de endpoints de VREM-NET.</p>
-<ul><li>Imagen: <code class="inline">ghcr.io/xdfkenny/vrem-server:latest</code> (también por versión, <code class="inline">:v0.2.0</code>, y por commit).</li><li>Arquitecturas: <code class="inline">linux/amd64</code> y <code class="inline">linux/arm64</code>.</li><li>Usuario no root (uid 10001), imagen base Debian slim, healthcheck incluido.</li></ul>
-<h2 id="instalacion-en-un-comando-paquete-del-release">Instalación en un comando (paquete del release)</h2>
-<p>Cada release estable adjunta un paquete <code class="inline">vrem-docker-&lt;versión&gt;.tar.gz</code> que contiene <code class="inline">install.sh</code>, <code class="inline">docker-compose.yml</code> y <code class="inline">.env.example</code> listos para usar:</p>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code># descarga y descomprime el bundle del release
-tar -xzf vrem-docker-v0.2.0.tar.gz
-cd vrem-docker-v0.2.0
+      <article class="prose"><h1 id="servidor-con-docker-vrem-proxy">Servidor con Docker (VREM-Proxy)</h1>
+<p><strong>VREM-Proxy</strong> (el proxy compatible con GlobalQuake, antes <code class="inline">GQ-Proxy</code>) publica una imagen todo-en-uno con el servidor, el motor de detección, los aceleradores C, el sidecar nativo <strong>vrem-eew</strong> en Rust y el dashboard HTTP.</p>
+<ul><li>Imagen: <code class="inline">ghcr.io/xdfkenny/vrem-proxy:latest</code> (y <code class="inline">:1.1.0</code>, <code class="inline">:v1.1.0</code>, <code class="inline">:1.1</code>, <code class="inline">:sha-...</code>).</li><li>Arquitecturas: <code class="inline">linux/amd64</code> y <code class="inline">linux/arm64</code>.</li><li>Bundle instalador adjunto al release: <code class="inline">vrem-proxy-docker-v1.1.0.tar.gz</code> + <code class="inline">.sha256</code>.</li></ul>
+<h2 id="instalacion-en-un-comando-bundle-del-release">Instalación en un comando (bundle del release)</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code># descarga desde https://github.com/xdfkenny/VREM-Proxy/releases
+tar -xzf vrem-proxy-docker-v1.1.0.tar.gz
+cd vrem-proxy-v1.1.0
 ./install.sh</code></pre></div>
-<p>El script escribe la configuración en <code class="inline">./vrem/</code>, hace <code class="inline">docker pull</code> de la imagen, levanta el contenedor en segundo plano y espera a que <code class="inline">/health</code> responda.</p>
+<p>El script crea <code class="inline">./gqproxy/</code> (o <code class="inline">GQPROXY_DIR</code>), escribe <code class="inline">.env</code>, hace <code class="inline">docker pull</code> de la imagen y levanta los servicios con Compose: <code class="inline">gqproxy</code>, <code class="inline">vrem-eew</code> (sidecar Rust) y el puente opcional de alertas Discord.</p>
 <h2 id="instalacion-manual-con-docker-compose">Instalación manual con Docker Compose</h2>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code># 1. Crear un directorio de trabajo
-mkdir vrem &amp;&amp; cd vrem
-
-# 2. Copiar el compose (o descargarlo del repositorio)
-curl -fsSLO https://raw.githubusercontent.com/xdfkenny/VREM-v2/main/docker-compose.yml
-
-# 3. Opcional: personalizar variables
-cat &gt; .env &lt;&lt;'EOF'
-VREM_IMAGE=ghcr.io/xdfkenny/vrem-server:latest
-VREM_PORT=8787
-VREM_NO_POLL=0
-EOF
-
-# 4. Arrancar
-docker compose up -d
-
-# 5. Ver logs y estado
-docker compose logs -f
-curl -fsS http://localhost:8787/health</code></pre></div>
-<h2 id="instalacion-sin-compose">Instalación sin compose</h2>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker run -d \
-  --name vrem \
-  --restart unless-stopped \
-  -p 8787:8787 \
-  ghcr.io/xdfkenny/vrem-server:latest</code></pre></div>
-<p>Abre <code class="inline">http://localhost:8787/</code> en tu navegador. La PWA se puede instalar desde ahí mismo con el botón de instalación.</p>
-<h2 id="variables-de-entorno">Variables de entorno</h2>
-<div class="table-wrap"><table><thead><tr><th>Variable</th><th>Valor por defecto</th><th>Descripción</th></tr></thead><tbody><tr><td><code class="inline">VREM_NET_PORT</code></td><td><code class="inline">8787</code></td><td>Puerto de escucha dentro del contenedor</td></tr><tr><td><code class="inline">VREM_NET_HOST</code></td><td><code class="inline">0.0.0.0</code></td><td>Interfaz de escucha</td></tr><tr><td><code class="inline">VREM_ROOT</code></td><td><code class="inline">/app</code></td><td>Directorio raíz con <code class="inline">config/</code> y <code class="inline">data/</code></td></tr><tr><td><code class="inline">VREM_WEB_DIR</code></td><td><code class="inline">/app/web</code></td><td>Directorio de la PWA compilada</td></tr><tr><td><code class="inline">VREM_NO_POLL</code></td><td><code class="inline">0</code></td><td><code class="inline">1</code> desactiva los pollers de fuentes externas (modo replay/offline)</td></tr><tr><td><code class="inline">VREM_EEW_PGA_LOG10_BIAS</code></td><td><code class="inline">0</code></td><td>Ajuste fino de calibración de PGA para la EEW nativa</td></tr><tr><td><code class="inline">VREM_EEW_DISTANCE_SCALE</code></td><td><code class="inline">1</code></td><td>Factor de escala de distancia hipocentral</td></tr><tr><td><code class="inline">VREM_EEW_MAG_BIAS</code></td><td><code class="inline">0</code></td><td>Sesgo de magnitud (solo si un estudio regional lo justifica)</td></tr></tbody></table></div>
-<h2 id="endpoints-principales">Endpoints principales</h2>
-<div class="table-wrap"><table><thead><tr><th>Ruta</th><th>Método</th><th>Para qué</th></tr></thead><tbody><tr><td><code class="inline">/</code></td><td>GET</td><td>PWA instalable e interfaz</td></tr><tr><td><code class="inline">/health</code></td><td>GET</td><td>Salud del servidor y de cada fuente</td></tr><tr><td><code class="inline">/records?limit=50</code></td><td>GET</td><td>Últimos eventos normalizados</td></tr><tr><td><code class="inline">/stream</code></td><td>GET</td><td>SSE: <code class="inline">record</code>, <code class="inline">alert</code>, <code class="inline">health</code>, <code class="inline">detection</code></td></tr><tr><td><code class="inline">/alerts</code></td><td>GET</td><td>SSE solo de alertas</td></tr><tr><td><code class="inline">/eew/info</code></td><td>GET</td><td>Documentación de la EEW nativa y defaults</td></tr><tr><td><code class="inline">/eew/estimate</code></td><td>POST</td><td>Analiza 3 componentes y devuelve magnitud, distancia, epicentro, etc.</td></tr><tr><td><code class="inline">/ingest/node</code></td><td>POST</td><td>Ingesta de tramas de nodos comunitarios</td></tr><tr><td><code class="inline">/felt</code></td><td>POST</td><td>Reportes «¿lo sentiste?»</td></tr><tr><td><code class="inline">/felt/aggregate</code></td><td>GET</td><td>Resumen de reportes sentidos</td></tr><tr><td><code class="inline">/data/*.json</code></td><td>GET</td><td>Geografía de Venezuela usada por el mapa</td></tr></tbody></table></div>
-<p>Ejemplo de prueba rápida:</p>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>curl -sS http://localhost:8787/health | jq .
-curl -sS -N http://localhost:8787/stream | head -n 20</code></pre></div>
-<h2 id="configuracion-de-fuentes-y-nodos">Configuración de fuentes y nodos</h2>
-<p>La configuración vive en el repositorio y se copia dentro de la imagen (<code class="inline">/app/config</code>, <code class="inline">/app/data</code>). Para cambiar umbrales, fuentes o el registro de nodos sin reconstruir la imagen, monta un volumen:</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>mkdir vrem-proxy &amp;&amp; cd vrem-proxy
+cp /ruta/al/bundle/docker-compose.yml .
+cp /ruta/al/bundle/config.docker.json .
+cp /ruta/al/bundle/.env.example .env
+# opcional: copiar tools/discord_alerts.py si quieres el servicio alerts
+docker compose pull
+docker compose up -d</code></pre></div>
+<p>O directamente sin bundle:</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker run -d --name gqproxy \
+  -p 8720:8720 -p 38000:38000 -p 8721:8721 -p 8730:8730/udp \
+  ghcr.io/xdfkenny/vrem-proxy:latest</code></pre></div>
+<h2 id="puertos-y-servicios">Puertos y servicios</h2>
+<div class="table-wrap"><table><thead><tr><th>Puerto</th><th>Uso</th></tr></thead><tbody><tr><td><code class="inline">8720/tcp</code></td><td>Dashboard y API HTTP: <code class="inline">/api/status</code>, <code class="inline">/__proxy_status</code>, <code class="inline">/__live_feed</code>, <code class="inline">/__discover_proxy</code></td></tr><tr><td><code class="inline">38000/tcp</code></td><td>Protocolo nativo GlobalQuake v15 (clientes de escritorio, PWA vía puente HTTP)</td></tr><tr><td><code class="inline">8721/tcp</code></td><td>Ingesta WebSocket de nodos telefónicos VREM</td></tr><tr><td><code class="inline">8730/udp</code></td><td>Descubrimiento automático de nodos en la LAN</td></tr><tr><td><code class="inline">8799/tcp</code></td><td>Interno: sidecar nativo <code class="inline">vrem-eew</code> (<code class="inline">GET /health</code>, <code class="inline">POST /source</code>)</td></tr></tbody></table></div>
+<h2 id="variables-de-entorno-del-bundle">Variables de entorno del bundle</h2>
+<div class="table-wrap"><table><thead><tr><th>Variable</th><th>Por defecto</th><th>Descripción</th></tr></thead><tbody><tr><td><code class="inline">GQPROXY_IMAGE</code></td><td><code class="inline">ghcr.io/xdfkenny/vrem-proxy:latest</code> (o la versión del bundle)</td><td>Imagen a usar</td></tr><tr><td><code class="inline">GQPROXY_HTTP_PORT</code></td><td><code class="inline">8720</code></td><td>Puerto del dashboard/API</td></tr><tr><td><code class="inline">GQPROXY_PHONE_PORT</code></td><td><code class="inline">8721</code></td><td>Puerto de nodos telefónicos</td></tr><tr><td><code class="inline">GQPROXY_NATIVE_PORT</code></td><td><code class="inline">38000</code></td><td>Protocolo nativo</td></tr><tr><td><code class="inline">GQPROXY_DISCOVERY_PORT</code></td><td><code class="inline">8730</code></td><td>Descubrimiento UDP</td></tr></tbody></table></div>
+<h2 id="sidecar-nativo-eew-rust">Sidecar nativo EEW (Rust)</h2>
+<p>La imagen incluye <code class="inline">vrem-eew</code>; el servicio <code class="inline">eew</code> del compose lo ejecuta en <code class="inline">:8799</code> y <code class="inline">config.docker.json</code> ya apunta <code class="inline">e3ws.url</code> a <code class="inline">http://eew:8799</code> con <code class="inline">enabled: true</code>.</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker run --rm --entrypoint vrem-eew ghcr.io/xdfkenny/vrem-proxy:1.1.0 --version
+# vrem-eew 1.0.0 (vrem-eew-e3ws-physics@2)</code></pre></div>
+<p>El servicio responde a <code class="inline">POST /source</code> con la ventana de 3 ejes alrededor del pick P (base64 int32 LE, micro-m/s²) y devuelve magnitud, distancia, profundidad asumida, back-azimut, epicentro y latencia. Ver <a href="eew-nativa.html">EEW de una estación</a>.</p>
+<h2 id="configuracion">Configuración</h2>
+<p>La configuración vive en <code class="inline">config.docker.json</code> (montado en <code class="inline">/app/config.json</code>). Para cambiar fuentes, puertos o el sidecar:</p>
 <div class="code-block"><div class="code-head"><span>yaml</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>volumes:
-  - ./config:/app/config:ro
-  - ./data:/app/data:ro</code></pre></div>
-<p>Los archivos relevantes son <code class="inline">config/sources.json</code> (registro de fuentes y umbrales por rol), <code class="inline">config/nodes.json</code> (registro comunitario) y <code class="inline">data/region/venezuela.json</code> (bbox, umbrales y correlación).</p>
-<h2 id="actualizar">Actualizar</h2>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker compose pull
-docker compose update 2&gt;/dev/null || docker compose up -d</code></pre></div>
-<p>La PWA detectará la nueva versión en la siguiente visita (su service worker se versiona con el hash de los archivos).</p>
-<h2 id="operacion-y-seguridad">Operación y seguridad</h2>
-<ul><li>El servidor no guarda secretos en la imagen ni en el repo.</li><li>Por defecto escucha en todas las interfaces <strong>dentro del contenedor</strong>; publica solo <code class="inline">127.0.0.1:8787:8787</code> o ponlo detrás de Caddy/Nginx con TLS si lo expones a Internet.</li><li>El contenedor corre como usuario sin privilegios y con <code class="inline">no-new-privileges</code> en el compose.</li><li>La ingesta de nodos requiere tokens bearer emitidos y registrados por hash (ver <a href="nodos.html">Nodos comunitarios</a>).</li><li>Si solo quieres probar sin salir a Internet, levanta con <code class="inline">VREM_NO_POLL=1</code> y usa un feed guardado:</li></ul>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker run --rm -p 8787:8787 -e VREM_NO_POLL=1 \
-  ghcr.io/xdfkenny/vrem-server:latest \
-  vrem-server --root /app --no-poll --replay /app/data/replay/events/2018-carupano.json</code></pre></div>
-<h2 id="compilar-la-imagen-localmente">Compilar la imagen localmente</h2>
-<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker build -t vrem-server:local .
-docker run --rm -p 8787:8787 vrem-server:local</code></pre></div>
-<p>El <code class="inline">Dockerfile</code> es multi-etapa: compila la PWA con Bun, compila <code class="inline">vrem-server</code> en Rust con Cargo y copia solo el binario y los archivos estáticos a una imagen Debian slim.</p></article>
-      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#instalacion-en-un-comando-paquete-del-release">Instalación en un comando (paquete del release)</a></li><li class="lvl-2"><a href="#instalacion-manual-con-docker-compose">Instalación manual con Docker Compose</a></li><li class="lvl-2"><a href="#instalacion-sin-compose">Instalación sin compose</a></li><li class="lvl-2"><a href="#variables-de-entorno">Variables de entorno</a></li><li class="lvl-2"><a href="#endpoints-principales">Endpoints principales</a></li><li class="lvl-2"><a href="#configuracion-de-fuentes-y-nodos">Configuración de fuentes y nodos</a></li><li class="lvl-2"><a href="#actualizar">Actualizar</a></li><li class="lvl-2"><a href="#operacion-y-seguridad">Operación y seguridad</a></li><li class="lvl-2"><a href="#compilar-la-imagen-localmente">Compilar la imagen localmente</a></li></ul></aside>
+  - ./config.docker.json:/app/config.json:ro
+  - ./data:/app/data
+  - ./stations:/app/stations</code></pre></div>
+<p>Los datos y logs se guardan en <code class="inline">./data</code> y <code class="inline">./stations</code>.</p>
+<h2 id="verificar-que-esta-vivo">Verificar que está vivo</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>curl -sS http://localhost:8720/api/status | python3 -m json.tool | head
+curl -sS http://localhost:8720/__proxy_status | head -c 200
+curl -sS &quot;http://localhost:8720/__live_feed?sinceRev=-1&quot; | head -c 200</code></pre></div>
+<h2 id="seguridad-y-operacion">Seguridad y operación</h2>
+<ul><li>El dashboard/API y el protocolo nativo no tienen autenticación: úsalos en loopback/LAN de confianza o detrás de un proxy autenticado.</li><li>El contenedor corre como usuario <code class="inline">1000:1000</code>.</li><li>El webhook de Discord nunca se guarda en el repo: usa <code class="inline">GQPROXY_DISCORD_WEBHOOK</code> o <code class="inline">./data/discord_webhook.txt</code>.</li></ul></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#instalacion-en-un-comando-bundle-del-release">Instalación en un comando (bundle del release)</a></li><li class="lvl-2"><a href="#instalacion-manual-con-docker-compose">Instalación manual con Docker Compose</a></li><li class="lvl-2"><a href="#puertos-y-servicios">Puertos y servicios</a></li><li class="lvl-2"><a href="#variables-de-entorno-del-bundle">Variables de entorno del bundle</a></li><li class="lvl-2"><a href="#sidecar-nativo-eew-rust">Sidecar nativo EEW (Rust)</a></li><li class="lvl-2"><a href="#configuracion">Configuración</a></li><li class="lvl-2"><a href="#verificar-que-esta-vivo">Verificar que está vivo</a></li><li class="lvl-2"><a href="#seguridad-y-operacion">Seguridad y operación</a></li></ul></aside>
       <footer class="page-foot">
         <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
         <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
