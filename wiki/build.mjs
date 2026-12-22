@@ -6,7 +6,7 @@
  *
  * Reads wiki/content/site.json + *.md, writes the ready-to-upload static site
  * into wiki-site/. Upload that folder to Cloudflare Pages and bind it to the
- * wiki subdomain (wiki.xdfke.me), never to the portfolio at xdfke.me.
+ * wiki subdomain (vrem.xdfke.me), never to the portfolio at xdfke.me.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -233,7 +233,7 @@ function layout(page, body, toc) {
       <nav aria-label="Principal">${sidebar(page?.slug)}</nav>
       <div class="sidebar-foot">
         <a href="${escapeHtml(SITE.repo)}" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
-        <span>AGPL-3.0 · wiki.xdfke.me</span>
+        <span>AGPL-3.0 · vrem.xdfke.me</span>
       </div>
     </aside>
     <main class="main" id="content">
@@ -298,7 +298,7 @@ writeFileSync(
 );
 writeFileSync(
   join(OUT, "README.txt"),
-  `VREM Wiki — carpeta lista para Cloudflare Pages\n================================================\n\n1. En Cloudflare Dashboard → Workers & Pages → Create → Pages → Direct Upload\n   (o "Upload assets"), sube TODO el contenido de esta carpeta.\n2. Nombre del proyecto: vrem-wiki (o el que prefieras).\n3. En Custom domains agrega el SUBDOMINIO: wiki.xdfke.me\n   (NO uses xdfke.me a secas: ese dominio es tu portafolio).\n4. Cloudflare crea el registro DNS CNAME automáticamente. Si lo haces a mano:\n   Tipo CNAME · Nombre: wiki · Destino: <tu-proyecto>.pages.dev · Proxy: activado.\n5. Este sitio es 100% estático: no requiere build ni Functions.\n\nEl contenido se mantiene en wiki/content/*.md; para regenerar:\n  node wiki/build.mjs\n`,
+  `VREM Wiki — carpeta lista para Cloudflare Pages\n================================================\n\n1. En Cloudflare Dashboard → Workers & Pages → Create → Pages → Direct Upload\n   (o "Upload assets"), sube TODO el contenido de esta carpeta.\n2. Nombre del proyecto: vrem-wiki (o el que prefieras).\n3. En Custom domains agrega el SUBDOMINIO: vrem.xdfke.me\n   (NO uses xdfke.me a secas: ese dominio es tu portafolio).\n4. Cloudflare crea el registro DNS CNAME automáticamente. Si lo haces a mano:\n   Tipo CNAME · Nombre: wiki · Destino: <tu-proyecto>.pages.dev · Proxy: activado.\n5. Este sitio es 100% estático: no requiere build ni Functions.\n\nEl contenido se mantiene en wiki/content/*.md; para regenerar:\n  node wiki/build.mjs\n`,
   "utf8",
 );
 

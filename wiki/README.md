@@ -8,7 +8,7 @@ El resultado listo para subir a **Cloudflare Pages** está en `../wiki-site/`.
 1. Entra a Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Direct Upload**.
 2. Sube todo el contenido de `wiki-site/` (no la carpeta `wiki/`).
 3. Nombre del proyecto: por ejemplo `vrem-wiki`.
-4. En **Custom domains**, agrega `wiki.xdfke.me` (subdominio). **No** agregues `xdfke.me`, que es tu portafolio.
+4. En **Custom domains**, agrega `vrem.xdfke.me` (subdominio). **No** agregues `xdfke.me`, que es tu portafolio.
    - Cloudflare crea el registro `CNAME` `wiki` → `vrem-wiki.pages.dev`; si lo haces manual, deja Proxy activado.
 5. El sitio es 100 % estático: no necesita build en Cloudflare ni Functions.
 
@@ -34,4 +34,4 @@ cd wiki-site && python3 -m http.server 8080
 # abrir http://localhost:8080
 ```
 
-La URL canónica configurada es `https://wiki.xdfke.me/` (en `site.json`). Si usas otro subdominio, cámbiala allí y vuelve a generar.
+La URL canónica configurada es `https://vrem.xdfke.me/` (en `site.json`). Si usas otro subdominio, cámbiala allí y vuelve a generar.

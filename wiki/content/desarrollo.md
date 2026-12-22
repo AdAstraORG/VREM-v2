@@ -69,7 +69,7 @@ cargo run -- --root .. --replay ../net/test/fixtures/usgs-2018-carupano.json --n
 
 # Wiki estática
 node wiki/build.mjs
-# resultado en wiki-site/ (subir a Cloudflare Pages, subdominio wiki.xdfke.me)
+# resultado en wiki-site/ (subir a Cloudflare Pages, subdominio vrem.xdfke.me)
 
 # Docker local
 docker build -t vrem-server:local .
@@ -103,4 +103,4 @@ El gate `tool/check/commits.sh` y `tool/release.sh` leen la misma gramática: la
 node wiki/build.mjs
 ```
 
-Sube **el contenido de `wiki-site/`** a Cloudflare Pages y asígnalo al subdominio `wiki.xdfke.me`. No lo publiques en la raíz `xdfke.me`, que es el portafolio personal.
+Sube **el contenido de `wiki-site/`** a Cloudflare Pages y asígnalo al subdominio `vrem.xdfke.me`. No lo publiques en la raíz `xdfke.me`, que es el portafolio personal.

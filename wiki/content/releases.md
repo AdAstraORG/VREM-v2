@@ -18,7 +18,7 @@ Cada release estable incluye:
 - **macOS**: `.dmg` / `.app` para Apple Silicon e Intel.
 - **Linux**: `.deb`, `.rpm` y AppImage (amd64 y arm64).
 - **Docker**: `vrem-docker-<tag>.tar.gz` con `install.sh`, `docker-compose.yml` y `.env.example`, además de la imagen en `ghcr.io/xdfkenny/vrem-server:<tag>`.
-- **Wiki**: `VREM-wiki-<tag>.tar.gz` con el sitio estático listo para subir a Cloudflare Pages (subdominio `wiki.xdfke.me`).
+- **Wiki**: `VREM-wiki-<tag>.tar.gz` con el sitio estático listo para subir a Cloudflare Pages (subdominio `vrem.xdfke.me`).
 - **Notas bilingües** (es-VE / en-US) ensambladas desde los mensajes de commit.
 
 Los builds nativos se suben a un borrador de release; una persona revisa y publica. Las imágenes Docker se publican automáticamente desde `main` (`latest` + `sha-*`) y desde tags `v*`.

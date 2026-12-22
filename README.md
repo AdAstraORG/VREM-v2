@@ -24,7 +24,7 @@
 - **Rust server in Docker (`server/`)** — `vrem-server` polls USGS/EMSC, normalises and correlates records, serves SSE, hosts the PWA, ingests nodes/felt and exposes native single-station EEW. Multi-arch image `ghcr.io/xdfkenny/vrem-server` with an installer bundle attached to each release.
 - **Native single-station EEW (E3WS-inspired physics)** — from 3 s of 3-component P wave: P pick (STA/LTA + AIC), Pd/PGV/PGA/τc/τp/Arias/CAV, 3-component polarization for back-azimuth, magnitude from τc, hypocentral distance by inverting the calibrated attenuation, and spherical epicentre. **100 % alert accuracy on the 72-case synthetic validation grid** (strict magnitude |ΔM|≤0.5 in 60/72; large magnitudes read saturation ≥6.4 as documented); every estimate carries `magnitude_uncalibrated` and `depth_assumed`.
 - **Chat alert bots (`bots/`)** — Discord/webhook alert bridge with example config (`bots/config.example.json`) and zero committed secrets.
-- **Wiki (`wiki/` + ready `wiki-site/`)** — static Spanish documentation built for the `wiki.xdfke.me` subdomain (upload `wiki-site/` manually to Cloudflare Pages; never overwrite `xdfke.me`).
+- **Wiki (`wiki/` + ready `wiki-site/`)** — static Spanish documentation built for the `vrem.xdfke.me` subdomain (upload `wiki-site/` manually to Cloudflare Pages; never overwrite `xdfke.me`).
 - **Bilingual commit-as-changelog discipline** — `.githooks/` and GitHub Actions enforce `es-VE` and `en-US` changelog entries on user-facing commits.
 
 ---
@@ -82,7 +82,7 @@ fixtures/               shared wire fixtures verified byte-for-byte across produ
 probes/                 latency probes and diagnostic captures
 docs/                   architecture, rust server, EEW, PWA, Docker, calibration, detection, transport specs
 wiki/                   wiki Markdown source + static generator (node wiki/build.mjs)
-wiki-site/              ready-to-upload static wiki for Cloudflare Pages (wiki.xdfke.me subdomain)
+wiki-site/              ready-to-upload static wiki for Cloudflare Pages (vrem.xdfke.me subdomain)
 tool/                   verification, release, Docker bundle and replay scripts (verify.sh, release.sh)
 Dockerfile              multi-stage Rust server + PWA image (multi-arch GHCR)
 docker-compose.yml      one-command self-host stack
@@ -109,7 +109,7 @@ Image: `ghcr.io/xdfkenny/vrem-server:latest` (`linux/amd64` + `linux/arm64`). Bu
 
 - **PWA**: served by the server above (`/`), or unzip `VREM-pwa-<tag>.tar.gz` from a release onto any HTTPS static host; open it and use the install button.
 - **Desktop** (Tauri, OS webview — no Electron/Chromium bundle): release assets for Windows (NSIS/MSI), macOS (dmg/app) and Linux (deb/rpm/AppImage).
-- **Wiki**: ready static folder at [`wiki-site/`](wiki-site/) — upload its contents to Cloudflare Pages on the **`wiki.xdfke.me` subdomain** (not `xdfke.me`).
+- **Wiki**: ready static folder at [`wiki-site/`](wiki-site/) — upload its contents to Cloudflare Pages on the **`vrem.xdfke.me` subdomain** (not `xdfke.me`).
 
 ### Prerequisites for development
 
@@ -159,7 +159,7 @@ See [`docs/server-rust.md`](docs/server-rust.md) and [`docs/eew-native.md`](docs
 
 ## Documentation
 
-- **Wiki (es-VE)**: [wiki.xdfke.me](https://wiki.xdfke.me/) — source in [`wiki/content/`](wiki/content/), ready static output in [`wiki-site/`](wiki-site/).
+- **Wiki (es-VE)**: [vrem.xdfke.me](https://vrem.xdfke.me/) — source in [`wiki/content/`](wiki/content/), ready static output in [`wiki-site/`](wiki-site/).
 - [`docs/server-rust.md`](docs/server-rust.md) — Rust VREM-NET, endpoints, Docker deployment and release bundles.
 - [`docs/eew-native.md`](docs/eew-native.md) — single-station EEW math, API, validation metrics and limits.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — layer model, upstream TREM mapping, and system boundaries.
