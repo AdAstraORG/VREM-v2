@@ -1,0 +1,28 @@
+[package]
+name = "vrem-server"
+version = "0.2.0"
+edition = "2021"
+description = "VREM-NET in Rust — feed fan-in, SSE, static PWA host and native single-station EEW"
+license = "AGPL-3.0-only"
+authors = ["VREM contributors"]
+
+[lib]
+name = "vrem_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vrem-server"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# ureq is only used by the event-catalogue poller. It is synchronous and pulls
+# the pure-Rust rustls stack, so the Docker image needs no OpenSSL.
+ureq = { version = "2.12", default-features = false, features = ["tls", "json", "gzip"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
