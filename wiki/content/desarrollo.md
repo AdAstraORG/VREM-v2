@@ -58,8 +58,8 @@ git push origin v1.1.0
 # → pruebas + imagen ghcr.io/xdfkenny/vrem-proxy + bundle Docker en el release
 
 # VREM-Client
-git tag -a v0.2.0 -m "VREM-Client v0.2.0"
-git push origin v0.2.0
+git tag -a v0.3.0 -m "VREM-Client v0.3.0"
+git push origin v0.3.0
 # → PWA + instaladores Tauri (Windows/macOS/Linux) en el release
 ```
 
