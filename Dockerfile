@@ -7,10 +7,12 @@
 # --- 1. PWA bundle (Bun + Vite) ------------------------------------------------
 FROM oven/bun:1-slim AS web
 WORKDIR /src
-# Copy the workspace and its shared in-repo packages (physics + net types).
+# Copy the workspace and its shared in-repo packages (physics + net types) and
+# data/time.json used by physics/countdown.ts (Vite resolves the relative import).
 COPY apps/pc ./apps/pc
 COPY physics ./physics
 COPY net ./net
+COPY data ./data
 RUN cd apps/pc && bun install --frozen-lockfile && bun run --filter @trem/web build
 
 # --- 2. Rust server -------------------------------------------------------------
