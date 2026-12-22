@@ -78,7 +78,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --title "VREM $TAG" --target "$GITHUB_SHA"
+            gh release create "$TAG" --draft --title "VREM $TAG" --notes "Automated draft for $TAG"
           fi
           gh release upload "$TAG" dist/docker/vrem-docker-*.tar.gz dist/docker/vrem-docker-*.sha256 --clobber
       - uses: actions/upload-artifact@v4

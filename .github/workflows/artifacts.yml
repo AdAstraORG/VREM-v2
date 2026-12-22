@@ -42,7 +42,7 @@ jobs:
             --jq '.[] | select(.tag_name == env.TAG) | .id' | head -n 1)"
           if [ -z "$id" ]; then
             id="$(gh api "repos/$GITHUB_REPOSITORY/releases" \
-              -f tag_name="$TAG" -f name="VREM $TAG" -f target_commitish="$GITHUB_SHA" \
+              -f tag_name="$TAG" -f name="VREM $TAG" -f body="Automated draft for $TAG" \
               -F draft=true -q .id)"
           fi
           echo "id=$id" >>"$GITHUB_OUTPUT"
@@ -80,12 +80,15 @@ jobs:
           proxied to the VREM server (http://localhost:8787) on the same origin, or use
           the all-in-one Docker image which serves this exact bundle already.
           EOF
-          tar -czf "dist/platforms/VREM-pwa-${TAG}.tar.gz" -C "$stage" .
+          safe=$(printf '%s' "$TAG" | tr '/' '-')
+          tar -czf "dist/platforms/VREM-pwa-${safe}.tar.gz" -C "$stage" .
       - name: Attach PWA bundle to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.TAG }}
-        run: gh release upload "$TAG" "dist/platforms/VREM-pwa-${TAG}.tar.gz" --clobber
+        run: |
+          safe=$(printf '%s' "$TAG" | tr '/' '-')
+          gh release upload "$TAG" "dist/platforms/VREM-pwa-${safe}.tar.gz" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: VREM-pwa
@@ -100,12 +103,15 @@ jobs:
         run: |
           node wiki/build.mjs
           mkdir -p dist/platforms
-          tar -czf "dist/platforms/VREM-wiki-${TAG}.tar.gz" -C wiki-site .
+          safe=$(printf '%s' "$TAG" | tr '/' '-')
+          tar -czf "dist/platforms/VREM-wiki-${safe}.tar.gz" -C wiki-site .
       - name: Attach wiki bundle to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.TAG }}
-        run: gh release upload "$TAG" "dist/platforms/VREM-wiki-${TAG}.tar.gz" --clobber
+        run: |
+          safe=$(printf '%s' "$TAG" | tr '/' '-')
+          gh release upload "$TAG" "dist/platforms/VREM-wiki-${safe}.tar.gz" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: VREM-wiki

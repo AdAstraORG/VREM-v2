@@ -5,7 +5,7 @@
 # The PWA is served at /, the API/SSE on the same origin. No Node/Bun at runtime.
 
 # --- 1. PWA bundle (Bun + Vite) ------------------------------------------------
-FROM oven/bun:1.3-slim AS web
+FROM oven/bun:1-slim AS web
 WORKDIR /src
 # Copy the workspace and install with the committed lockfile.
 COPY apps/pc ./apps/pc
@@ -14,7 +14,7 @@ RUN cd apps/pc && bun install --frozen-lockfile && bun run --filter @trem/web bu
 # --- 2. Rust server -------------------------------------------------------------
 FROM rust:1-slim-bookworm AS server-builder
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends pkg-config \
+    && apt-get install -y --no-install-recommends pkg-config build-essential \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY server/Cargo.toml server/Cargo.lock ./server/
