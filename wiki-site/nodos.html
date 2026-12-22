@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nodos comunitarios · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/nodos.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Nodos comunitarios · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html" class="active" aria-current="page">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="nodos-comunitarios">Nodos comunitarios</h1>
+<p>La red oficial venezolana está registrada pero prácticamente oscura: 0 de 27 estaciones transmitiendo, último dato de julio de 2024. La única forma realista de tener alerta temprana local es construir la capa de detección con sensores ciudadanos asequibles.</p>
+<h2 id="tipos-de-nodo">Tipos de nodo</h2>
+<div class="table-wrap"><table><thead><tr><th>Nodo</th><th>Qué aporta</th><th>Estado</th></tr></thead><tbody><tr><td>Teléfono Android (acelerómetro)</td><td>Detección local, calibración de ruido, reportes</td><td>Implementado en <code class="inline">apps/android</code> + daemon en app</td></tr><tr><td>Raspberry Shake / SeedLink</td><td>Datos de velocidad continuos vía <code class="inline">slagg</code></td><td>Agregador <code class="inline">node/slagg</code></td></tr><tr><td>Sensor casero / estación estudiantil</td><td>Cobertura de bajo costo</td><td>Protocolo abierto en <code class="inline">node/</code></td></tr></tbody></table></div>
+<h2 id="daemon-de-nodo-node">Daemon de nodo (<code class="inline">node/</code>)</h2>
+<p>El daemon está escrito solo con la biblioteca estándar de Python 3.9+ (sin numpy ni ObsPy) para que quepa en una computadora de estudiante o Raspberry Pi:</p>
+<ul><li><code class="inline">ShakeFilter</code>: detecta sacudida en el acelerómetro y comprime observaciones.</li><li><code class="inline">onsite_eew.py</code>: picker EEW de una estación (STA/LTA + Pd/τc/PGA), con la magnitud marcada como no calibrada.</li><li><code class="inline">slagg</code>: agregador SeedLink v3/v4.</li><li><code class="inline">daemon.py</code>: transporte con WAL, reintentos, consentimiento explícito y backoff.</li></ul>
+<p>Cada nodo envía tramas JSON por <code class="inline">POST /ingest/node</code> con un token bearer. El servidor:</p>
+<ol><li>Valida la trama y el consentimiento (<code class="inline">node.consent.granted = true</code>).</li><li>Mide su propio reloj de llegada; nunca confía en la hora declarada por el nodo.</li><li>Registra el nodo como <code class="inline">unregistered</code>, <code class="inline">observed</code> o <code class="inline">trusted</code> según <code class="inline">config/nodes.json</code>.</li><li>Las detecciones de nodos se convierten en registros <code class="inline">kind: &quot;community-detection&quot;</code> con <code class="inline">uncalibrated: true</code>, procedencia <code class="inline">model</code>, y se emiten como <code class="inline">event: detection</code> — nunca como alerta oficial.</li></ol>
+<h2 id="registrar-un-nodo">Registrar un nodo</h2>
+<ol><li>Genera un token en la máquina del nodo y su hash SHA-256:</li></ol>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>python3 -c &quot;import secrets,hashlib; t=secrets.token_urlsafe(32); print(t); print(hashlib.sha256(t.encode()).hexdigest())&quot;</code></pre></div>
+<ol><li>Copia el token al archivo de configuración del nodo.</li><li>Añade una entrada en <code class="inline">config/nodes.json</code> con <code class="inline">node_id</code>, <code class="inline">token_sha256</code>, <code class="inline">trust</code>, <code class="inline">role</code> y coordenadas reales.</li><li>El archivo es recargado por fecha de modificación; no hace falta reiniciar.</li></ol>
+<blockquote>[object Object]</blockquote>
+<h2 id="limite-fisico-que-hay-que-decir-en-voz-alta">Límite físico que hay que decir en voz alta</h2>
+<p>Un teléfono en un piso alto tiene un piso de ruido de ~3.8 mg. Con ese piso, solo detecta de forma fiable eventos de <strong>M ~4.0 a 10 km, M ~5.0 a 25 km, M ~5.7 a 50 km o M ~6.4 a 100 km</strong>. No es un detector regional: es un disparador local que confirma segundos después que el suelo se movió <em>aquí</em>. Para eventos lejanos, la atenuación hace que el teléfono no vea nada útil; para eso está la red de estaciones de banda ancha y el ancla oficial.</p>
+<h2 id="flujo-completo-de-una-deteccion-local">Flujo completo de una detección local</h2>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>teléfono/sensor ─▶ picker onsite ─▶ trama de nodo ─▶ POST /ingest/node
+      ─▶ registro community-detection ─▶ SSE event: detection
+      ─▶ consumidores (conteo regresivo hablado, bots, mapa)</code></pre></div>
+<p>La detección no entra a <code class="inline">alert</code> ni dispara notificaciones de pánico. El motor de decisión de alertas (<code class="inline">mayTrigger</code>) está separado a propósito.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#tipos-de-nodo">Tipos de nodo</a></li><li class="lvl-2"><a href="#daemon-de-nodo-node">Daemon de nodo (`node/`)</a></li><li class="lvl-2"><a href="#registrar-un-nodo">Registrar un nodo</a></li><li class="lvl-2"><a href="#limite-fisico-que-hay-que-decir-en-voz-alta">Límite físico que hay que decir en voz alta</a></li><li class="lvl-2"><a href="#flujo-completo-de-una-deteccion-local">Flujo completo de una detección local</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

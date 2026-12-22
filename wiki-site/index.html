@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VREM Wiki · Alerta sísmica temprana para Venezuela</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="VREM Wiki · Alerta sísmica temprana para Venezuela" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html" class="active" aria-current="page">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="vrem-wiki">VREM Wiki</h1>
+<p><strong>VREM</strong> (<em>Venezuela Real-time Earthquake Monitoring</em>) es una plataforma comunitaria de monitoreo y alerta sísmica temprana. Corre en compañía de las agencias oficiales: no inventa magnitudes oficiales, pero reduce la zona ciega de detección con nodos ciudadanos, relays redundantes y física verificada.</p>
+<blockquote>[object Object]</blockquote>
+<h2 id="que-puedes-hacer-hoy">Qué puedes hacer hoy</h2>
+<ul><li><strong>Instalar la PWA</strong> en Android, iOS, Windows, macOS o Linux desde el navegador, sin descargar un Chromium extra.</li><li><strong>Descargar la app de escritorio</strong> (Tauri + webview nativo del sistema) para Windows, macOS y Linux.</li><li><strong>Levantar tu propio servidor</strong> con un solo comando Docker: imagen multi-arquitectura, PWA incluida, SSE en vivo y API de EEW de una estación.</li><li><strong>Conectar nodos</strong> (teléfonos o estaciones Raspberry Shake/SeedLink) y reportar «¿lo sentiste?».</li><li><strong>Auditar</strong> las matemáticas: atenuación calibrada con 32 pares del archivo de EarthScope, física en TypeScript y Rust, y un estimador EEW nativo sin runtime de machine learning.</li></ul>
+<h2 id="enlaces-rapidos">Enlaces rápidos</h2>
+<div class="table-wrap"><table><thead><tr><th>Quiero…</th><th>Ir a</th></tr></thead><tbody><tr><td>Instalar en mi teléfono o PC</td><td><a href="instalar.html">Instalar VREM</a></td></tr><tr><td>Levantar el servidor con Docker</td><td><a href="servidor-docker.html">Servidor con Docker</a></td></tr><tr><td>Entender la EEW de una sola estación</td><td><a href="eew-nativa.html">EEW de una estación</a></td></tr><tr><td>Ver la API y el flujo SSE</td><td><a href="vrem-net.html">VREM-NET (Rust)</a></td></tr><tr><td>Revisar la física y sus límites</td><td><a href="fisica.html">Física y atenuación</a></td></tr><tr><td>Contribuir o correr las pruebas</td><td><a href="desarrollo.html">Desarrollo y pruebas</a></td></tr></tbody></table></div>
+<h2 id="arquitectura-en-una-imagen">Arquitectura en una imagen</h2>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>Fuentes oficiales (USGS · EMSC)      Nodos ciudadanos (teléfono · SeedLink)
+             │                                      │
+             └──────────────┬───────────────────────┘
+                            ▼
+                 VREM-NET (Rust, puerto 8787)
+        fan-in · normalización · SSE · EEW nativa · PWA
+                            │
+        ┌───────────────────┼─────────────────────┐
+        ▼                   ▼                     ▼
+   PWA instalable     App Tauri (Win/mac/Linux)   Bots / push / P2P</code></pre></div>
+<h2 id="principios">Principios</h2>
+<ol><li><strong>Una fuente, un poller.</strong> N clientes nunca se convierten en N peticiones a la agencia oficial.</li><li><strong>Los números llevan su procedencia.</strong> Una magnitud de una estación siempre viaja marcada como no calibrada.</li><li><strong>La ausencia de datos no es ausencia de sacudida.</strong> Un nodo callado se reporta como <code class="inline">unknown</code>, nunca como «tranquilo».</li><li><strong>Releases desde el historial.</strong> Las notas se arman a partir de commits bilingües verificados por un gate.</li><li><strong>Transparencia.</strong> Código AGPL-3.0, pruebas reproducibles y zonas ciegas publicadas.</li></ol>
+<h2 id="estado-del-proyecto">Estado del proyecto</h2>
+<ul><li><strong>PWA</strong>: manifest instalable, service worker generado con precache de 29 archivos, funcionamiento offline y aviso de actualización.</li><li><strong>Escritorio</strong>: Tauri 2 con webview del sistema (WKWebView / WebView2 / WebKitGTK), sin Electron ni Chromium empaquetado.</li><li><strong>Servidor</strong>: <code class="inline">vrem-server</code> en Rust con pollers USGS/EMSC, normalización, deduplicación, SSE, <code class="inline">/eew/estimate</code> y servidor estático de la PWA.</li><li><strong>Docker</strong>: imagen <code class="inline">ghcr.io/xdfkenny/vrem-server</code> para <code class="inline">linux/amd64</code> y <code class="inline">linux/arm64</code>.</li><li><strong>EEW nativa</strong>: precisión de alerta <strong>100 %</strong> en la grilla sintética de validación (72 casos, 3.5–7.25 M, 25–150 km); ver <a href="eew-nativa.html">EEW de una estación</a> para las métricas y sus límites honestos.</li></ul></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#que-puedes-hacer-hoy">Qué puedes hacer hoy</a></li><li class="lvl-2"><a href="#enlaces-rapidos">Enlaces rápidos</a></li><li class="lvl-2"><a href="#arquitectura-en-una-imagen">Arquitectura en una imagen</a></li><li class="lvl-2"><a href="#principios">Principios</a></li><li class="lvl-2"><a href="#estado-del-proyecto">Estado del proyecto</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

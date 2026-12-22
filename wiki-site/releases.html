@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canales de release · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/releases.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Canales de release · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html" class="active" aria-current="page">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="canales-de-release">Canales de release</h1>
+<p>VREM publica releases trazables desde el historial de commits. Un release no es un zip olvidado: es un tag sobre una historia cuyos mensajes son las notas, cortado solo cuando el gate completo está verde.</p>
+<h2 id="canales">Canales</h2>
+<div class="table-wrap"><table><thead><tr><th>Canal</th><th>Tag</th><th>Significado</th></tr></thead><tbody><tr><td>Stable</td><td><code class="inline">vX.Y.Z</code></td><td>Cortado a mano cuando el liderazgo lo indica.</td></tr><tr><td>Snapshot semanal</td><td><code class="inline">snapshot/YYYY.WW</code></td><td>Instantánea semanal derivada de la fecha del commit, no del reloj de pared.</td></tr></tbody></table></div>
+<h2 id="artefactos-publicados">Artefactos publicados</h2>
+<p>Cada release estable incluye:</p>
+<ul><li><strong>PWA instalable</strong>: <code class="inline">VREM-pwa-&lt;tag&gt;.tar.gz</code> (estático, listo para servir o Cloudflare Pages).</li><li><strong>Windows</strong>: instalador NSIS y MSI (x64, arm64, ia32).</li><li><strong>macOS</strong>: <code class="inline">.dmg</code> / <code class="inline">.app</code> para Apple Silicon e Intel.</li><li><strong>Linux</strong>: <code class="inline">.deb</code>, <code class="inline">.rpm</code> y AppImage (amd64 y arm64).</li><li><strong>Docker</strong>: <code class="inline">vrem-docker-&lt;tag&gt;.tar.gz</code> con <code class="inline">install.sh</code>, <code class="inline">docker-compose.yml</code> y <code class="inline">.env.example</code>, además de la imagen en <code class="inline">ghcr.io/xdfkenny/vrem-server:&lt;tag&gt;</code>.</li><li><strong>Wiki</strong>: <code class="inline">VREM-wiki-&lt;tag&gt;.tar.gz</code> con el sitio estático listo para subir a Cloudflare Pages (subdominio <code class="inline">wiki.xdfke.me</code>).</li><li><strong>Notas bilingües</strong> (es-VE / en-US) ensambladas desde los mensajes de commit.</li></ul>
+<p>Los builds nativos se suben a un borrador de release; una persona revisa y publica. Las imágenes Docker se publican automáticamente desde <code class="inline">main</code> (<code class="inline">latest</code> + <code class="inline">sha-*</code>) y desde tags <code class="inline">v*</code>.</p>
+<h2 id="flujo-de-ci">Flujo de CI</h2>
+<div class="table-wrap"><table><thead><tr><th>Workflow</th><th>Disparo</th><th>Qué hace</th></tr></thead><tbody><tr><td><code class="inline">commits.yml</code></td><td>push / PR</td><td>Gate de mensajes de commit bilingües y rebase</td></tr><tr><td><code class="inline">tests.yml</code></td><td>push / PR</td><td>Ejecuta <code class="inline">tool/verify.sh</code> (todas las suites)</td></tr><tr><td><code class="inline">docker.yml</code></td><td>push a main, tags <code class="inline">v*</code>, manual</td><td>Compila y publica imagen multi-arquitectura GHCR y bundle de instalación</td></tr><tr><td><code class="inline">artifacts.yml</code></td><td>tags <code class="inline">v*</code>, <code class="inline">snapshot/*</code>, manual</td><td>Compila PWA y apps Tauri para todas las plataformas, adjunta al release</td></tr><tr><td><code class="inline">release.yml</code></td><td>cron semanal / manual</td><td>Corta tag y borrador de release desde las notas de commit</td></tr></tbody></table></div>
+<h2 id="probar-un-release-localmente">Probar un release localmente</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code># Cortar un plan de snapshot sin crear nada
+bash tool/release.sh --channel snapshot
+
+# Verificar que todos los gates están verdes
+bash tool/verify.sh
+
+# Construir el bundle Docker local
+bash tool/release/docker-bundle.sh v0.2.0 dist/docker
+
+# Construir la PWA localmente
+cd apps/pc &amp;&amp; bun install --frozen-lockfile &amp;&amp; bun run --filter @trem/web build</code></pre></div>
+<h2 id="pull-de-la-imagen-docker">Pull de la imagen Docker</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>docker pull ghcr.io/xdfkenny/vrem-server:latest
+docker pull ghcr.io/xdfkenny/vrem-server:v0.2.0</code></pre></div>
+<p>Los tags por versión son inmutables; <code class="inline">latest</code> sigue a <code class="inline">main</code>. Para producción conviene fijar una versión y actualizar deliberadamente.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#canales">Canales</a></li><li class="lvl-2"><a href="#artefactos-publicados">Artefactos publicados</a></li><li class="lvl-2"><a href="#flujo-de-ci">Flujo de CI</a></li><li class="lvl-2"><a href="#probar-un-release-localmente">Probar un release localmente</a></li><li class="lvl-2"><a href="#pull-de-la-imagen-docker">Pull de la imagen Docker</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

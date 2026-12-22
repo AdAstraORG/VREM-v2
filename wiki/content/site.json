@@ -1,0 +1,22 @@
+{
+  "name": "VREM Wiki",
+  "tagline": "Alerta sísmica temprana para Venezuela",
+  "description": "Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria.",
+  "url": "https://wiki.xdfke.me/",
+  "repo": "https://github.com/xdfkenny/VREM-v2",
+  "lang": "es-VE",
+  "pages": [
+    { "slug": "index", "file": "index.md", "title": "Inicio", "navTitle": "Inicio", "group": "Empezar" },
+    { "slug": "instalar", "file": "instalar.md", "title": "Instalar VREM", "group": "Empezar" },
+    { "slug": "servidor-docker", "file": "servidor-docker.md", "title": "Servidor con Docker", "group": "Empezar" },
+    { "slug": "eew-nativa", "file": "eew-nativa.md", "title": "EEW de una estación", "group": "Tecnología" },
+    { "slug": "vrem-net", "file": "vrem-net.md", "title": "VREM-NET (Rust)", "group": "Tecnología" },
+    { "slug": "fisica", "file": "fisica.md", "title": "Física y atenuación", "group": "Tecnología" },
+    { "slug": "nodos", "file": "nodos.md", "title": "Nodos comunitarios", "group": "Tecnología" },
+    { "slug": "pwa", "file": "pwa.md", "title": "PWA y uso de recursos", "group": "Tecnología" },
+    { "slug": "alertas", "file": "alertas.md", "title": "Alertas y entrega", "group": "Operación" },
+    { "slug": "releases", "file": "releases.md", "title": "Canales de release", "group": "Operación" },
+    { "slug": "desarrollo", "file": "desarrollo.md", "title": "Desarrollo y pruebas", "group": "Operación" },
+    { "slug": "privacidad", "file": "privacidad.md", "title": "Privacidad y ética", "group": "Operación" }
+  ]
+}

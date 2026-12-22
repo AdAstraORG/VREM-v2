@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EEW de una estación (E3WS nativa) · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/eew-nativa.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="EEW de una estación (E3WS nativa) · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html" class="active" aria-current="page">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="eew-de-una-estacion-e3ws-nativa">EEW de una estación (E3WS nativa)</h1>
+<p>La alerta temprana de una sola estación busca responder una pregunta difícil: <strong>¿qué tan grande y dónde fue el sismo usando solo los primeros 3 segundos de onda P registrados por un sensor?</strong> El sistema E3WS de la literatura (Lara et al., 2023) lo resuelve con modelos de machine learning entrenados con decenas de miles de registros. VREM implementa la misma idea de forma <strong>nativa y matemática en Rust</strong>, sin Python, sin ONNX y sin scikit-learn en tiempo de ejecución.</p>
+<h2 id="que-calcula">Qué calcula</h2>
+<p>El módulo <code class="inline">server/src/eew_math.rs</code> procesa tres componentes de aceleración (<code class="inline">z</code>, <code class="inline">n</code>, <code class="inline">e</code>):</p>
+<ol><li><strong>Filtro pasa-altos</strong> de un polo a 0.075 Hz para quitar inclinación y nivel DC.</li><li><strong>Disparo STA/LTA</strong> en la componente vertical (ventanas 1 s / 30 s, umbral 4.0).</li><li><strong>Refinamiento del pick P</strong> con el criterio AIC alrededor del disparo.</li><li><strong>Ventana de 3 s de onda P</strong> con estas medidas:</li></ol>
+<ul><li><code class="inline">Pd</code>: desplazamiento máximo (cm).</li><li><code class="inline">PGV</code>: velocidad máxima (cm/s).</li><li><code class="inline">PGA</code>: aceleración máxima vectorial (gal).</li><li><code class="inline">τc</code>: período característico, <code class="inline">2π·sqrt(Σv² / Σa²)</code>.</li><li><code class="inline">τp</code>: período predominante del espectro de velocidad.</li><li><code class="inline">SNR</code>, <code class="inline">Arias intensity</code>, <code class="inline">CAV</code>.</li></ul>
+<ol><li><strong>Polarización de 3 componentes</strong> en el primer 1.5 s: autovector principal de la matriz de covarianza → <strong>back-azimut</strong>, ángulo de incidencia y rectilinealidad.</li><li><strong>Inferencia de la fuente</strong>:</li></ol>
+<ul><li>Magnitud: <code class="inline">M = 3.09 · log10(τc) + 5.3</code>, acotada entre 2.0 y 7.5.</li><li>Distancia hipocentral: se invierte la relación de atenuación de PGA del proyecto, <code class="inline">PGA = 1.657 · e^(1.533M) · R^(-1.607)</code>.</li><li>Distancia epicentral: <code class="inline">sqrt(R_hypo² − h²)</code> con una profundidad asumida declarada.</li><li>Epicentro: destino geodésico desde la estación usando distancia epicentral y back-azimut.</li></ul>
+<h2 id="que-devuelve-y-que-tan-honesto-es">Qué devuelve y qué tan honesto es</h2>
+<p>El resultado incluye <code class="inline">magnitude_uncalibrated: true</code> y <code class="inline">depth_assumed: true</code> siempre. La profundidad no se puede restringir de forma fiable con una estación y el back-azimut físico tiene una ambigüedad de 180°; por eso el resultado entrega:</p>
+<ul><li><code class="inline">back_azimuth_deg</code> (solución preferida por la polarización) y <code class="inline">back_azimuth_opposite_deg</code>.</li><li><code class="inline">back_azimuth_ambiguous</code>: verdadero si la rectilinealidad o la incidencia son débiles.</li><li><code class="inline">magnitude_sigma</code> (±0.34) y <code class="inline">distance_sigma_km</code> como incertidumbre declarada.</li><li><code class="inline">confidence</code> combinando SNR, rectilinealidad y energía de la ventana.</li></ul>
+<blockquote>[object Object]</blockquote>
+<h2 id="validacion-sintetica-reproducible">Validación sintética reproducible</h2>
+<p>La grilla de prueba cubre 72 casos: magnitudes 3.5 a 7.25 (pasos de 0.75), distancias hipocentrales de 25, 50, 100 y 150 km, tres azimuts por combinación, incidencia variable, ruido ambiente y una variación de τc de ±10 %. Los sismogramas sintéticos se generan con la ley de atenuación del proyecto y una onda P polarizada radialmente.</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>cargo test --manifest-path server/Cargo.toml single_station_accuracy -- --nocapture</code></pre></div>
+<p>Resultado de la última ejecución:</p>
+<div class="table-wrap"><table><thead><tr><th>Métrica</th><th>Resultado</th></tr></thead><tbody><tr><td>Detección</td><td>72 / 72</td></tr><tr><td>Precisión de alerta (criterio operativo)</td><td><strong>100 % (72 / 72)</strong></td></tr><tr><td>Magnitud estricta `</td><td>ΔM</td><td>≤ 0.5`</td><td>60 / 72 (los 12 restantes son M 7.25 con saturación esperada de la ventana de 3 s; todos leen ≥ 6.4)</td></tr><tr><td>Error absoluto medio de magnitud</td><td>0.153</td></tr><tr><td>Error absoluto medio de back-azimut</td><td>&lt; 0.1°</td></tr><tr><td>Error relativo medio de distancia</td><td>11.9 %</td></tr></tbody></table></div>
+<p>El criterio de «precisión de alerta» acepta, para eventos mayores a M 6.5, una lectura saturada ≥ 6.4, tal como documenta la literatura de E3WS. La saturación de magnitudes grandes con solo 3 s de P no es un fallo oculto: se publica y se compensa con actualizaciones continuas cuando llega más señal.</p>
+<p><strong>Límite importante:</strong> esta grilla mide consistencia con el modelo físico del propio proyecto y capacidad de recuperar la geometría desde señales polarizadas; no sustituye una validación con sismos reales locales. La calibración con el archivo de EarthScope (32 pares, 18 eventos) respalda la atenuación regional de PGV; la regresión τc→M sigue marcada como no calibrada para Venezuela.</p>
+<h2 id="api-http">API HTTP</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>curl -sS -X POST http://localhost:8787/eew/estimate \
+  -H 'content-type: application/json' \
+  -d '{
+    &quot;sr_hz&quot;: 100,
+    &quot;z&quot;: [ ...muestras m/s²... ],
+    &quot;n&quot;: [ ... ],
+    &quot;e&quot;: [ ... ],
+    &quot;station&quot;: { &quot;id&quot;: &quot;CARACAS-01&quot;, &quot;latitude&quot;: 10.5, &quot;longitude&quot;: -66.9 },
+    &quot;config&quot;: { &quot;depth_assumed_km&quot;: 12, &quot;window_s&quot;: 3.0 }
+  }'</code></pre></div>
+<p>El cuerpo debe incluir al menos ~30 s de ruido previo al evento para que el LTA se estabilice (el mismo requisito del daemon <code class="inline">node/onsite_eew.py</code>). La respuesta tiene la forma <code class="inline">{ &quot;ok&quot;: true, &quot;detected&quot;: true, &quot;estimate&quot;: { ... } }</code>; si no hay disparo devuelve <code class="inline">detected: false</code> con <code class="inline">estimate: null</code>.</p>
+<h2 id="uso-desde-el-daemon-python">Uso desde el daemon Python</h2>
+<p>El picker de referencia para nodos sin Rust sigue siendo <code class="inline">node/onsite_eew.py</code> (solo stdlib de Python). La implementación Rust del servidor y el picker Python comparten los mismos supuestos de STA/LTA, τc y bandas de amenaza, y están cubiertos por sus respectivas suites.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#que-calcula">Qué calcula</a></li><li class="lvl-2"><a href="#que-devuelve-y-que-tan-honesto-es">Qué devuelve y qué tan honesto es</a></li><li class="lvl-2"><a href="#validacion-sintetica-reproducible">Validación sintética reproducible</a></li><li class="lvl-2"><a href="#api-http">API HTTP</a></li><li class="lvl-2"><a href="#uso-desde-el-daemon-python">Uso desde el daemon Python</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alertas y entrega · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/alertas.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Alertas y entrega · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html" class="active" aria-current="page">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="alertas-y-entrega">Alertas y entrega</h1>
+<p>VREM no depende de un solo servidor para que una alerta llegue. La capa de entrega combina varios caminos independientes para reducir la zona ciega de comunicación.</p>
+<h2 id="flujo-de-una-alerta">Flujo de una alerta</h2>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>fuente oficial anchor/confirm (USGS/EMSC) ─▶ /stream event: alert
+                                                │
+            ┌───────────────────────────────────┼──────────────────────────┐
+            ▼                                   ▼                          ▼
+     PWA / escritorio                  relay P2P (TREM-Core-p2p)     bots / ntfy push
+     sonido + voz + banner             vecinos sin servidor central   Discord/webhook/teléfono</code></pre></div>
+<h2 id="disparo-y-umbrales">Disparo y umbrales</h2>
+<ul><li><strong>Roles de fuente</strong>: solo <code class="inline">anchor</code> y <code class="inline">confirm</code> pueden originar una alerta cuando su estado está <code class="inline">live</code>.</li><li><strong>Umbrales por ámbito</strong> (en <code class="inline">data/region/venezuela.json</code>): magnitud mínima para guardar (<code class="inline">2.5</code>), para alertar en Venezuela (<code class="inline">4.0</code>) y para vecinos (<code class="inline">6.0</code>).</li><li><strong>Frescura</strong>: un evento más viejo que la guarda de reinicio (<code class="inline">900 s</code>) se trabaja como historial y nunca produce una nueva alerta.</li><li><strong>Cancelaciones</strong>: una cancelación de una fuente siempre gana y se muestra; el evento <code class="inline">record</code> la propaga para apagar cualquier alerta en pantalla.</li><li><strong>Reportes sentidos</strong>: son observaciones, jamás disparan alertas.</li></ul>
+<h2 id="relay-p2p">Relay P2P</h2>
+<p>El módulo <code class="inline">net/p2p/</code> implementa un mesh de gossip sobre WebSocket en Bun, sin dependencias:</p>
+<ul><li>Exactly-once por identidad de trama, con seen-set y TTL para evitar bucles.</li><li>Salida NAT mediante conexiones dial-out.</li><li>Revalidación en cada receptor; la decisión de alerta no cambia.</li><li><strong>Apagado por defecto</strong> hasta configurar semillas o <code class="inline">config/p2p.json</code>.</li></ul>
+<h2 id="push-al-telefono-ntfy">Push al teléfono (ntfy)</h2>
+<p>El publicador <code class="inline">net/push/</code> envía alertas clasificadas a tópicos ntfy por estado y nacionales, con niveles primario/fallback y escalera de prioridad derivada de los umbrales de la región. Las cancelaciones nunca se suprimen. El contrato completo está en <code class="inline">docs/push.md</code>.</p>
+<h2 id="bots-de-chat">Bots de chat</h2>
+<p><code class="inline">bots/vrem-bot</code> es un cliente puro de <code class="inline">/stream</code> para Discord u otro chat autoalojado:</p>
+<ul><li>Deduplicación por <code class="inline">record_id</code>.</li><li>Filtros por magnitud y ámbito.</li><li>Horas de silencio que nunca silencian magnitudes graves (≥ 5.5).</li><li>Backoff honesto ante fallos de red.</li><li>Interfaz <code class="inline">Sender</code> delgada para envolverlo como plugin de MPR.</li></ul>
+<h2 id="reportes-lo-sentiste-y-panel-de-sentidos">Reportes «¿Lo sentiste?» y panel de sentidos</h2>
+<ul><li>Endpoint <code class="inline">POST /felt</code> con <code class="inline">nonce</code>, <code class="inline">client_id</code>, <code class="inline">felt_at_utc</code>, banda de intensidad y ubicación opcional.</li><li>La ubicación precisa <strong>nunca se almacena</strong>: se reduce al centroide público del municipio antes de guardar o emitir.</li><li>El agregado es una mediana ponderada con decaimiento exponencial (vida media de 1 hora), no un promedio, para que un reporte extremo no invente un desastre.</li><li>En el servicio Rust de la imagen Docker, <code class="inline">/felt</code> y <code class="inline">/felt/aggregate</code> ofrecen conteo y agregado básico; el agregado completo por municipio y el mapa de sentidos viven en la interfaz y en <code class="inline">net/</code> (Bun).</li></ul>
+<h2 id="nota-sobre-la-implementacion-rust-vs-bun">Nota sobre la implementación Rust vs Bun</h2>
+<p>La imagen Docker usa <code class="inline">vrem-server</code> (Rust) para el servidor principal. La capa Bun (<code class="inline">net/</code>, <code class="inline">bots/</code>) sigue siendo la implementación de referencia para relay P2P, ntfy y bots, y puede convivir en la misma red. Los clientes consumen el mismo contrato de registros y SSE, así que apuntar un bot o relay al servidor Rust funciona sin cambiar el modelo de datos.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#flujo-de-una-alerta">Flujo de una alerta</a></li><li class="lvl-2"><a href="#disparo-y-umbrales">Disparo y umbrales</a></li><li class="lvl-2"><a href="#relay-p2p">Relay P2P</a></li><li class="lvl-2"><a href="#push-al-telefono-ntfy">Push al teléfono (ntfy)</a></li><li class="lvl-2"><a href="#bots-de-chat">Bots de chat</a></li><li class="lvl-2"><a href="#reportes-lo-sentiste-y-panel-de-sentidos">Reportes «¿Lo sentiste?» y panel de sentidos</a></li><li class="lvl-2"><a href="#nota-sobre-la-implementacion-rust-vs-bun">Nota sobre la implementación Rust vs Bun</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

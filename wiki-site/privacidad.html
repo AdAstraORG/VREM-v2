@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacidad y ética · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/privacidad.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Privacidad y ética · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html" class="active" aria-current="page">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="privacidad-y-etica">Privacidad y ética</h1>
+<p>Una herramienta de alerta sísmica toca datos personales y situaciones de emergencia. VREM toma decisiones explícitas para reducir el daño y hacerlas verificables.</p>
+<h2 id="datos-de-reportes-lo-sentiste">Datos de reportes «¿lo sentiste?»</h2>
+<ul><li><strong>La ubicación precisa nunca se guarda.</strong> Antes de almacenar o emitir un reporte, el servidor la reduce al centroide público del municipio correspondiente.</li><li>Los campos permitidos están cerrados por esquema; un campo desconocido invalida el reporte en lugar de guardarse.</li><li>El comentario tiene un límite de 280 caracteres y es opcional.</li><li>Los reportes se agregan con mediana ponderada por decaimiento (vida media 1 h); un reporte extremo no desplaza la mediana.</li><li>Un reporte es una observación ciudadana, <strong>nunca</strong> una alerta ni una fuente de magnitud.</li></ul>
+<h2 id="nodos-comunitarios">Nodos comunitarios</h2>
+<ul><li>La ingesta requiere consentimiento explícito (<code class="inline">node.consent.granted = true</code>) y un token bearer emitido por el operador del nodo.</li><li>El servidor solo guarda el hash SHA-256 del token, nunca el token.</li><li>La hora de llegada la fija el reloj del servidor; la hora declarada por el nodo se trata como una afirmación acotada y no confiable.</li><li>El registro de nodos es un archivo de datos revisado por humanos; un nodo no puede promoverse a sí mismo a <code class="inline">trusted</code>.</li><li>La trama no requiere datos personales; las coordenadas del sitio son las de la estación, declaradas por su operador.</li></ul>
+<h2 id="seguridad-operativa">Seguridad operativa</h2>
+<ul><li>No hay secretos en el repositorio ni en la imagen Docker. Los flujos de CI usan <code class="inline">GITHUB_TOKEN</code> y secretos opcionales de firma de macOS.</li><li>El contenedor corre como usuario sin privilegios y el compose aplica <code class="inline">no-new-privileges</code>.</li><li>Las notas de release no se escriben a mano: se derivan de commits que pasaron un gate bilingüe.</li><li>El código es AGPL-3.0; las atribuciones a TREM/ExpTech y a los datos de EarthScope/USGS se conservan.</li></ul>
+<h2 id="comunicacion-de-incertidumbre">Comunicación de incertidumbre</h2>
+<ul><li>Las magnitudes de una sola estación llevan <code class="inline">uncalibrated: true</code> de forma incondicional.</li><li>Las estimaciones de profundidad llevan <code class="inline">depth_assumed: true</code>.</li><li>El back-azimut publica su solución opuesta y marca ambigüedad cuando la polarización es débil.</li><li>Las predicciones de atenuación llevan su método, sus constantes y sus límites publicados (campo cercano sin calibrar, valle de Caracas sin término de sitio).</li><li>El sistema <strong>difiere ante las autoridades</strong>: cuando FUNVISIS o Protección Civil publican una intensidad oficial, esa reemplaza la estimación del modelo.</li></ul>
+<h2 id="que-no-hace-vrem">Qué no hace VREM</h2>
+<ul><li>No sustituye al Sistema de Alerta Temprana oficial ni a los servicios de emergencia.</li><li>No garantiza aviso previo para todos los sismos: la zona ciega cerca del epicentro es real y se documenta.</li><li>No vende ni comparte datos de ubicación precisa de usuarios.</li><li>No presenta una detección de nodo como una alerta oficial.</li></ul></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#datos-de-reportes-lo-sentiste">Datos de reportes «¿lo sentiste?»</a></li><li class="lvl-2"><a href="#nodos-comunitarios">Nodos comunitarios</a></li><li class="lvl-2"><a href="#seguridad-operativa">Seguridad operativa</a></li><li class="lvl-2"><a href="#comunicacion-de-incertidumbre">Comunicación de incertidumbre</a></li><li class="lvl-2"><a href="#que-no-hace-vrem">Qué no hace VREM</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

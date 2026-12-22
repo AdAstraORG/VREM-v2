@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PWA y uso responsable de recursos · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/pwa.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="PWA y uso responsable de recursos · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html" class="active" aria-current="page">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="pwa-y-uso-responsable-de-recursos">PWA y uso responsable de recursos</h1>
+<p>Uno de los problemas clásicos de las apps de escritorio basadas en Electron es que cada aplicación empaqueta y arranca su propio Chromium: cientos de MB en disco y varios procesos y cientos de MB de RAM por ventana. VREM evita ese modelo por dos caminos.</p>
+<h2 id="pwa-instalada-desde-el-navegador">PWA instalada desde el navegador</h2>
+<p>La PWA se instala con el botón <strong>Instalar</strong> o desde el menú del navegador. Al instalarse:</p>
+<ul><li>Se ejecuta en el modo <code class="inline">standalone</code> del navegador que ya tienes (Chrome, Edge, Safari, Firefox).</li><li>Comparte el motor, la caché y los procesos del navegador; no descarga un segundo navegador.</li><li>Usa el <strong>service worker</strong> generado en el build para abrir sin conexión y actualizarse de forma controlada.</li></ul>
+<h3 id="service-worker">Service worker</h3>
+<p>El plugin <code class="inline">apps/pc/apps/web/vremPwa.ts</code> genera <code class="inline">sw.js</code> al terminar el bundle:</p>
+<ul><li><strong>Versión de caché</strong> derivada de SHA-256 de la lista de archivos y tamaños; al desplegar una versión nueva, las cachés viejas se limpian en <code class="inline">activate</code>.</li><li><strong>Precache</strong> de la interfaz: HTML, JS, CSS, fuentes, iconos y sonidos. El modelo <code class="inline">.onnx</code> grande (si existe) se cachea en tiempo de ejecución, no en la instalación.</li><li><strong>Estrategias por tipo de petición</strong>:</li><li>Navegaciones: red primero, con <code class="inline">index.html</code> precacheado como respaldo offline.</li><li>Assets con hash: caché primero.</li><li><code class="inline">/data/*.json</code>: stale-while-revalidate.</li><li>SSE y endpoints <code class="inline">/stream</code>, <code class="inline">/alerts</code>, <code class="inline">/health</code>, <code class="inline">/records</code>, <code class="inline">/eew</code>, <code class="inline">/node</code>, <code class="inline">/felt</code>, <code class="inline">/push</code>, <code class="inline">/ingest</code>: <strong>nunca</strong> pasan por la caché.</li><li>Mapas y tiles de otros orígenes: no se interceptan; los maneja la capa HTTP de la app.</li><li><strong>Actualización</strong>: el SW nuevo queda en estado <code class="inline">waiting</code>; la interfaz muestra <strong>«Nueva versión lista — Actualizar ahora»</strong> y solo entonces se envía <code class="inline">SKIP_WAITING</code> y se recarga. Nada se actualiza en medio de una alerta.</li></ul>
+<h3 id="instalabilidad">Instalabilidad</h3>
+<ul><li><code class="inline">manifest.webmanifest</code> con <code class="inline">display: standalone</code>, <code class="inline">start_url</code> y <code class="inline">scope</code> relativos, tema oscuro <code class="inline">#1f2025</code>, categorías y accesos directos.</li><li>Iconos 192×192, 512×512, máscara 512×512 y <code class="inline">apple-touch-icon</code> 180×180.</li><li>Metadatos <code class="inline">theme-color</code>, <code class="inline">apple-mobile-web-app-*</code> y <code class="inline">viewport-fit=cover</code>.</li><li>La app muestra un botón de instalación en la barra inferior cuando el navegador ofrece <code class="inline">beforeinstallprompt</code>.</li></ul>
+<h2 id="app-de-escritorio-tauri">App de escritorio Tauri</h2>
+<p>La app de escritorio usa <strong>Tauri 2</strong>, no Electron. El binario Rust abre el webview del sistema operativo:</p>
+<div class="table-wrap"><table><thead><tr><th>Sistema</th><th>Webview usado</th></tr></thead><tbody><tr><td>Windows</td><td>WebView2 (Edge/Chromium del sistema, compartido)</td></tr><tr><td>macOS</td><td>WKWebView (Safari del sistema)</td></tr><tr><td>Linux</td><td>WebKitGTK del sistema</td></tr></tbody></table></div>
+<p>Ventajas concretas frente a Electron o un Chromium empaquetado:</p>
+<ul><li>Instalador mucho más pequeño (no lleva un navegador completo dentro).</li><li>Menos RAM y menos procesos por app; no arranca un Chromium nuevo por cada ventana.</li><li>Integración nativa para audio Rust, notificaciones, bandeja, atajos y actualización.</li><li>La interfaz es la misma de la PWA; el código compartido vive en <code class="inline">packages/core</code>.</li></ul>
+<p>El directorio <code class="inline">apps/pc/legacy/</code> conserva la referencia histórica de Electron solo como documentación de portabilidad; <strong>no se compila ni se publica</strong>.</p>
+<h2 id="rendimiento-de-la-interfaz">Rendimiento de la interfaz</h2>
+<ul><li>El mapa usa MapLibre GL y datos geográficos servidos por el mismo origen.</li><li>El modelo de intensidad ML pesado (si está presente) se ejecuta en un Web Worker para no bloquear el hilo de UI.</li><li>Los componentes de React se renderizan solo cuando cambia lo que se muestra; la capa de estado de datos evita re-renders por cada latido SSE.</li><li>El service worker sirve los assets locales desde caché con respuesta inmediata y reduce peticiones de red.</li><li>En CSS se respetan <code class="inline">safe-area-inset-*</code>, <code class="inline">prefers-reduced-motion</code> y <code class="inline">touch-action: manipulation</code> para una experiencia nativa en móvil y escritorio.</li></ul>
+<h2 id="verificar-la-pwa-localmente">Verificar la PWA localmente</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>cd apps/pc
+bun install --frozen-lockfile
+bun run --filter @trem/web build
+# servir dist con cualquier servidor estático (HTTPS o localhost)
+cd apps/web/dist &amp;&amp; python3 -m http.server 5173</code></pre></div>
+<p>En Chrome DevTools → <em>Application</em>: revisa Manifest, Service Workers, Cache Storage y prueba el modo offline.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#pwa-instalada-desde-el-navegador">PWA instalada desde el navegador</a></li><li class="lvl-3"><a href="#service-worker">Service worker</a></li><li class="lvl-3"><a href="#instalabilidad">Instalabilidad</a></li><li class="lvl-2"><a href="#app-de-escritorio-tauri">App de escritorio Tauri</a></li><li class="lvl-2"><a href="#rendimiento-de-la-interfaz">Rendimiento de la interfaz</a></li><li class="lvl-2"><a href="#verificar-la-pwa-localmente">Verificar la PWA localmente</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

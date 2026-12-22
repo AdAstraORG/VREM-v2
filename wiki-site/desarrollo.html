@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Desarrollo y pruebas · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/desarrollo.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Desarrollo y pruebas · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html" class="active" aria-current="page">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="desarrollo-y-pruebas">Desarrollo y pruebas</h1>
+<p>VREM es un monorepo con varias capas y un solo gate de verificación. Antes de abrir un PR o publicar un tag, todo debe estar verde.</p>
+<h2 id="requisitos">Requisitos</h2>
+<div class="table-wrap"><table><thead><tr><th>Herramienta</th><th>Versión</th><th>Para qué</th></tr></thead><tbody><tr><td>Python</td><td>3.10+</td><td>Daemon de nodo, física Python de referencia, pruebas de esquema</td></tr><tr><td>Bun</td><td>1.1+</td><td>NET en Bun, paquete de física TS, cliente PC (React + Vite), bots</td></tr><tr><td>Rust</td><td>stable</td><td>Física gemela en Rust, servidor <code class="inline">vrem-server</code></td></tr><tr><td>Node/Bun</td><td>—</td><td>Generador de la wiki (<code class="inline">node wiki/build.mjs</code>)</td></tr><tr><td>Docker</td><td>opcional</td><td>Construir y probar la imagen todo-en-uno</td></tr></tbody></table></div>
+<h2 id="estructura-del-repositorio">Estructura del repositorio</h2>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>apps/
+  pc/          Cliente PC: PWA (apps/web), escritorio Tauri (apps/desktop), núcleo React
+  android/     Cliente Android + paridad de calibración
+server/        vrem-server en Rust: EEW nativa, normalización, SSE, PWA estática
+net/           VREM-NET de referencia en Bun: P2P, push, felt, nodos
+physics/       Física compartida TS + Rust con fixtures dorados
+node/          Daemon de nodo, ShakeFilter, onsite_eew.py, slagg
+bots/          Bot de chat
+calibration/   Datos, ajuste de atenuación y registros de calibración
+config/        Fuentes, nodos, push (datos, no código)
+data/          Geografía de Venezuela, estaciones, fallas, replay
+schemas/       Contratos JSON
+docs/          Documentación técnica de ingeniería
+wiki/          Fuente de esta wiki + generador estático
+wiki-site/     Salida estática lista para Cloudflare Pages
+tool/          verify.sh, release.sh, bundles, replay</code></pre></div>
+<h2 id="gate-unico-toolverifysh">Gate único: <code class="inline">tool/verify.sh</code></h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>bash tool/verify.sh</code></pre></div>
+<p>Ejecuta, entre otras:</p>
+<ul><li><strong>net</strong> (<code class="inline">bun test</code> en <code class="inline">net/</code>, piso 90)</li><li><strong>physics</strong> (<code class="inline">bun test</code> en <code class="inline">physics/</code>, piso 44) y <strong>physics rust</strong> (<code class="inline">rustc --test seismology.rs</code>, piso 13)</li><li><strong>node</strong> (<code class="inline">python node/run_all.py</code>, piso 393)</li><li><strong>pc</strong> (<code class="inline">bun test</code> en <code class="inline">apps/pc/packages/core</code>, piso 201; con PWA suma 213)</li><li><strong>bots</strong> (<code class="inline">bun test</code> en <code class="inline">bots/</code>, piso 50)</li><li><strong>android</strong> (Gradle, se salta si no hay SDK)</li><li><strong>schema records</strong> (<code class="inline">jsonschema</code>, se salta si falta el paquete)</li><li><strong>release cutter</strong> y <strong>replay catalog</strong></li></ul>
+<p>El gate del servidor Rust se añade como suite propia:</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>cd server &amp;&amp; cargo test --locked</code></pre></div>
+<h2 id="comandos-utiles">Comandos útiles</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code># PWA
+cd apps/pc &amp;&amp; bun install --frozen-lockfile
+bun run --filter @trem/web build
+
+# Servidor Rust
+cd server &amp;&amp; cargo test --locked -- --nocapture
+cargo run -- --root .. --replay ../net/test/fixtures/usgs-2018-carupano.json --no-poll --port 8787
+
+# Wiki estática
+node wiki/build.mjs
+# resultado en wiki-site/ (subir a Cloudflare Pages, subdominio wiki.xdfke.me)
+
+# Docker local
+docker build -t vrem-server:local .
+docker run --rm -p 8787:8787 vrem-server:local</code></pre></div>
+<h2 id="formato-de-commits">Formato de commits</h2>
+<p>Cada commit que un usuario puede notar lleva entradas bilingües <code class="inline">es-VE</code> y <code class="inline">en-US</code>, y un trailer <code class="inline">Platform:</code>:</p>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>feat(server): add native single-station EEW endpoint
+
+Platform: server
+
+New(es-VE): el servidor estima magnitud y epicentro desde una estación
+New(en-US): the server estimates magnitude and epicentre from one station</code></pre></div>
+<p>Habilita los hooks una vez:</p>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>git config core.hooksPath .githooks</code></pre></div>
+<p>El gate <code class="inline">tool/check/commits.sh</code> y <code class="inline">tool/release.sh</code> leen la misma gramática: las notas de release se construyen literalmente de los mensajes aprobados.</p>
+<h2 id="wiki-construir-y-publicar-a-mano">Wiki: construir y publicar a mano</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>node wiki/build.mjs</code></pre></div>
+<p>Sube <strong>el contenido de <code class="inline">wiki-site/</code></strong> a Cloudflare Pages y asígnalo al subdominio <code class="inline">wiki.xdfke.me</code>. No lo publiques en la raíz <code class="inline">xdfke.me</code>, que es el portafolio personal.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#requisitos">Requisitos</a></li><li class="lvl-2"><a href="#estructura-del-repositorio">Estructura del repositorio</a></li><li class="lvl-2"><a href="#gate-unico-toolverifysh">Gate único: `tool/verify.sh`</a></li><li class="lvl-2"><a href="#comandos-utiles">Comandos útiles</a></li><li class="lvl-2"><a href="#formato-de-commits">Formato de commits</a></li><li class="lvl-2"><a href="#wiki-construir-y-publicar-a-mano">Wiki: construir y publicar a mano</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

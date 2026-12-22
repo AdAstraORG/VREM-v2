@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-VE">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Física y atenuación · VREM Wiki</title>
+  <meta name="description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta name="theme-color" content="#0b1220" />
+  <link rel="canonical" href="https://wiki.xdfke.me/fisica.html" />
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+  <meta property="og:title" content="Física y atenuación · VREM Wiki" />
+  <meta property="og:description" content="Documentación de VREM: cómo instalar la PWA y las apps de escritorio, levantar el servidor con Docker, entender la física sísmica y la EEW nativa de una estación, y operar la red comunitaria." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <a class="skip-link" href="#content">Saltar al contenido</a>
+  <header class="topbar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir navegación" aria-expanded="false">☰</button>
+    <a class="brand" href="index.html">
+      <img src="assets/icon-192.png" alt="" width="30" height="30" />
+      <span><strong>VREM</strong> <small>Wiki</small></span>
+    </a>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Buscar en la wiki…" autocomplete="off" aria-label="Buscar" />
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <nav class="top-links" aria-label="Enlaces">
+      <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="themeBtn" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">◐</button>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/icon-192.png" alt="" width="42" height="42" />
+        <div><strong>VREM Wiki</strong><span>Alerta sísmica temprana para Venezuela</span></div>
+      </div>
+      <nav aria-label="Principal"><section class="nav-group"><h2>Empezar</h2><ul><li><a href="index.html">Inicio</a></li><li><a href="instalar.html">Instalar VREM</a></li><li><a href="servidor-docker.html">Servidor con Docker</a></li></ul></section><section class="nav-group"><h2>Tecnología</h2><ul><li><a href="eew-nativa.html">EEW de una estación (E3WS nativa)</a></li><li><a href="vrem-net.html">VREM-NET (Rust)</a></li><li><a href="fisica.html" class="active" aria-current="page">Física y atenuación</a></li><li><a href="nodos.html">Nodos comunitarios</a></li><li><a href="pwa.html">PWA y uso responsable de recursos</a></li></ul></section><section class="nav-group"><h2>Operación</h2><ul><li><a href="alertas.html">Alertas y entrega</a></li><li><a href="releases.html">Canales de release</a></li><li><a href="desarrollo.html">Desarrollo y pruebas</a></li><li><a href="privacidad.html">Privacidad y ética</a></li></ul></section></nav>
+      <div class="sidebar-foot">
+        <a href="https://github.com/xdfkenny/VREM-v2" target="_blank" rel="noopener">Editar / reportar en GitHub</a>
+        <span>AGPL-3.0 · wiki.xdfke.me</span>
+      </div>
+    </aside>
+    <main class="main" id="content">
+      <article class="prose"><h1 id="fisica-y-atenuacion">Física y atenuación</h1>
+<p>La física de VREM vive en <code class="inline">physics/</code> como dos gemelos sin dependencias: TypeScript (<code class="inline">shaking.ts</code>, <code class="inline">countdown.ts</code>, <code class="inline">mmi.ts</code>) y Rust (<code class="inline">seismology.rs</code>). Ambos están pinneados contra los mismos corpus y valores dorados para que el mapa, el conteo regresivo y el servidor nunca den respuestas distintas para el mismo sismo.</p>
+<h2 id="modelo-de-movimiento-del-suelo">Modelo de movimiento del suelo</h2>
+<p>La intensidad en un punto se estima en dos ramas:</p>
+<ol><li><strong>Rama PGA</strong> (atenuación tipo Wu et al.):</li></ol>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>PGA(gal) = 1.657 · e^(1.533 · M) · r_hypo^(-1.607)
+shindo   = 2 · log10(PGA) + 0.7</code></pre></div>
+<ol><li><strong>Rama PGV</strong> cuando <code class="inline">shindo ≥ 4.5</code>, porque una sola ley de potencia subestima la sacudida fuerte. Usa la cadena de Si &amp; Midorikawa (1999) con corrección de sitio ×1.31 y conversión de intensidad:</li></ol>
+<div class="code-block"><div class="code-head"><span>text</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>I = 2.68 + 1.72 · log10(PGV)</code></pre></div>
+<p><code class="inline">r_hypo</code> es la distancia hipocentral en km. La distancia equivalente resta la mitad de la longitud de falla estimada (<code class="inline">log10 L = 0.5M − 1.85</code>), con piso de 3 km.</p>
+<h2 id="calibracion-regional-para-venezuela">Calibración regional para Venezuela</h2>
+<p>La ola 3 de calibración ajustó la rama PGV contra <strong>32 pares observados (M, R, PGV)</strong> de las estaciones IU.SDV y CU.GRGR (18 eventos, archivo EarthScope). El resultado: la cadena original sobreestima el PGV venezolano en <strong>0.523 dex</strong>, es decir ×0.300.</p>
+<p>Ese factor se aplica en el dominio ajustado:</p>
+<ul><li><strong>r ≥ 72 km</strong>: factor completo <code class="inline">10^(-0.523041)</code>.</li><li><strong>30 km &lt; r &lt; 72 km</strong>: transición logarítmica (taper) entre el factor y 1.</li><li><strong>r ≤ 30 km</strong>: se deja la relación publicada (sin datos venezolanos que constriñan el campo cercano).</li></ul>
+<p>El holdout reservado (Carúpano 2018) queda con residuos de +0.048 dex en CU.GRGR y −0.022 dex en IU.SDV; 17 pruebas de dejar-un-evento-fuera no invierten el veredicto. Los detalles completos están en <code class="inline">docs/calibration-results.md</code>.</p>
+<h2 id="escala-de-intensidad">Escala de intensidad</h2>
+<ul><li><code class="inline">shindo</code> es el índice instrumental JMA que produce el modelo.</li><li><code class="inline">mmi.ts</code> traduce a <strong>Mercalli Modificada (MMI)</strong>, la escala que se usa en Venezuela. La tabla MMI es monótona y aproximada: no existe una conversión exacta publicada entre escalas ordinales.</li><li><code class="inline">MMI_LEVEL</code> va de 0 (no sentido) a 12; la app muestra numerales romanos y descripciones en español.</li><li>Cuando FUNVISIS o Protección Civil publican una intensidad oficial, esa <strong>sustituye</strong> a la estimación; nunca se promedia con ella.</li></ul>
+<h2 id="incertidumbres-y-zonas-ciegas">Incertidumbres y zonas ciegas</h2>
+<p>El modelo no está calibrado para el campo cercano ni para el término de sitio del valle de Caracas (no hay grilla pública de Vs30 ni red fuerte local). El documento <code class="inline">docs/blind-zones.md</code> publica los números honestos con el método usado:</p>
+<ul><li>Un evento tipo cuenca de Caracas con el único nodo cercano deja ~1.3 s de aviso teórico.</li><li>Eventos con Carúpano/Boconó dejan la ciudad en MMI 3 o <code class="inline">none</code> de alerta temprana.</li><li>La única ruta temprana actual es el ancla USGS a ~3 minutos: aviso negativo en la costa.</li></ul>
+<p>Las rutas para reducir esa zona ciega son densificar Caracas, despertar el clúster dormido de Mérida sobre la falla de Boconó y usar teléfonos como sensores.</p>
+<h2 id="como-reproducir-las-pruebas">Cómo reproducir las pruebas</h2>
+<div class="code-block"><div class="code-head"><span>bash</span><button type="button" class="copy-btn" data-copy>Copiar</button></div><pre><code>cd physics &amp;&amp; bun test          # 44 pruebas JS
+cd physics &amp;&amp; bun run test:rust # 13 pruebas Rust gemelas
+cd physics &amp;&amp; bun run golden    # regenerar valores dorados</code></pre></div>
+<p>Las pruebas del servidor Rust (<code class="inline">cargo test --manifest-path server/Cargo.toml</code>) verifican que la implementación de atenuación del servidor coincide con la del paquete compartido.</p></article>
+      <aside class="toc" aria-label="En esta página"><strong>En esta página</strong><ul><li class="lvl-2"><a href="#modelo-de-movimiento-del-suelo">Modelo de movimiento del suelo</a></li><li class="lvl-2"><a href="#calibracion-regional-para-venezuela">Calibración regional para Venezuela</a></li><li class="lvl-2"><a href="#escala-de-intensidad">Escala de intensidad</a></li><li class="lvl-2"><a href="#incertidumbres-y-zonas-ciegas">Incertidumbres y zonas ciegas</a></li><li class="lvl-2"><a href="#como-reproducir-las-pruebas">Cómo reproducir las pruebas</a></li></ul></aside>
+      <footer class="page-foot">
+        <span>VREM — Venezuela Real-time Earthquake Monitoring.</span>
+        <span>Información referencial; sigue siempre las indicaciones de FUNVISIS y Protección Civil.</span>
+      </footer>
+    </main>
+  </div>
+  <script src="search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
