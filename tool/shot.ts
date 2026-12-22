@@ -2,7 +2,7 @@
  * Visual QA harness for the TREM-Lite fork (apps/pc).
  *
  * Usage:  bun run tool/shot.ts [url] [screenshot-out]
- *   defaults: http://localhost:5173/TREM-Lite/  ->  probes/screens/trem-lite.png
+ *   defaults: http://localhost:8787/  ->  probes/screens/vrem.png
  *
  * What it asserts (machine-checkable, not vibes):
  *   - the page loads without script errors
@@ -17,11 +17,11 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 
-const require = createRequire("D:/AdAstraORG/VREM/apps/pc/packages/core/package.json");
+const require = createRequire(new URL("../apps/pc/packages/core/package.json", import.meta.url));
 const { chromium } = require("playwright");
 
-const url = process.argv[2] ?? "http://localhost:5173/TREM-Lite/";
-const out = process.argv[3] ?? "probes/screens/trem-lite.png";
+const url = process.argv[2] ?? "http://localhost:8787/";
+const out = process.argv[3] ?? "probes/screens/vrem.png";
 mkdirSync("probes/screens", { recursive: true });
 
 const browser = await chromium.launch();

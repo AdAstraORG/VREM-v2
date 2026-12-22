@@ -13,6 +13,8 @@
 #   net      bun   >= 90   (spine + node ingest + schema derivation)
 #   physics  bun   >= 44   (mmi/shaking/countdown vs the corpus + golden)
 #   physics  rust  >= 13   (seismology.rs twin, standalone rustc --test)
+#   server   rust  >= 15   (vrem-server: EEW nativa, atenuación, feed,
+#                           store, HTTP replay — cargo test --locked)
 #   node     py    >= 393  (ShakeFilter 33 + on-site EEW 38 + slagg 134
 #                          + noise detect 35 + noise calibrate 99 + daemon 54)
 #   pc       bun   >= 201  (the PC client fork's own suite: intensity mapping,
@@ -82,10 +84,46 @@ rust_suite() { # dir label floor
   fi
 }
 
+# Rust server crate suite. Unlike physics/seismology.rs (standalone rustc),
+# this is a Cargo crate with serde + ureq; --locked refuses silent lockfile
+# drift. The floor is the committed test count with the native EEW grid.
+server_suite() { # label floor
+  local out status pass
+  section "$1 (cargo)"
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "cargo is not on PATH -- the server suite cannot run"
+    summary+="  $1: SKIPPED (no cargo on PATH)"$'\n'
+    return
+  fi
+  out=$(cargo test --manifest-path server/Cargo.toml --locked 2>&1)
+  status=$?
+  echo "$out" | tail -3
+  pass=$(echo "$out" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | awk '{s+=$1} END {print s+0}')
+  if [ "$status" -eq 0 ] && [ "${pass:-0}" -ge "$2" ]; then
+    summary+="  $1: OK ($pass passed, floor $2)"$'\n'
+  else
+    summary+="  $1: FAILED (${pass:-0} passed < floor $2, exit $status)"$'\n'
+    fail=1
+  fi
+}
+
 py_suite() { # label floor runner...
-  local out pass
+  local out pass py
   section "$1 (python)"
-  out=$(python "${@:3}" 2>&1)
+  py=""
+  for cand in "${VREM_PY:-}" python3 python; do
+    [ -n "$cand" ] || continue
+    if command -v "$cand" >/dev/null 2>&1; then
+      py="$cand"
+      break
+    fi
+  done
+  if [ -z "$py" ]; then
+    echo "no python interpreter on PATH (tried VREM_PY, python3, python)"
+    summary+="  $1: SKIPPED (no python)"$'\n'
+    return
+  fi
+  out=$("$py" "${@:3}" 2>&1)
   status=$?
   echo "$out" | tail -3
   pass=$(echo "$out" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' | \
@@ -256,6 +294,7 @@ release_suite() { # label floor
 bun_suite  "net"     "net suite"         90
 bun_suite  "physics" "physics suite"     44
 rust_suite "physics" "physics rust twin" 13
+server_suite "server" 15
 # 393 = the three legacy suites (205) + noise detect (35) + noise calibrate
 # (99) + the node daemon (54). The two noise suites gain 2 assertions each once
 # node/noise/data/ is present, because their real-data sections stop skipping --

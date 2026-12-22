@@ -158,8 +158,9 @@ elif [ "$channel" = stable ]; then
   fi
 else
   tip_ts="$(git log -1 --format=%ct "$range_tip")"
-  week="$(date -u -d "@$tip_ts" +'%G.%V')" ||
-    die "cannot derive the ISO week of the tip (a GNU date is required)"
+  # GNU date (`date -d @epoch`) on Linux/CI, BSD date (`date -r epoch`) on macOS.
+  week="$(date -u -d "@$tip_ts" +'%G.%V' 2>/dev/null || date -u -r "$tip_ts" +'%G.%V' 2>/dev/null)" ||
+    die "cannot derive the ISO week of the tip (GNU or BSD date required)"
   tag="snapshot/$week"
 fi
 
