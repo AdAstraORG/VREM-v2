@@ -18,6 +18,7 @@ import { VersionBadge } from "@/overlays/VersionBadge";
 import { WarningBanners } from "@/overlays/WarningBanners";
 import { WebWelcome } from "@/overlays/WebWelcome";
 import { AlertBanner } from "@/vrem/appPush/Banner";
+import { PwaOverlay } from "@/vrem/pwa/PwaControls";
 
 const log = createLogger("app");
 
@@ -72,6 +73,7 @@ export function App() {
         <NavBar />
         <VersionBadge />
       </div>
+      <PwaOverlay />
       {!welcomed && <WebWelcome onStart={() => setWelcomed(true)} />}
     </>
   );

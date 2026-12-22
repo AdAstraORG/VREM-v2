@@ -6,6 +6,7 @@ import { inTauri } from "@/lib/env";
 import { openSettings } from "@/lib/windows";
 import { focus_reset, isAutoFocusLocked } from "@/features/focus/focus";
 import { useTremEvent } from "@/hooks/useTremEvent";
+import { PwaInstallButton } from "@/vrem/pwa/PwaControls";
 import { t } from "@/vrem/i18n";
 
 import { TimeBar } from "./TimeBar";
@@ -36,6 +37,7 @@ export function NavBar() {
       >
         <Crosshair className="h-5 w-5" style={locked ? { color: "#ff4d4d" } : undefined} />
       </NavPanelButton>
+      <PwaInstallButton />
       <TimeBar />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </div>

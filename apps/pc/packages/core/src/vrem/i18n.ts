@@ -112,6 +112,13 @@ export const DICT = {
   "ui.nav.locate": ["Ubicar", "定位"],
   "ui.nav.locate.locked": ["Ubicar (seguimiento automático en pausa; toca para reanudar)", "定位（自動追蹤已暫停，點按恢復）"],
 
+  // --- PWA (install / offline / update) -----------------------------------------
+  "ui.pwa.install": ["Instalar VREM en este dispositivo", "安裝 VREM 到此裝置"],
+  "ui.pwa.update.title": ["Nueva versión lista", "新版本已就緒"],
+  "ui.pwa.update.body": ["La actualización ya está descargada; se aplica al recargar.", "更新已下載完成，重新整理後套用。"],
+  "ui.pwa.update.action": ["Actualizar ahora", "立即更新"],
+  "ui.pwa.offline": ["Sin conexión · usando datos guardados", "離線中，使用快取資料"],
+
   // --- readouts ------------------------------------------------------------------
   "ui.max.intensity": ["Intensidad máxima observada", "最大觀測震度"],
   "ui.max.pga": ["Aceleración máxima", "最大加速度"],

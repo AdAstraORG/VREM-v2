@@ -1,0 +1,46 @@
+{
+  "name": "VREM — Alerta Sísmica Temprana de Venezuela",
+  "short_name": "VREM",
+  "description": "Monitoramiento sísmico en tiempo real de Venezuela: alerta temprana comunitaria, reportes oficiales y mapas de intensidad. Funciona instalada y sin conexión.",
+  "lang": "es-VE",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#1f2025",
+  "theme_color": "#1f2025",
+  "categories": ["news", "weather", "utilities"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ver reportes sísmicos",
+      "short_name": "Reportes",
+      "description": "Abrir VREM en la lista de eventos recientes",
+      "url": "./?view=reports",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

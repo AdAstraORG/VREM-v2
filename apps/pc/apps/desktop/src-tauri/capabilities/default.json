@@ -27,12 +27,11 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://*.exptech.dev/" },
-        { "url": "https://*.exptech.dev/*" },
-        { "url": "https://*.exptech.com.tw/" },
-        { "url": "https://*.exptech.com.tw/*" },
-        { "url": "https://raw.githubusercontent.com/*" },
-        { "url": "https://www.cwa.gov.tw/*" }
+        { "url": "http://127.0.0.1:8787/" },
+        { "url": "http://127.0.0.1:8787/*" },
+        { "url": "http://localhost:8787/*" },
+        { "url": "https://github.com/xdfkenny/VREM-v2/*" },
+        { "url": "https://raw.githubusercontent.com/*" }
       ]
     },
     "fs:default",

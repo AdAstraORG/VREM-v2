@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "TREM-Lite",
-  "version": "26.1.0-26w39a",
-  "identifier": "com.exptech.trem-lite",
+  "productName": "VREM",
+  "version": "0.2.0",
+  "identifier": "me.xdfke.vrem",
   "build": {
     "beforeDevCommand": "bun run --filter @trem/core dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "TREM Lite",
+        "title": "VREM — Alerta Sísmica de Venezuela",
         "width": 1280,
         "height": 815,
         "minWidth": 900,
@@ -31,13 +31,8 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
-    "targets": [
-      "nsis",
-      "app",
-      "dmg",
-      "deb"
-    ],
+    "createUpdaterArtifacts": false,
+    "targets": "all",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -47,13 +42,13 @@
     ],
     "resources": [],
     "category": "Utility",
-    "shortDescription": "Taiwan Real-time Earthquake Monitoring",
-    "longDescription": "TREM (Taiwan Real-time Earthquake Monitoring) provides real-time earthquake information and earthquake early warnings."
+    "shortDescription": "VREM — alerta sísmica temprana de Venezuela",
+    "longDescription": "VREM (Venezuela Real-time Earthquake Monitoring) muestra la actividad sísmica en tiempo real, la intensidad estimada por la red comunitaria de nodos y los reportes de las fuentes autoritativas. Usa el webview nativo del sistema (WKWebView, WebView2, WebKitGTK): no incluye un Chromium propio."
   },
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/ExpTechTW/TREM-Lite/releases/latest/download/latest.json"
+        "https://github.com/xdfkenny/VREM-v2/releases/latest/download/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUzMzc4QTJFMDZDOTMzQgpSV1E3azJ6Z29uZ3pEb2xQWktUc3pyQVoydER2a3Z0LzhJSUQ2bDd1VnVtcEl2YmxQaWFWV09KVQo="
     }

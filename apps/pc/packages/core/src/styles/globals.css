@@ -1777,3 +1777,52 @@
   width: 25px;
   height: 25px;
 }
+
+/* ---------------------------------------------------------------------------
+   PWA / standalone polish (browser shell + installed app).
+
+   Installed PWAs run in the browser's own engine (Chrome/Edge/Safari/Firefox),
+   sharing its process and cache; they do not ship a second Chromium the way an
+   Electron shell would. The desktop app uses Tauri's OS webview instead
+   (WKWebView on macOS, WebView2 on Windows, WebKitGTK on Linux). Both paths
+   are configured to feel native: safe-area insets, no 300ms tap delay, no
+   accidental text selection on controls, and reduced-motion support.
+   --------------------------------------------------------------------------- */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+html {
+  background: var(--background);
+  color-scheme: dark;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
+  .legacy-nav {
+    bottom: calc(5px + env(safe-area-inset-bottom));
+    left: calc(3px + env(safe-area-inset-left));
+  }
+  .app-shell {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
