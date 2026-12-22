@@ -150,11 +150,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install Linux dependencies (WebKitGTK + audio)
+      - name: Install Linux dependencies (WebKitGTK + audio + xdg-utils)
         if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev xdg-utils
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -173,17 +173,34 @@ jobs:
         working-directory: apps/pc
         run: bun install --frozen-lockfile
 
+      - name: Export optional macOS signing secrets
+        if: startsWith(matrix.platform, 'macos')
+        env:
+          APPLE_CERTIFICATE_VALUE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD_VALUE: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY_VALUE: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID_VALUE: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD_VALUE: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID_VALUE: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # An empty env var makes Tauri attempt to import an empty certificate;
+          # only export the signing variables when the secrets are non-empty.
+          add() {
+            if [ -n "$2" ]; then
+              printf '%s=%s\n' "$1" "$2" >> "$GITHUB_ENV"
+            fi
+          }
+          add APPLE_CERTIFICATE "$APPLE_CERTIFICATE_VALUE"
+          add APPLE_CERTIFICATE_PASSWORD "$APPLE_CERTIFICATE_PASSWORD_VALUE"
+          add APPLE_SIGNING_IDENTITY "$APPLE_SIGNING_IDENTITY_VALUE"
+          add APPLE_ID "$APPLE_ID_VALUE"
+          add APPLE_PASSWORD "$APPLE_PASSWORD_VALUE"
+          add APPLE_TEAM_ID "$APPLE_TEAM_ID_VALUE"
+
       - name: Build & upload Tauri bundle
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Optional macOS signing/notarization — set these repo secrets to sign.
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: apps/pc/apps/desktop
           releaseId: ${{ needs.prepare.outputs.release_id }}
