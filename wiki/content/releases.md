@@ -17,14 +17,14 @@ La imagen incluye el binario Rust **`vrem-eew`**; el compose arranca `gqproxy`, 
 
 ## VREM-Client (cliente)
 
-Release actual: **v0.1.1** en [VREM-Client releases](https://github.com/xdfkenny/VREM-Client/releases). Incluye la renovación visual de la consola (estados en vivo/reconectando/sin señal, nueva tarjeta de alerta, controles de mapa y diseño móvil).
+Release actual: **v0.2.0** en [VREM-Client releases](https://github.com/xdfkenny/VREM-Client/releases). Reconstruye el cliente como consola de operaciones: explorador de eventos/estaciones con búsqueda, filtros y orden; lista de eventos activos; inspector con MMI, llegada P/S y ficha copiable; cronología sísmica y reproducción de propagación (1×–20×); detección de posibles enjambres; monitor de estaciones; paleta de comandos; atajos de teclado; capas y estilos de mapa; ajustes por pestañas y diseño móvil mejorado.
 
 | Plataforma | Archivos |
 |---|---|
 | Windows | NSIS y MSI x64 / arm64 |
 | macOS | `.dmg` y `.app.tar.gz` Apple Silicon / Intel |
 | Linux | `.deb`, `.rpm` y AppImage x64 / arm64 |
-| PWA / navegador | `VREM-Client-pwa-v0.1.1.tar.gz` (manifest + service worker + iconos) |
+| PWA / navegador | `VREM-Client-pwa-v0.2.0.tar.gz` (manifest + service worker + iconos) |
 
 ## Verificar un release
 

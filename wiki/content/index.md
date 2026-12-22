@@ -55,5 +55,5 @@ SeedLink · Raspberry Shake CAPS · USGS · upstream GlobalQuake
 ## Estado actual
 
 - **VREM-Proxy v1.1.0**: imagen `ghcr.io/xdfkenny/vrem-proxy` (`linux/amd64` + `linux/arm64`), bundle Docker con `install.sh`, sidecar Rust `vrem-eew` incluido en la imagen y habilitado en `config.docker.json`.
-- **VREM-Client v0.1.1**: renovación visual de la consola sísmica (barra superior, panel lateral, tarjeta de alerta, mapa y ajustes), estados de conexión más claros y mejor diseño móvil; instaladores Tauri para Windows (x64/arm64), macOS (Apple Silicon/Intel) y Linux (x64/arm64), más bundle PWA con manifest y service worker.
+- **VREM-Client v0.2.0**: consola de operaciones interactiva con explorador de eventos y estaciones, inspector de detalle, cronología sísmica y reproducción P/S con velocidades y scrubbing, monitor de estaciones, detección de posibles enjambres, paleta de comandos (⌘K), atajos de teclado, capas/estilos de mapa y ajustes por pestañas; instaladores Tauri para Windows (x64/arm64), macOS (Apple Silicon/Intel) y Linux (x64/arm64), más bundle PWA con manifest y service worker.
 - **Wiki**: publicada en **https://vrem.xdfke.me/** mediante Cloudflare Workers (sitio estático).
