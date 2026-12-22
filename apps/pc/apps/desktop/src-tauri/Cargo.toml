@@ -1,8 +1,8 @@
 [package]
 name = "trem-lite"
-version = "26.1.0-26w39a"
-description = "Taiwan Real-time Earthquake Monitoring"
-authors = ["ExpTechTW <ExpTech.tw@gmail.com>"]
+version = "0.2.0"
+description = "VREM — Venezuela Real-time Earthquake Monitoring (Tauri desktop shell)"
+authors = ["VREM contributors"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
